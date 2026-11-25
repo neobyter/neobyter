@@ -1,668 +1,155 @@
 /*
- * neobyter.c — neobyter (.nbz / .tar.nbz / .tnbz) multi-core 64-algorithm round-robin,
- *            48-sequence prime-variant (+p_a - p_b) remainder-bit decomposition,
- *            3-layer probabilistic posterior-implied sparse in-band subheader weaver,
- *            & stage-checkpointed overdrive tournament archiver (up to 64 MB blocks)
+ * neobyter.c — Streaming Multi-Threaded SHA-256 Multi-Round & Ultra-Tournament Archiver (.nbz / .tar.nbz)
  *
- * ============================================================================
- * mutually compatible permissive open-source licenses (multi-license header)
- * ============================================================================
- * copyright (c) 2026 neobyter project contributors
+ * SPDX-License-Identifier: MIT OR 0BSD
+ * Copyright (c) 2026 neobyter contributors
  *
- * spdx-license-identifier: mit and mit-0 and bsd-2-clause and bsd-3-clause and 0bsd and isc and zlib and bsl-1.0 and (apache-2.0 with llvm-exception) and unlicense and cc0-1.0
+ * Build:
+ *   gcc -O3 -Wall -Wextra -Wpedantic -pthread neobyter.c -o neobyter -lm
  *
- * license compatibility declaration:
- *   this program and its 64 compression algorithms, 48 mathematical & prime-variant
- *   bit-skipping sequence engines, and 3-layer probabilistic in-band subheader
- *   weavers are governed by ten (10) loose, non-copyleft, mutually compatible
- *   permissive licenses:
- *     1. the mit license (mit)
- *     2. the mit no attribution license (mit-0)
- *     3. the simplified 2-clause bsd license (bsd-2-clause)
- *     4. the modified 3-clause bsd license (bsd-3-clause)
- *     5. the bsd zero clause license (0bsd)
- *     6. the isc license (isc)
- *     7. the zlib / libpng license (zlib)
- *     8. the boost software license, version 1.0 (bsl-1.0)
- *     9. the apache license 2.0 with llvm exception (apache-2.0 with llvm-exception)
- *    10. the unlicense & cc0 1.0 universal public domain dedication (unlicense / cc0-1.0)
- *
- *   none of these ten licenses impose reciprocal copyleft restrictions, source
- *   disclosure mandates on derivative works, or conflicting redistribution terms.
- *   any recipient may use, copy, modify, merge, publish, distribute, sublicense,
- *   and/or sell copies of this software under the combined permissive terms or
- *   any one of the above licenses at the recipient's option.
- *
- * --- [1] the mit license (mit) ---
- * permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "software"), to deal
- * in the software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the software, and to permit persons to whom the software is
- * furnished to do so, subject to the following conditions:
- * the above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the software.
- *
- * --- [2] the mit no attribution license (mit-0) ---
- * permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "software"), to deal
- * in the software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the software, and to permit persons to whom the software is
- * furnished to do so.
- *
- * --- [3] the 2-clause bsd license (bsd-2-clause) ---
- * redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions are met:
- * 1. redistributions of source code must retain the above copyright notice,
- *    this list of conditions and the following disclaimer.
- * 2. redistributions in binary form must reproduce the above copyright notice,
- *    this list of conditions and the following disclaimer in the documentation
- *    and/or other materials provided with the distribution.
- *
- * --- [4] the 3-clause bsd license (bsd-3-clause) ---
- * neither the name of the copyright holder nor the names of its contributors
- * may be used to endorse or promote products derived from this software without
- * specific prior written permission.
- *
- * --- [5] the zero-clause bsd license (0bsd) ---
- * permission to use, copy, modify, and/or distribute this software for any
- * purpose with or without fee is hereby granted.
- *
- * --- [6] the isc license (isc) ---
- * permission to use, copy, modify, and/or distribute this software for any
- * purpose with or without fee is hereby granted, provided that the above
- * copyright notice and this permission notice appear in all copies.
- *
- * --- [7] the zlib license (zlib) ---
- * this software is provided 'as-is', without any express or implied warranty.
- * permission is granted to anyone to use this software for any purpose,
- * including commercial applications, and to alter it and redistribute it
- * freely, subject to the following restrictions:
- * 1. the origin of this software must not be misrepresented.
- * 2. altered source versions must be plainly marked as such.
- * 3. this notice may not be removed or altered from any source distribution.
- *
- * --- [8] the boost software license, version 1.0 (bsl-1.0) ---
- * permission is hereby granted, free of charge, to any person or organization
- * obtaining a copy of the software and accompanying documentation covered by
- * this license to use, reproduce, display, distribute, execute, and transmit
- * the software, and to prepare derivative works of the software, and to permit
- * third-parties to whom the software is furnished to do so.
- *
- * --- [9] apache license 2.0 with llvm exception ---
- * licensed under the apache license, version 2.0 with llvm exceptions; no
- * binary attribution is required for executables or object code.
- *
- * --- [10] the unlicense & cc0 1.0 universal public domain dedication ---
- * to the extent possible under law, the authors have waived all copyright and
- * related or neighboring rights to the public-domain portions of this work.
- *
- * the software is provided "as is", without warranty of any kind, express or
- * implied, including but not limited to the warranties of merchantability,
- * fitness for a particular purpose and noninfringement.
- *
- * ----------------------------------------------------------------------------
- * attributions for all 64 round-robin tournament compression algorithms
- * ----------------------------------------------------------------------------
- *  [00] nbz_algo_rainbow_rice     : golomb-rice (1966/1979, public domain) + neobyter bf16/sha-256 (mit).
- *  [01] nbz_algo_zstd_tans        : jarek duda ans/tans (2009/2013, public domain) + zstd concepts (bsd-3-clause).
- *  [02] nbz_algo_lz4_hc           : yann collet lz4 hash-chain concepts (bsd-2-clause).
- *  [03] nbz_algo_deflate          : ziv-lempel (1977) + huffman (1952) + zlib concepts (zlib license).
- *  [04] nbz_algo_lzma_range       : igor pavlov lzma sdk + subbotin range coder (public domain).
- *  [05] nbz_algo_bwt_mtf          : burrows-wheeler (1994) + bentley mtf (1986) + seward rle0 (bsd-3-clause).
- *  [06] nbz_algo_brotli_ctx       : alakuijala & szabadka rfc 7932 context/distring concepts (mit license).
- *  [07] nbz_algo_snappy           : google inc. snappy 2-bit tag lz77 concepts (bsd-3-clause).
- *  [08] nbz_algo_lzfse            : apple inc. lzfse/lzvn state-offset lz concepts (bsd-3-clause).
- *  [09] nbz_algo_fastlz           : ariya hidayat fastlz (mit) & lehmann liblzf (bsd-2-clause).
- *  [10] nbz_algo_loco_rice        : weinberger loco-i (public domain) + szablewski qoi index (mit).
- *  [11] nbz_algo_shuffle_lz       : francesc alted blosc byte-shuffle + xor-delta (bsd-3-clause).
- *  [12] nbz_algo_exp_golomb       : peter elias (1975) & teuhola (1978) universal codes (public domain).
- *  [13] nbz_algo_lzjb             : jeff bonwick (1998) 8-bit copymap lzjb (public domain / permissive).
- *  [14] nbz_algo_packbits_zero    : apple tn1023 packbits (1984) + zero-mask8 (public domain / mit).
- *  [15] nbz_algo_xorsum_lift      : wim sweldens (1996) lifting scheme + 16-mode gf(2^8) lift (mit / pd).
- *  [16] nbz_algo_nth_bit_yz       : 48-sequence prime-variant (+p_a - p_b) remainder-bit engine (mit / pd).
- *  [17] nbz_algo_zpaq_gpu         : matt mahoney zpaq icm/isse/e8e9 (public domain / mit) + cshashlz.
- *  [18] nbz_algo_repair_grammar   : larsson & moffat (1999) re-pair recursive digram grammar (mit / pd).
- *  [19] nbz_algo_sequitur_cfg     : nevill-manning & witten (1997) sequitur linear grammar (bsd-2-clause / pd).
- *  [20] nbz_algo_bpe_digram       : philip gage (1994) byte-pair encoding digram substitution (mit-0 / pd).
- *  [21] nbz_algo_tunstall_v2f     : b. p. tunstall (1967) variable-to-fixed dual-tree coding (cc0-1.0 / pd).
- *  [22] nbz_algo_dmc_clone        : cormack & horspool (1987) dynamic markov compression (0bsd / pd).
- *  [23] nbz_algo_ppmd_excl        : cleary-witten (1984) & dmitry shkarin ppmd exclusion (public domain).
- *  [24] nbz_algo_ctw_tree         : willems, shtarkov & tjalkens (1995) context-tree weighting (bsl-1.0 / pd).
- *  [25] nbz_algo_fpaq0p_pred      : matt mahoney fpaq0p stationary order-0/1 predictor (public domain / mit).
- *  [26] nbz_algo_bwts_lyndon      : gil & scott (2012) bijective bwt lyndon factorization (cc0-1.0 / unlicense).
- *  [27] nbz_algo_st4_schindler    : michael schindler (1997) order-4 sort-transform st4 (isc / pd).
- *  [28] nbz_algo_inv_freq_ifc     : ziya arnavut (2000) inversion frequencies post-bwt rank (mit-0 / pd).
- *  [29] nbz_algo_wfc_weighted     : sebastian deorowicz (2002) weighted frequency count (bsd-2-clause / pd).
- *  [30] nbz_algo_dc_distance      : edgar binder (2000) distance coding interval transform (zlib / pd).
- *  [31] nbz_algo_lex_rotsort      : lexicographic block-rotation sort + zero-run elias (0bsd / pd).
- *  [32] nbz_algo_mtf2_timestamp   : susanne albers (1998) timestamp move-to-front-2 (isc / pd).
- *  [33] nbz_algo_bookstack_ryabko : b. ya. ryabko (1980) book-stack recency interval rank (cc0-1.0 / pd).
- *  [34] nbz_algo_rolz_balz        : malcolm taylor (1999) & ilya muravyov balz rolz (public domain).
- *  [35] nbz_algo_lzp4_bloom       : charles bloom (1996) order-4 lzp hash prediction (public domain / mit).
- *  [36] nbz_algo_lzx_slots        : forbes & poutanen (1995) aligned-offset slot lzx (mit / bsd-2-clause).
- *  [37] nbz_algo_lzrw3a_hash      : ross n. williams (1991) lzrw3-a 4-way hash partition (public domain).
- *  [38] nbz_algo_lzss_storer      : storer & szymanski (1982) 1-bit flag sliding-window lzss (public domain).
- *  [39] nbz_algo_lzw_welch        : terry welch (1984) phase-in reset dictionary lzw (public domain).
- *  [40] nbz_algo_lzmw_concat      : miller & wegman (1985) previous-match concatenation lzmw (0bsd / pd).
- *  [41] nbz_algo_lzap_prefix      : james a. storer (1988) all-prefixes extension lzap (mit-0 / pd).
- *  [42] nbz_algo_lzfg_patricia    : fiala & greene (1989) patricia-trie window lzfg (bsd-2-clause / pd).
- *  [43] nbz_algo_csc_ctxlz        : siyuan fu (2015) context-filtered subband lz csc (public domain / mit).
- *  [44] nbz_algo_rans16_interleaved: jarek duda (2013) & fabian giesen rans-16 (public domain / cc0-1.0).
- *  [45] nbz_algo_nibble_tans      : sub-byte 4-bit nibble-split finite-state entropy tans (bsd-2-clause / pd).
- *  [46] nbz_algo_elias_omega      : peter elias (1975) omega recursive length-prefix code (public domain).
- *  [47] nbz_algo_fibonacci_zeck   : zeckendorf (1972) & fraenkel-klein (1996) fibonacci code (cc0-1.0 / pd).
- *  [48] nbz_algo_levenshtein_code : v. i. levenshtein (1968) self-delimiting step-count code (public domain).
- *  [49] nbz_algo_stout_recursive  : quentin f. stout (1980) recursive prefix-length code (bsl-1.0 / pd).
- *  [50] nbz_algo_bijective_b255   : bijective base-255 zero-run elimination transform (unlicense / pd).
- *  [51] nbz_algo_hilbert_curve_2d : david hilbert (1891) 2d space-filling curve reordering (mit / cc0-1.0).
- *  [52] nbz_algo_morton_zorder_3d : guy m. morton (1966) 3d octree z-order bit-unzip (0bsd / pd).
- *  [53] nbz_algo_walsh_hadamard_gf2: j. l. walsh (1923) gf(2) sequency butterfly wht (isc / pd).
- *  [54] nbz_algo_reed_muller_polar: muller & reed (1954) & plotkin (1960) polar kernel (bsl-1.0 / pd).
- *  [55] nbz_algo_gf256_cauchy_diff: galois field gf(2^8) polynomial ring residual (apache-2.0 with llvm-exception).
- *  [56] nbz_algo_feistel_nonlinear: horst feistel (1973) 4-round reversible s-box decorrelator (mit-0 / pd).
- *  [57] nbz_algo_modular_affine_inv: hensel-lifted 2-adic odd-multiplier bijection (cc0-1.0 / pd).
- *  [58] nbz_algo_coprime_residue_crt: chinese remainder theorem coprime bit-permutation (0bsd / pd).
- *  [59] nbz_algo_mobius_harmonic  : august f. mobius (1832) divisor-lattice xor sieve (unlicense / pd).
- *  [60] nbz_algo_legendre_quad_res: adrien-marie legendre (1798) quadratic-residue split (isc / pd).
- *  [61] nbz_algo_collatz_parity_gld: reversible 2-adic parity-conditional bit-glide (mit / pd).
- *  [62] nbz_algo_fermat_ring_poly : fermat ring z/257z 2nd-order polynomial difference (bsl-1.0 / pd).
- *  [63] nbz_algo_inband_subhdr_weave: 3-layer posterior-implied sparse in-band subheaders (mit / cc0-1.0 / 0bsd).
- * ============================================================================
- *
- * compile:
- *   gcc -o3 -wall -wextra -werror -pthread neobyter.c -o neobyter -lcrypto -lm
+ * Architecture Overview:
+ *   1. Default Codec (SHA-256 Multi-Round Engine):
+ *      - Bounded-memory streaming Gear-hash + 256-bit SHA-256 Content-Defined Chunking (CDC)
+ *        ring deduplication across arbitrarily large multi-GB/TB files and archives.
+ *      - Lookahead match/run extraction + 16 non-redundant mathematical & structural sequence
+ *        pre-transforms (including BF16/FP32 exponent-mantissa plane splits for .safetensors).
+ *      - Empirical-frequency singleton-aligned 16-bit SHA-256 Rainbow Dictionary decomposition
+ *        into (rank_hi, rank_lo, packed_ordinals) with ALL THREE planes compressed via RLE0/rANS.
+ *      - True multi-round convergence loop: feeds each round's compressed output back into the
+ *        next round strictly until an additional round produces no further byte reduction.
+ *   2. Ultra Mode (-u / --ultra):
+ *      - Multi-round tournament across 8 genuinely distinct compression algorithms:
+ *        [0] SHA256-Rainbow   [1] LZ77-Fast       [2] LZ-Huffman      [3] BWT-MTF-RLE0-rANS
+ *        [4] LZ-rANS-Planar   [5] Shuffle-Delta   [6] Order1-rANS     [7] BitTuple-Sieve
+ *        plus adaptive 64 KiB / 256 KiB sub-block partitioning, iterating until convergence.
+ *   3. Bounded-Memory Streaming NBZ3 v3 Container + RAM-Aware Worker Pool + Built-In Self-Test:
+ *      - Zero whole-file RAM buffering on compress, extract, list, test, append, or remove.
+ *      - Automatic Linux/WSL2/cgroup MemAvailable budget guard prevents OOM even at -b 64.
+ *      - Running `./neobyter --test` with no archive runs a fast built-in codec/container self-test;
+ *        running `./neobyter -t <archive>` (or piped stdin) verifies archive SHA-256 integrity.
+ *      - Immutable sequential session file numbering ([#1], [#2], ...) for conflict-free hotkeys.
  */
 
-#define _GNU_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE
 
-#include <openssl/evp.h>
-#include <pthread.h>
-#include <sched.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <sys/wait.h>
-#include <sys/ioctl.h>
-#include <termios.h>
-#include <signal.h>
-#include <errno.h>
 #include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <fnmatch.h>
+#include <getopt.h>
+#include <inttypes.h>
+#include <limits.h>
 #include <math.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
 #include <string.h>
 #include <strings.h>
-#include <inttypes.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <termios.h>
 #include <time.h>
-
-#ifndef HOT_SET_SIZE
-#define HOT_SET_SIZE 65536U
+#include <unistd.h>
+#ifdef __GLIBC__
+#include <malloc.h>
 #endif
 
-#define NUM_24BIT_BUCKETS 16777216U
-#define NUM_16BIT_BUCKETS 65536U
-#define TIER0_BITS 10U
-#define TIER0_SIZE (1U << TIER0_BITS)
-#define MAX_DICT_WORDS 65536U
+#define NBZ_VERSION_STR        "3.1.1"
+#define NBZ_FORMAT_VERSION     3U
+#define NBZ_MAGIC_HDR          0x4E425A33U /* "NBZ3" */
+#define NBZ_MAGIC_META         0x4D455441U /* "META" */
+#define NBZ_MAGIC_BLK3         0x424C4B33U /* "BLK3" */
+#define NBZ_MAGIC_NBZI         0x4E425A49U /* "NBZI" */
+#define NBZ_MAGIC_END3         0x454E4433U /* "END3" */
 
-/* default & maximum streaming block size per worker thread: up to 64 MB (67,108,864 B) with subheaders! */
-#define DEFAULT_BLOCK_SIZE  (64U * 1024U * 1024U)
-#define MAX_SAFE_BLOCK_SIZE (128U * 1024U * 1024U)
-#define NBZ_MAX_PRIME_64MB  (64U * 1024U * 1024U)
+#define NBZ_FLAG_IS_TAR        0x01U
+#define NBZ_FLAG_HAS_CDC       0x02U
+#define NBZ_FLAG_HAS_CHECKSUM  0x04U
+#define NBZ_FLAG_ULTRA_MODE    0x08U
+#define NBZ_FLAG_NO_METADATA   0x10U
 
-static FILE    *g_log_fp        = NULL;
-static int      g_quiet         = 0;
-static int      g_verbose       = 0;
-static uint64_t g_max_ram_bytes = 0ULL;
+#define NBZ_BLK_FLAG_CDC       0x01U
 
-static inline uint32_t read_be32(const uint8_t *p) {
-  return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
-         ((uint32_t)p[2] << 8)  | (uint32_t)p[3];
+#define NBZ_MIN_BLOCK_SIZE     (64U * 1024U)
+#define NBZ_DEFAULT_BLOCK_SIZE (4U * 1024U * 1024U)
+#define NBZ_MAX_BLOCK_SIZE     (64U * 1024U * 1024U)
+#define NBZ_MAX_ROUNDS         24U
+#define NBZ_NUM_SEQS           16U
+#define NBZ_NUM_ULTRA_ALGOS    8U
+
+/* ============================================================================
+ * 1. Big-Endian Wire Helpers, Varints, Robust I/O & System RAM Budget Guard
+ * ============================================================================ */
+
+static inline uint16_t read_be16(const uint8_t *p) {
+  return (uint16_t)(((uint16_t)p[0] << 8U) | (uint16_t)p[1]);
 }
 
-static inline void write_be32(uint8_t *p, uint32_t w) {
-  p[0] = (uint8_t)((w >> 24) & 0xFFU);
-  p[1] = (uint8_t)((w >> 16) & 0xFFU);
-  p[2] = (uint8_t)((w >> 8)  & 0xFFU);
-  p[3] = (uint8_t)(w & 0xFFU);
+static inline void write_be16(uint8_t *p, uint16_t v) {
+  p[0] = (uint8_t)((v >> 8U) & 0xFFU);
+  p[1] = (uint8_t)(v & 0xFFU);
+}
+
+static inline uint32_t read_be32(const uint8_t *p) {
+  return ((uint32_t)p[0] << 24U) | ((uint32_t)p[1] << 16U) |
+         ((uint32_t)p[2] << 8U)  | (uint32_t)p[3];
+}
+
+static inline void write_be32(uint8_t *p, uint32_t v) {
+  p[0] = (uint8_t)((v >> 24U) & 0xFFU);
+  p[1] = (uint8_t)((v >> 16U) & 0xFFU);
+  p[2] = (uint8_t)((v >> 8U)  & 0xFFU);
+  p[3] = (uint8_t)(v & 0xFFU);
 }
 
 static inline uint64_t read_be64(const uint8_t *p) {
-  return ((uint64_t)read_be32(p) << 32) | (uint64_t)read_be32(p + 4);
+  return ((uint64_t)read_be32(p) << 32U) | (uint64_t)read_be32(p + 4U);
 }
 
 static inline void write_be64(uint8_t *p, uint64_t v) {
-  write_be32(p,     (uint32_t)((v >> 32) & 0xFFFFFFFFULL));
-  write_be32(p + 4, (uint32_t)(v & 0xFFFFFFFFULL));
+  write_be32(p,      (uint32_t)(v >> 32U));
+  write_be32(p + 4U, (uint32_t)(v & 0xFFFFFFFFULL));
 }
 
-#define NBZ_NUM_PREV_ALGOS 16U
-#define NBZ_NUM_ALGOS      64U
-#define NBZ_PASS3_HDR_LEN  9U
-#define NBZ_MAX_YZ_STAGES  12U
-#define NBZ_SEQ_LUT_MAX    262144U
-#define NBZ_SEQ_TERMS_MAX  512U
-#define NBZ_NUM_MATH_SEQS  48U
-#define NBZ_OD_STALE_LIMIT 4U
-
-typedef enum {
-  NBZ_ALGO_RAINBOW_RICE       = 0,  /* adaptive bf16 + sha-256 rainbow + tier-0/1 + dual-curve rice */
-  NBZ_ALGO_ZSTD_TANS          = 1,  /* zstd-style byte-plane split + lz77 + order-0 tans/nibble pack */
-  NBZ_ALGO_LZ4_HC             = 2,  /* lz4-hc byte-aligned hash-chain lz77 */
-  NBZ_ALGO_DEFLATE            = 3,  /* deflate sliding-window lz77 + canonical prefix bitstream */
-  NBZ_ALGO_LZMA_RANGE         = 4,  /* lzma-style order-1 contextual markov predictor + lz77 */
-  NBZ_ALGO_BWT_MTF            = 5,  /* burrows-wheeler transform (bwt) + move-to-front (mtf) + rle0 */
-  NBZ_ALGO_BROTLI_CTX         = 6,  /* brotli-style 2nd-order context + 4-slot distance ring lz77 */
-  NBZ_ALGO_SNAPPY             = 7,  /* snappy-style 2-bit tag fast byte-aligned lz77 */
-  NBZ_ALGO_LZFSE              = 8,  /* lzfse / lzvn state-machine match & residual compressor */
-  NBZ_ALGO_FASTLZ             = 9,  /* fastlz / lzf 13-bit direct-hash 3-byte min-match lz77 */
-  NBZ_ALGO_LOCO_RICE          = 10, /* loco-i / qoi predictor + 64-slot running cache + zigzag rice */
-  NBZ_ALGO_SHUFFLE_LZ         = 11, /* blosc-style 16/32-bit byte-shuffle + xor-delta + lz77 */
-  NBZ_ALGO_EXP_GOLOMB         = 12, /* elias gamma zero-run + order-k exp-golomb delta coding */
-  NBZ_ALGO_LZJB               = 13, /* lzjb 8-item control-bitmap sliding-window match compressor */
-  NBZ_ALGO_PACKBITS_ZERO      = 14, /* zero-suppression 8-byte bitmap mask + apple packbits rle */
-  NBZ_ALGO_XORSUM_LIFT        = 15, /* 16-mode per-window xor-sum / haar / gf(2^8) lifting + rice */
-  NBZ_ALGO_NTH_BIT_YZ         = 16, /* 48-seq prime-variant (+p_a - p_b) + subheaders + remainder repeat */
-  NBZ_ALGO_ZPAQ_GPU           = 17, /* zpaq_gpu.exe dual-hash cshashlz + csperiod + e8e9 + zpaq icm/isse */
-  NBZ_ALGO_REPAIR_GRAMMAR     = 18, /* larsson-moffat re-pair recursive digram grammar */
-  NBZ_ALGO_SEQUITUR_CFG       = 19, /* nevill-manning-witten sequitur linear grammar */
-  NBZ_ALGO_BPE_DIGRAM         = 20, /* gage byte-pair encoding iterative digram substitution */
-  NBZ_ALGO_TUNSTALL_V2F       = 21, /* tunstall variable-to-fixed dual-tree dictionary */
-  NBZ_ALGO_DMC_CLONE          = 22, /* cormack-horspool dynamic markov compression (dmc) */
-  NBZ_ALGO_PPMD_EXCL          = 23, /* shkarin ppmd order-4 update-exclusion context model */
-  NBZ_ALGO_CTW_TREE           = 24, /* willems-shtarkov-tjalkens context-tree weighting (ctw) */
-  NBZ_ALGO_FPAQ0P_PRED        = 25, /* mahoney fpaq0p stationary order-0/order-1 logistic predictor */
-  NBZ_ALGO_BWTS_LYNDON        = 26, /* gil-scott bijective burrows-wheeler lyndon factorization */
-  NBZ_ALGO_ST4_SCHINDLER      = 27, /* schindler order-4 radix sort-transform (st4) */
-  NBZ_ALGO_INV_FREQ_IFC       = 28, /* arnavut inversion frequencies (if) post-bwt rank */
-  NBZ_ALGO_WFC_WEIGHTED       = 29, /* deorowicz weighted frequency count (wfc) */
-  NBZ_ALGO_DC_DISTANCE        = 30, /* binder distance coding (dc) interval transform */
-  NBZ_ALGO_LEX_ROTSORT        = 31, /* lexicographic block-rotation sort + zero-run elias */
-  NBZ_ALGO_MTF2_TIMESTAMP     = 32, /* albers timestamp move-to-front-2 (mtf-2) */
-  NBZ_ALGO_BOOKSTACK_RYABKO   = 33, /* ryabko book-stack / interval-rank recency coding */
-  NBZ_ALGO_ROLZ_BALZ          = 34, /* malcolm/muravyov reduced-offset lz (rolz / balz) */
-  NBZ_ALGO_LZP4_BLOOM         = 35, /* bloom order-4 lempel-ziv prediction (lzp4) */
-  NBZ_ALGO_LZX_SLOTS          = 36, /* forbes-poutanen lzx aligned-offset slot lz */
-  NBZ_ALGO_LZRW3A_HASH        = 37, /* williams lzrw3-a 4-way hash-partitioned lz */
-  NBZ_ALGO_LZSS_STORER        = 38, /* storer-szymanski lzss 1-bit flag sliding-window */
-  NBZ_ALGO_LZW_WELCH          = 39, /* miller-welch lzw phase-in reset dictionary */
-  NBZ_ALGO_LZMW_CONCAT        = 40, /* miller-wegman lzmw previous-match concatenation */
-  NBZ_ALGO_LZAP_PREFIX        = 41, /* storer lzap all-prefixes dictionary extension */
-  NBZ_ALGO_LZFG_PATRICIA      = 42, /* fiala-greene lzfg trie window encoding */
-  NBZ_ALGO_CSC_CTXLZ          = 43, /* csc context-filtered lz + delta/stride subband */
-  NBZ_ALGO_RANS16_INTERLEAVED = 44, /* duda/giesen interleaved 16-bit range-ans (rans) */
-  NBZ_ALGO_NIBBLE_TANS        = 45, /* sub-byte 4-bit nibble-split tans finite-state entropy */
-  NBZ_ALGO_ELIAS_OMEGA        = 46, /* elias omega recursive length-prefix universal coding */
-  NBZ_ALGO_FIBONACCI_ZECK     = 47, /* fraenkel-klein zeckendorf fibonacci code ("11" delimiter) */
-  NBZ_ALGO_LEVENSHTEIN_CODE   = 48, /* levenshtein self-delimiting step-count universal code */
-  NBZ_ALGO_STOUT_RECURSIVE    = 49, /* stout recursive prefix-length code */
-  NBZ_ALGO_BIJECTIVE_B255     = 50, /* bijective base-255 zero-run elimination */
-  NBZ_ALGO_HILBERT_CURVE_2D   = 51, /* 2d peano-hilbert space-filling curve reordering */
-  NBZ_ALGO_MORTON_ZORDER_3D   = 52, /* 3d morton z-order octree bit-deinterleaving */
-  NBZ_ALGO_WALSH_HADAMARD_GF2 = 53, /* fast walsh-hadamard sequency transform over gf(2) */
-  NBZ_ALGO_REED_MULLER_POLAR  = 54, /* plotkin (u, u+v) reed-muller polar bit-kernel */
-  NBZ_ALGO_GF256_CAUCHY_DIFF  = 55, /* galois field gf(2^8) polynomial ring residual */
-  NBZ_ALGO_FEISTEL_NONLINEAR  = 56, /* 4-round reversible non-linear feistel bit-decorrelator */
-  NBZ_ALGO_MODULAR_AFFINE_INV = 57, /* 2-adic hensel-lifted multiplicative inverse bijection */
-  NBZ_ALGO_COPRIME_RESIDUE_CRT= 58, /* chinese remainder theorem (crt) coprime bit-permuter */
-  NBZ_ALGO_MOBIUS_HARMONIC    = 59, /* mobius divisor-lattice harmonic xor sieve */
-  NBZ_ALGO_LEGENDRE_QUAD_RES  = 60, /* legendre quadratic-residue prime-window partition */
-  NBZ_ALGO_COLLATZ_PARITY_GLD = 61, /* reversible 2-adic parity-conditional bit-glide */
-  NBZ_ALGO_FERMAT_RING_POLY   = 62, /* fermat ring z/257z 2nd-order polynomial difference */
-  NBZ_ALGO_INBAND_SUBHDR_WEAVE= 63  /* 3-layer posterior-implied sparse in-band subheader weaver */
-} nbz_algo_id_t;
-
-/*
- * 48 mathematical & prime-variant bit-skipping sequences (including 18 prime
- * variants, 18 classic/exotic number sequences, and 12 additive/subtractive
- * prime & cross-sequence combinations `+p_a - p_b`):
- */
-typedef enum {
-  NBZ_SKIP_UNIFORM             = 0,  /* constant stride n_stride (2..65535) */
-  /* --- 18 prime sequence variants (1..18) --- */
-  NBZ_SKIP_PRIMES              = 1,  /* standard primes: 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, ... */
-  NBZ_SKIP_TWINPRIME           = 2,  /* twin primes (p where p-2 or p+2 is prime): 3, 5, 7, 11, 13, 17, 19, 29, 31, ... */
-  NBZ_SKIP_COUSIN_PRIME        = 3,  /* cousin primes (p where p-4 or p+4 is prime): 3, 7, 11, 13, 17, 19, 23, 37, ... */
-  NBZ_SKIP_SEXY_PRIME          = 4,  /* sexy primes (p where p-6 or p+6 is prime): 5, 7, 11, 13, 17, 19, 23, 29, 31, ... */
-  NBZ_SKIP_SOPHIE_GERMAIN      = 5,  /* sophie germain primes (p where 2p+1 is prime): 2, 3, 5, 11, 23, 29, 41, 53, ... */
-  NBZ_SKIP_SAFE_PRIME          = 6,  /* safe primes (2p+1 where p is prime): 5, 7, 11, 23, 47, 59, 83, 107, 167, ... */
-  NBZ_SKIP_CHEN_PRIME          = 7,  /* chen primes (p where p+2 is prime or semiprime): 2, 3, 5, 7, 11, 13, 17, 19, ... */
-  NBZ_SKIP_EISENSTEIN_PRIME    = 8,  /* eisenstein primes (p == 2 mod 3): 2, 5, 11, 17, 23, 29, 41, 47, 53, 59, ... */
-  NBZ_SKIP_GAUSSIAN_PRIME      = 9,  /* gaussian primes (p == 3 mod 4): 3, 7, 11, 19, 23, 31, 43, 47, 59, 67, ... */
-  NBZ_SKIP_PYTHAGOREAN_PRIME   = 10, /* pythagorean primes (p == 1 mod 4): 5, 13, 17, 29, 37, 41, 53, 61, 73, 89, ... */
-  NBZ_SKIP_BALANCED_PRIME      = 11, /* balanced primes (p_n = (p_{n-1} + p_{n+1})/2): 5, 53, 157, 173, 211, 257, ... */
-  NBZ_SKIP_RAMANUJAN_PRIME     = 12, /* ramanujan primes: 2, 11, 17, 29, 41, 47, 59, 67, 71, 97, 101, 107, 127, ... */
-  NBZ_SKIP_KYNEA_CAROL_PRIME   = 13, /* kynea & carol primes ((2^n +- 1)^2 - 2): 2, 7, 23, 47, 79, 167, 223, 959, ... */
-  NBZ_SKIP_WOODALL_CULLEN      = 14, /* woodall & cullen numbers (n*2^n +- 1): 3, 7, 9, 23, 25, 63, 65, 159, 161, ... */
-  NBZ_SKIP_PROTH_PRIME         = 15, /* proth primes (k*2^n + 1, odd k < 2^n): 3, 5, 13, 17, 41, 97, 113, 193, 241, ... */
-  NBZ_SKIP_PIERPONT_PRIME      = 16, /* pierpont primes (2^u * 3^v + 1): 2, 3, 5, 7, 13, 17, 19, 37, 73, 97, 109, ... */
-  NBZ_SKIP_PRIMORIAL_OFFSET    = 17, /* primorial offsets (p_n# +- p_k): 2, 3, 5, 7, 29, 31, 209, 211, 2309, 2311, ... */
-  NBZ_SKIP_PRIME_GAPS_DIFF2    = 18, /* prime gaps & 2nd-order prime differences (p_{n+1} - p_n + |d2|) */
-  /* --- 18 classic & exotic mathematical number sequences (19..36) --- */
-  NBZ_SKIP_FIBONACCI           = 19, /* fibonacci numbers: 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, ... */
-  NBZ_SKIP_LUCAS               = 20, /* lucas numbers: 2, 3, 4, 7, 11, 18, 29, 47, 76, 123, 199, ... */
-  NBZ_SKIP_PELL                = 21, /* pell numbers (2*p_{n-1} + p_{n-2}): 2, 5, 12, 29, 70, 169, 408, ... */
-  NBZ_SKIP_PELL_LUCAS          = 22, /* pell-lucas companion numbers: 2, 6, 14, 34, 82, 198, 478, ... */
-  NBZ_SKIP_JACOBSTHAL          = 23, /* jacobsthal numbers (j_{n-1} + 2*j_{n-2}): 3, 5, 11, 21, 43, 85, 171, ... */
-  NBZ_SKIP_PADOVAN             = 24, /* padovan spiral numbers (p_{n-2} + p_{n-3}): 2, 3, 4, 5, 7, 9, 12, 16, 21, ... */
-  NBZ_SKIP_PERRIN              = 25, /* perrin numbers (a_{n-2} + a_{n-3}): 2, 3, 5, 7, 10, 12, 17, 22, 29, 39, ... */
-  NBZ_SKIP_NARAYANA_COWS       = 26, /* narayana's cows (n_{n-1} + n_{n-3}): 2, 3, 4, 6, 9, 13, 19, 28, 41, 60, ... */
-  NBZ_SKIP_TRIBONACCI          = 27, /* tribonacci numbers: 2, 4, 7, 13, 24, 44, 81, 149, 274, 504, ... */
-  NBZ_SKIP_TETRANACCI          = 28, /* tetranacci 4-step numbers: 2, 4, 8, 15, 29, 56, 108, 208, 401, ... */
-  NBZ_SKIP_CATALAN             = 29, /* catalan & pentagonal numbers: 2, 5, 12, 14, 22, 35, 42, 51, 70, 132, ... */
-  NBZ_SKIP_MOTZKIN             = 30, /* motzkin chord & schroeder numbers: 2, 4, 9, 21, 51, 127, 323, 835, ... */
-  NBZ_SKIP_TRIANGULAR          = 31, /* triangular numbers (n*(n+1)/2): 3, 6, 10, 15, 21, 28, 36, 45, 55, ... */
-  NBZ_SKIP_SQUARES             = 32, /* perfect squares & centered hexagonal: 4, 9, 16, 25, 36, 49, 64, 81, ... */
-  NBZ_SKIP_MERSENNE            = 33, /* mersenne & power-of-2 offsets (2^k +- 1): 3, 5, 7, 9, 15, 17, 31, 33, ... */
-  NBZ_SKIP_COMPOSITE           = 34, /* highly composite / superior highly composite tensor strides */
-  NBZ_SKIP_TOTIENT             = 35, /* euler totient phi(n) & dedekind psi(n) sequence */
-  NBZ_SKIP_GOLOMB_STERN        = 36, /* golomb self-describing + kolakoski + stern-brocot diatomic sequence */
-  /* --- 12 creative additive & subtractive prime / sequence combinations (37..47) --- */
-  NBZ_SKIP_COMB_PRIME_TWIN_SG  = 37, /* prime + twin-prime - sophie-germain (p_n + tp_n - sg_n) */
-  NBZ_SKIP_COMB_SAFE_PYTH_EIS  = 38, /* safe-prime - pythagorean-prime + eisenstein-prime (sp_n - pyp_n + ep_n) */
-  NBZ_SKIP_COMB_SEXY_COUS_TWIN = 39, /* sexy-prime + cousin-prime - twin-prime (sxp_n + cp_n - tp_n) */
-  NBZ_SKIP_COMB_PRIME_FIB_LUC  = 40, /* prime + fibonacci - lucas (p_n + f_n - l_n) */
-  NBZ_SKIP_COMB_PRIME_PELL_JAC = 41, /* |prime - pell| + jacobsthal (|p_n - pell_n| + j_n) */
-  NBZ_SKIP_COMB_SG_PAD_PER     = 42, /* sophie-germain + padovan - perrin (sg_n + pad_n - per_n) */
-  NBZ_SKIP_COMB_GAUSS_TRIB_MOTZ= 43, /* gaussian-prime + tribonacci - motzkin (gp_n + trib_n - motz_n) */
-  NBZ_SKIP_COMB_ALT_PRIME_WAVE = 44, /* alternating prime wave (p_{n+2} - p_{n+1} + p_n) */
-  NBZ_SKIP_COMB_GOLDBACH_DIFF  = 45, /* goldbach prime-pair sum minus gap ((p_{n+1} + p_n) - (p_{n+2} - p_{n-1})) */
-  NBZ_SKIP_COMB_PRIME_STERN_PHI= 46, /* prime + stern-brocot - euler-totient (p_n + stern_n - phi(n)) */
-  NBZ_SKIP_COMB_5WAY_OSCILLATE = 47  /* 5-way oscillating comb (p_n + cat_n - f_n + tp_n - l_n) */
-} nbz_skip_seq_id_t;
-static uint32_t g_nth_bit_stride_override = 0U; /* 0 = auto, 2..65535 = user stride n */
-static uint32_t g_nth_plus_y_override     = 0U; /* 0 = auto all combinations, >0 = +y prime/seq variant */
-static uint32_t g_nth_minus_z_override    = 0U; /* 0 = auto all combinations, >0 = -z prime/seq variant */
-static uint32_t g_nth_max_rem_stages        = 6U;   /* default recursive remainder stages (1..12) */
-static uint32_t g_nth_skip_seq_override     = 0U;   /* 0 = auto tournament over all 48 sequences */
-#define NBZ_SIEVE_MAX_ROUNDS                48U     /* max iterative bit-removal rounds until tiny remainder */
-#define NBZ_SIEVE_ROUND_HDR_LEN             20U     /* 14B stage cfg + 2B shift_mask16 + 4B refill_bits */
-static uint32_t g_sieve_mode_override       = 0U;   /* 0 = auto (both compete), 1 = reducing (submode 11), 2 = refill (submode 12) */
-static uint32_t g_sieve_min_worthwhile_bits = 256U; /* stop reducing when remaining bits <= 256 bits (32 bytes) */
-static uint64_t g_sieve_refill_win_bits     = 0ULL; /* 0 = auto window (up to 64 MB), >0 = explicit window in bits */
-static uint64_t g_sieve_reducing_wins       = 0ULL;
-static uint64_t g_sieve_refill_wins         = 0ULL;
-static int      g_enable_overdrive_100    = 0;  /* 1 when --overdrive / -o or -om is supplied */
-static int      g_overdrive_max_mode      = 0;  /* 1 when --overdrive-max / -om is supplied */
-static int      g_slow_rate_auto_skip     = 1;  /* 1 under default -o/--overdrive, 0 under -om */
-static double   g_slow_rate_min_kb_10m    = 1.0;
-static double   g_slow_rate_max_kb_10m    = 16.0;
-static volatile sig_atomic_t g_user_stop_s_requested    = 0;
-static volatile sig_atomic_t g_user_skip_f_requested    = 0;
-static volatile sig_atomic_t g_sigint_count             = 0;
-static volatile sig_atomic_t g_ctrl_c_skip_current_file = 0;
-static int      g_in_overdrive_phase      = 0;
-
-static const char *nbz_algo_name(uint32_t algo_id) {
-  static const char *const names[NBZ_NUM_ALGOS] = {
-    "rainbow-rice (bf16+sha256+rice)",
-    "zstd-tans (plane+lz77+ans)",
-    "lz4-hc (hash-chain lz77)",
-    "deflate (lz77+canonical-prefix)",
-    "lzma-range (order1-markov+lz)",
-    "bwt-mtf (burrows-wheeler+mtf+rle0)",
-    "brotli-ctx (context+distring-lz77)",
-    "snappy (2bit-tag byte-lz77)",
-    "lzfse-lzvn (state-offset-lz)",
-    "fastlz-lzf (direct-hash-lz77)",
-    "loco-qoi (predictor+64cache+rice)",
-    "blosc-shuffle (byteshuffle+xor+lz)",
-    "exp-golomb (eliasgamma+expgolomb)",
-    "lzjb (bitmap8-window-lz)",
-    "packbits-zero (zeromask8+packbits)",
-    "xorsum-lift (16mode-haar-gf256)",
-    "nthbit-yz-simulshift (48seq+primeyz)",
-    "zpaq-gpu (e8e9+cshashlz+period+icm)",
-    "re-pair-grammar (digram-slp+huff)",
-    "sequitur-cfg (contextfreegrammar)",
-    "bpe-digram (bytepair-token+huff)",
-    "tunstall-v2f (vartofixed-dict)",
-    "dmc-clone (dynamicmarkov-bittree)",
-    "ppmd-excl (order4-exclusion-ppm)",
-    "ctw-tree (contexttree-weighting)",
-    "fpaq0p-pred (logistic-bitpredictor)",
-    "bwts-lyndon (bijective-lyndon-bwt)",
-    "st4-schindler (order4-sorttransform)",
-    "ifc-invfreq (inversion-frequencies)",
-    "wfc-weighted (weighted-freq-count)",
-    "dc-distance (book-interval-distance)",
-    "lexrot-sort (cyclic-lexrot+elias)",
-    "mtf2-timestamp (albers-mtf2-rank)",
-    "bookstack-ryabko (ryabko-interval)",
-    "rolz-balz (reducedoffset-ctxlz)",
-    "lzp4-bloom (order4-hashpredict-lzp)",
-    "lzx-slots (alignedslot-window-lz)",
-    "lzrw3a-hash (4way-hashpartition-lz)",
-    "lzss-storer (1bitflag-window-lzss)",
-    "lzw-welch (phasein-dictionary-lzw)",
-    "lzmw-concat (matchconcat-dict-lzmw)",
-    "lzap-prefix (allprefixes-dict-lzap)",
-    "lzfg-patricia (trie-window-lzfg)",
-    "csc-ctxlz (subband-context-lz)",
-    "rans16-interleaved (4way-16B-rans)",
-    "nibble-tans (subbyte-4B-fse-tans)",
-    "elias-omega (recursive-length-code)",
-    "fibonacci-zeckendorf (no11-fibcode)",
-    "levenshtein-code (selfdelim-unary)",
-    "stout-recursive (2param-logcode)",
-    "bijective-b255 (zeroelim-base255)",
-    "hilbert2d-curve (peano-hilbert-2d)",
-    "morton3d-octree (3d-zorder-unzip)",
-    "walsh-hadamard (gf2-sequency-wht)",
-    "reed-muller-polar (plotkin-u-u+v)",
-    "gf256-cauchy (galois-poly-diff)",
-    "feistel-nonlinear (4round-sbox-net)",
-    "affine2adic-inv (hensel-oddmult)",
-    "crt-coprime (residue-bitpermute)",
-    "mobius-harmonic (divisor-xor-sieve)",
-    "legendre-quadres (qr-nonqr-split)",
-    "collatz-parityglide (2adic-bitglide)",
-    "fermatring-poly (z257-diff2-zigzag)",
-    "inband-subhdr-weave (3layer-probsubhdr)"
-  };
-  return names[algo_id % NBZ_NUM_ALGOS];
-}
-
-static const char *nbz_algo_license(uint32_t algo_id) {
-  static const char *const licenses[NBZ_NUM_ALGOS] = {
-    "mit / public domain",
-    "bsd-3-clause / public domain",
-    "bsd-2-clause",
-    "zlib license / public domain",
-    "public domain",
-    "bsd-3-clause / public domain",
-    "mit license",
-    "bsd-3-clause",
-    "bsd-3-clause",
-    "mit / bsd-2-clause",
-    "mit / public domain",
-    "bsd-3-clause",
-    "public domain",
-    "public domain / permissive",
-    "public domain / mit",
-    "mit / public domain",
-    "mit / public domain",
-    "mit / public domain (matt mahoney)",
-    "mit / public domain",
-    "bsd-2-clause / public domain",
-    "mit-0 / public domain",
-    "cc0-1.0 / public domain",
-    "0bsd / public domain",
-    "public domain (dmitry shkarin)",
-    "bsl-1.0 / public domain",
-    "public domain / mit (matt mahoney)",
-    "cc0-1.0 / unlicense",
-    "isc / public domain",
-    "mit-0 / public domain",
-    "bsd-2-clause / public domain",
-    "zlib / public domain",
-    "0bsd / public domain",
-    "isc / public domain",
-    "cc0-1.0 / public domain",
-    "public domain (ilya muravyov / ross)",
-    "public domain / mit (charles bloom)",
-    "mit / bsd-2-clause",
-    "public domain (ross williams)",
-    "public domain (storer & szymanski)",
-    "public domain (expired 2003 / welch)",
-    "0bsd / public domain",
-    "mit-0 / public domain",
-    "bsd-2-clause / public domain",
-    "public domain / mit (siyuan fu)",
-    "public domain (jarek duda / ryg)",
-    "bsd-2-clause / public domain",
-    "public domain (peter elias 1975)",
-    "cc0-1.0 / public domain",
-    "public domain (v. i. levenshtein)",
-    "bsl-1.0 / public domain",
-    "unlicense / public domain",
-    "mit / cc0-1.0",
-    "0bsd / public domain",
-    "isc / public domain",
-    "bsl-1.0 / public domain",
-    "apache-2.0 with llvm-exception",
-    "mit-0 / public domain",
-    "cc0-1.0 / public domain",
-    "0bsd / public domain",
-    "unlicense / public domain",
-    "isc / public domain",
-    "mit / public domain",
-    "bsl-1.0 / public domain",
-    "mit / cc0-1.0 / 0bsd"
-  };
-  return licenses[algo_id % NBZ_NUM_ALGOS];
-}
-
-static const char *nbz_seq_name(uint32_t seq_id) {
-  static const char *const s_names[NBZ_NUM_MATH_SEQS] = {
-    "uniform-stride",
-    "primes (standard)",
-    "twin-primes (p, p+-2)",
-    "cousin-primes (p, p+-4)",
-    "sexy-primes (p, p+-6)",
-    "sophie-germain-primes (2p+1 prime)",
-    "safe-primes ((p-1)/2 prime)",
-    "chen-primes (p+2 prime/semiprime)",
-    "eisenstein-primes (3n-1)",
-    "gaussian-primes (4n+3)",
-    "pythagorean-primes (4n+1)",
-    "balanced-primes ((p_{n-1}+p_{n+1})/2)",
-    "ramanujan-primes",
-    "kynea-carol-primes ((2^n+-1)^2-2)",
-    "woodall-cullen (n*2^n+-1)",
-    "proth-primes (k*2^n+1)",
-    "pierpont-primes (2^u*3^v+1)",
-    "primorial-offsets (p_n#+-p_k)",
-    "prime-gaps-diff2 (dp + |d2p|)",
-    "fibonacci (f_{n-1}+f_{n-2})",
-    "lucas (l_{n-1}+l_{n-2})",
-    "pell (2p_{n-1}+p_{n-2})",
-    "pell-lucas (companion pell)",
-    "jacobsthal (j_{n-1}+2j_{n-2})",
-    "padovan (p_{n-2}+p_{n-3})",
-    "perrin (a_{n-2}+a_{n-3})",
-    "narayana-cows (n_{n-1}+n_{n-3})",
-    "tribonacci (3-step sum)",
-    "tetranacci (4-step sum)",
-    "catalan-pentagonal",
-    "motzkin-schroeder",
-    "triangular (n(n+1)/2)",
-    "perfect-squares (n^2)",
-    "mersenne-pow2 (2^k+-1)",
-    "highly-composite-tensor",
-    "euler-totient-dedekind",
-    "golomb-kolakoski-sternbrocot",
-    "comb(prime + twinprime - sophiegermain)",
-    "comb(safeprime - pythprime + eisenstein)",
-    "comb(sexyprime + cousinprime - twinprime)",
-    "comb(prime + fibonacci - lucas)",
-    "comb(|prime - pell| + jacobsthal)",
-    "comb(sophiegermain + padovan - perrin)",
-    "comb(gaussianprime + tribonacci - motzkin)",
-    "comb(alternating-prime-wave p_{n+2}-p_{n+1}+p_n)",
-    "comb(goldbach-sum minus prime-gap)",
-    "comb(prime + sternbrocot - totient)",
-    "comb(5way: prime + catalan - fib + twinp - lucas)"
-  };
-  return s_names[seq_id % NBZ_NUM_MATH_SEQS];
-}
-
-typedef struct {
-  uint32_t  db_bits;
-  uint32_t  hash_bits;
-  uint32_t  bucket_bits;
-  uint32_t  hot_set_size;
-  uint32_t  num_buckets;
-  int       skewed_ord_mode;
-  uint32_t  singleton_hits;
-  uint32_t  primary_hits;
-  double    avg_ord_bits;
-  uint32_t *input_to_h24;
-  uint16_t *input_to_ord;
-  uint32_t *bucket_count;
-  uint32_t *bucket_head;
-  uint32_t *colliding_inputs;
-} rainbow_dict_t;
-
-static inline int is_valid_hash_bits(uint32_t hbits) {
-  return (hbits >= 2U && hbits <= 256U && (hbits % 2U) == 0U);
-}
-
-static inline int is_valid_input_bits(uint32_t ibits) {
-  return (ibits >= 4U && (ibits % 2U) == 0U);
-}
-
-static inline uint32_t default_hash_bits_for_input(uint32_t input_bits, int for_stream_default) {
-  if (input_bits <= 4U) return 2U;
-  if (for_stream_default && input_bits == 32U) return 24U;
-  if (input_bits > 256U) return 256U;
-  return input_bits - 2U;
-}
-
-static inline uint32_t nbz_bucket_bits(uint32_t hash_bits) {
-  if (hash_bits < 2U) return 2U;
-  return (hash_bits <= 16U) ? hash_bits : 16U;
-}
-
-static inline uint32_t nbz_num_buckets(uint32_t hash_bits) {
-  return 1U << nbz_bucket_bits(hash_bits);
-}
-
-static const char *format_db_pair_desc(uint32_t input_bits, uint32_t hash_bits, char *buf, size_t cap) {
-  if (hash_bits > 0 && (input_bits % hash_bits) == 0U) {
-    snprintf(buf, cap, "%u-bit input -> %u-bit truncated sha-256 db (%ux hash multiple)",
-             input_bits, hash_bits, input_bits / hash_bits);
-  } else {
-    snprintf(buf, cap, "%u-bit input -> %u-bit truncated sha-256 db (input > hash, multiples of 2)",
-             input_bits, hash_bits);
+static inline size_t put_uvarint(uint8_t *dst, uint64_t v) {
+  size_t n = 0U;
+  while (v >= 0x80ULL) {
+    dst[n++] = (uint8_t)((v & 0x7FULL) | 0x80ULL);
+    v >>= 7U;
   }
-  return buf;
+  dst[n++] = (uint8_t)v;
+  return n;
 }
 
-/* robust i/o helpers */
-static size_t pread_full(int fd, uint8_t *buf, size_t count, uint64_t offset) {
-  size_t total = 0;
-  while (total < count) {
-    ssize_t r = pread(fd, buf + total, count - total, (off_t)(offset + total));
-    if (r < 0) {
-      if (errno == EINTR) continue;
-      break;
+static inline int get_uvarint(const uint8_t *src, size_t len, size_t *pos, uint64_t *out) {
+  uint64_t v = 0ULL;
+  unsigned int shift = 0U;
+  size_t p = *pos;
+  while (p < len && shift <= 63U) {
+    uint8_t b = src[p++];
+    v |= ((uint64_t)(b & 0x7FU)) << shift;
+    if ((b & 0x80U) == 0U) {
+      *pos = p;
+      *out = v;
+      return 1;
     }
-    if (r == 0) break;
-    total += (size_t)r;
+    shift += 7U;
   }
-  return total;
+  return 0;
 }
 
 static size_t fread_full(void *ptr, size_t count, FILE *fp) {
   uint8_t *buf = (uint8_t *)ptr;
-  size_t total = 0;
+  size_t total = 0U;
   while (total < count) {
-    size_t r = fread(buf + total, 1, count - total, fp);
-    if (r == 0) {
+    size_t r = fread(buf + total, 1U, count - total, fp);
+    if (r == 0U) {
       if (ferror(fp) && errno == EINTR) {
         clearerr(fp);
         continue;
@@ -676,10 +163,10 @@ static size_t fread_full(void *ptr, size_t count, FILE *fp) {
 
 static int fwrite_full(const void *ptr, size_t count, FILE *fp) {
   const uint8_t *buf = (const uint8_t *)ptr;
-  size_t total = 0;
+  size_t total = 0U;
   while (total < count) {
-    size_t w = fwrite(buf + total, 1, count - total, fp);
-    if (w == 0) {
+    size_t w = fwrite(buf + total, 1U, count - total, fp);
+    if (w == 0U) {
       if (ferror(fp) && errno == EINTR) {
         clearerr(fp);
         continue;
@@ -691,9287 +178,6658 @@ static int fwrite_full(const void *ptr, size_t count, FILE *fp) {
   return 1;
 }
 
-static void pin_thread_to_core(int core_id) {
-#ifdef __linux__
-  int nprocs = (int)sysconf(_SC_NPROCESSORS_ONLN);
-  if (nprocs > 0 && core_id >= 0) {
-    cpu_set_t cpuset;
-    CPU_ZERO(&cpuset);
-    CPU_SET(core_id % nprocs, &cpuset);
-    (void)pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
+static int fskip_bytes(FILE *fp, uint64_t count) {
+  if (count == 0ULL) return 1;
+  if (count <= (uint64_t)LLONG_MAX && fseeko(fp, (off_t)count, SEEK_CUR) == 0) {
+    return 1;
   }
-#else
-  (void)core_id;
-#endif
-}
-
-typedef struct {
-  uint32_t  start_idx;
-  uint32_t  end_idx;
-  uint32_t  bucket_mask;
-  uint32_t *input_to_h24;
-  int       cpu_core;
-} dict_init_task_t;
-
-static void *dict_init_worker(void *arg) {
-  dict_init_task_t *t = (dict_init_task_t *)arg;
-  pin_thread_to_core(t->cpu_core);
-  EVP_MD_CTX *ctx = EVP_MD_CTX_new();
-  const EVP_MD *md = EVP_sha256();
-  unsigned char digest[32];
-  unsigned int dlen = 32U;
-
-  for (uint32_t w = t->start_idx; w < t->end_idx; ++w) {
-    uint8_t msg[4];
-    write_be32(msg, w);
-    if (ctx) {
-      EVP_DigestInit_ex(ctx, md, NULL);
-      EVP_DigestUpdate(ctx, msg, 4U);
-      EVP_DigestFinal_ex(ctx, digest, &dlen);
-      uint32_t h24 = (((uint32_t)digest[0] << 16) | ((uint32_t)digest[1] << 8) | (uint32_t)digest[2]) & t->bucket_mask;
-      t->input_to_h24[w] = h24;
-    } else {
-      uint32_t x = w * 2654435761U;
-      x ^= (x >> 16);
-      t->input_to_h24[w] = x & t->bucket_mask;
-    }
-  }
-  if (ctx) EVP_MD_CTX_free(ctx);
-  return NULL;
-}
-
-static void free_rainbow_dict(rainbow_dict_t *dict) {
-  if (!dict) return;
-  free(dict->input_to_h24);     dict->input_to_h24     = NULL;
-  free(dict->input_to_ord);     dict->input_to_ord     = NULL;
-  free(dict->bucket_count);     dict->bucket_count     = NULL;
-  free(dict->bucket_head);      dict->bucket_head      = NULL;
-  free(dict->colliding_inputs); dict->colliding_inputs = NULL;
-}
-
-static int init_rainbow_dict_ex(rainbow_dict_t *dict,
-                                int verbose_log,
-                                uint32_t req_input_bits,
-                                uint32_t packed_hash_flags,
-                                const char *explicit_db_source,
-                                int force_random_read) {
-  (void)explicit_db_source;
-  (void)force_random_read;
-  if (!dict) return 0;
-  memset(dict, 0, sizeof(*dict));
-
-  uint32_t req_hash_bits = packed_hash_flags & 0xFFFFU;
-  uint32_t req_hot_log2  = (packed_hash_flags >> 16) & 0x7FU;
-  int      skew_mode     = ((packed_hash_flags >> 24) & 1U) ? 1 : 0;
-
-  if (!is_valid_input_bits(req_input_bits)) req_input_bits = 32U;
-  if (!is_valid_hash_bits(req_hash_bits))   req_hash_bits  = default_hash_bits_for_input(req_input_bits, 1);
-
-  dict->db_bits         = req_input_bits;
-  dict->hash_bits       = req_hash_bits;
-  dict->bucket_bits     = nbz_bucket_bits(req_hash_bits);
-  dict->num_buckets     = 1U << dict->bucket_bits;
-  dict->skewed_ord_mode = skew_mode;
-
-  uint32_t hot_sz = HOT_SET_SIZE;
-  if (req_hot_log2 >= 4U && req_hot_log2 <= 24U) {
-    hot_sz = 1U << req_hot_log2;
-  } else if (req_input_bits <= 21U) {
-    hot_sz = 1U << req_input_bits;
-  }
-  dict->hot_set_size = hot_sz;
-
-  dict->input_to_h24     = (uint32_t *)malloc((size_t)hot_sz * sizeof(uint32_t));
-  dict->input_to_ord     = (uint16_t *)malloc((size_t)hot_sz * sizeof(uint16_t));
-  dict->bucket_count     = (uint32_t *)calloc(dict->num_buckets, sizeof(uint32_t));
-  dict->bucket_head      = (uint32_t *)malloc(((size_t)dict->num_buckets + 1U) * sizeof(uint32_t));
-  dict->colliding_inputs = (uint32_t *)malloc((size_t)hot_sz * sizeof(uint32_t));
-
-  if (!dict->input_to_h24 || !dict->input_to_ord || !dict->bucket_count ||
-      !dict->bucket_head  || !dict->colliding_inputs) {
-    free_rainbow_dict(dict);
-    return 0;
-  }
-
-  int nthreads = (int)sysconf(_SC_NPROCESSORS_ONLN);
-  if (nthreads < 1) nthreads = 4;
-  if (nthreads > 16) nthreads = 16;
-
-  pthread_t th[16];
-  dict_init_task_t tasks[16];
-  uint32_t chunk = (hot_sz + (uint32_t)nthreads - 1U) / (uint32_t)nthreads;
-  uint32_t bmask = dict->num_buckets - 1U;
-  int launched = 0;
-
-  for (int i = 0; i < nthreads; ++i) {
-    uint32_t st = (uint32_t)i * chunk;
-    if (st >= hot_sz) break;
-    uint32_t en = (st + chunk <= hot_sz) ? (st + chunk) : hot_sz;
-    tasks[i].start_idx    = st;
-    tasks[i].end_idx      = en;
-    tasks[i].bucket_mask  = bmask;
-    tasks[i].input_to_h24 = dict->input_to_h24;
-    tasks[i].cpu_core     = i;
-    pthread_create(&th[i], NULL, dict_init_worker, &tasks[i]);
-    launched++;
-  }
-  for (int i = 0; i < launched; ++i) {
-    pthread_join(th[i], NULL);
-  }
-
-  for (uint32_t w = 0; w < hot_sz; ++w) {
-    dict->bucket_count[dict->input_to_h24[w]]++;
-  }
-
-  uint32_t sum = 0;
-  for (uint32_t b = 0; b < dict->num_buckets; ++b) {
-    dict->bucket_head[b] = sum;
-    sum += dict->bucket_count[b];
-  }
-  dict->bucket_head[dict->num_buckets] = sum;
-
-  uint32_t *cursor = (uint32_t *)malloc((size_t)dict->num_buckets * sizeof(uint32_t));
-  if (!cursor) {
-    free_rainbow_dict(dict);
-    return 0;
-  }
-  memcpy(cursor, dict->bucket_head, (size_t)dict->num_buckets * sizeof(uint32_t));
-
-  uint64_t total_ord_bits = 0ULL;
-  uint32_t singletons = 0U;
-  for (uint32_t w = 0; w < hot_sz; ++w) {
-    uint32_t b   = dict->input_to_h24[w];
-    uint32_t pos = cursor[b]++;
-    uint16_t ord = (uint16_t)(pos - dict->bucket_head[b]);
-    dict->colliding_inputs[pos] = w;
-    dict->input_to_ord[w]       = ord;
-    uint32_t c = dict->bucket_count[b];
-    if (c == 1U) {
-      singletons++;
-    } else if (c == 2U) {
-      total_ord_bits += 1ULL;
-    } else {
-      if (skew_mode) {
-        if (ord == 0U) total_ord_bits += 1ULL;
-        else {
-          uint32_t rem_c = c - 1U;
-          uint32_t lg = 31U - (uint32_t)__builtin_clz(rem_c);
-          uint32_t max_p = (1U << (lg + 1U)) - rem_c;
-          total_ord_bits += 1ULL + (((uint32_t)(ord - 1U) < max_p) ? lg : (lg + 1U));
-        }
-      } else {
-        uint32_t lg = 31U - (uint32_t)__builtin_clz(c);
-        uint32_t max_p = (1U << (lg + 1U)) - c;
-        total_ord_bits += ((uint32_t)ord < max_p) ? lg : (lg + 1U);
-      }
-    }
-  }
-  free(cursor);
-
-  dict->singleton_hits = singletons;
-  dict->avg_ord_bits   = (hot_sz > 0U) ? ((double)total_ord_bits / (double)hot_sz) : 0.0;
-
-  if (!g_quiet && verbose_log) {
-    double load = (dict->num_buckets > 0U) ? ((double)hot_sz / (double)dict->num_buckets) : 0.0;
-    double sing_pct = (hot_sz > 0U) ? (100.0 * (double)singletons / (double)hot_sz) : 0.0;
-    fprintf(g_log_fp ? g_log_fp : stdout,
-            "[neobyter] runtime sha-256 dictionary: %u entries (%u-bit -> %u-bit, %u buckets, load=%.3f) | "
-            "avg ordinal overhead: %.3f bits/hit (%.1f%% 0-bit singleton hits, %s)\n",
-            hot_sz, dict->db_bits, dict->hash_bits, dict->num_buckets, load,
-            dict->avg_ord_bits, sing_pct,
-            skew_mode ? "skewed 0/1-bit ordinal coding" : "flat truncated-binary ordinal coding");
+  uint8_t scratch[16384];
+  uint64_t rem = count;
+  while (rem > 0ULL) {
+    size_t chunk = (rem > sizeof(scratch)) ? sizeof(scratch) : (size_t)rem;
+    if (fread_full(scratch, chunk, fp) != chunk) return 0;
+    rem -= (uint64_t)chunk;
   }
   return 1;
 }
 
-/*
- * ============================================================================
- * 48 mathematical & prime-variant sequence generator (with +p_a - p_b combs)
- * ============================================================================
- * precomputes 48 distinct mathematical step sequences `g_nbz_seq_steps[seq_id][k]`
- * (`k = 0 .. nbz_seq_terms_max - 1`):
- *   - seq 01..18: 18 prime sequence variants (standard primes, twin primes,
- *     cousin primes, sexy primes, sophie germain primes, safe primes, chen primes,
- *     eisenstein primes, gaussian primes, pythagorean primes, balanced primes,
- *     ramanujan primes, kynea/carol primes, woodall/cullen numbers, proth primes,
- *     pierpont primes, primorial offsets, and prime gaps + 2nd-order differences).
- *   - seq 19..36: 18 classic & exotic mathematical number sequences (fibonacci,
- *     lucas, pell, pell-lucas, jacobsthal, padovan, perrin, narayana's cows,
- *     tribonacci, tetranacci, catalan/pentagonal, motzkin/schroeder, triangular,
- *     perfect squares, mersenne/pow2, highly composite tensor, euler totient,
- *     and golomb/kolakoski/stern-brocot).
- *   - seq 37..47: 12 creative additive & subtractive prime/sequence combinations
- *     (`+p_a - p_b`, e.g. `prime + twinprime - sophiegermain`, `safeprime -
- *     pythagoreanprime + eisensteinprime`, `sexyprime + cousinprime - twinprime`,
- *     `prime + fibonacci - lucas`, `|prime - pell| + jacobsthal`, `sophiegermain +
- *     padovan - perrin`, `gaussianprime + tribonacci - motzkin`, `alternating prime
- *     wave p_{n+2} - p_{n+1} + p_n`, `goldbach sum minus gap`, `prime + sternbrocot -
- *     totient`, and `5-way oscillating comb`).
- */
-static uint32_t g_nbz_seq_steps[NBZ_NUM_MATH_SEQS][NBZ_SEQ_TERMS_MAX];
-static pthread_once_t g_nbz_seq_once = PTHREAD_ONCE_INIT;
-
-static int nbz_is_prime_u32(uint32_t n) {
-  if (n < 2U) return 0;
-  if (n == 2U || n == 3U) return 1;
-  if ((n & 1U) == 0U || (n % 3U) == 0U) return 0;
-  for (uint32_t d = 5U; d * d <= n; d += 6U) {
-    if ((n % d) == 0U || (n % (d + 2U)) == 0U) return 0;
-  }
-  return 1;
-}
-
-static int nbz_is_semiprime_u32(uint32_t n) {
-  if (n < 4U) return 0;
-  for (uint32_t d = 2U; d * d <= n; ++d) {
-    if ((n % d) == 0U) {
-      return nbz_is_prime_u32(n / d);
-    }
-  }
-  return 0;
-}
-
-static uint32_t nbz_euler_totient(uint32_t n) {
-  if (n <= 1U) return 1U;
-  uint32_t res = n;
-  uint32_t x = n;
-  for (uint32_t p = 2U; p * p <= x; ++p) {
-    if ((x % p) == 0U) {
-      while ((x % p) == 0U) x /= p;
-      res -= res / p;
-    }
-  }
-  if (x > 1U) res -= res / x;
-  return res;
-}
-
-static uint32_t nbz_clamp_step(int64_t val, uint32_t idx) {
-  if (val < 0) val = -val;
-  uint32_t u = (uint32_t)((val % 4093LL) + 2LL);
-  if (u < 2U) u = 2U + (idx & 7U);
-  return u;
-}
-
-static void nbz_init_math_sequences_impl(void) {
-  /* first collect the first 2048 primes for prime variant construction */
-  uint32_t primes[2048];
-  uint32_t p_cnt = 0U;
-  for (uint32_t cand = 2U; p_cnt < 2048U; ++cand) {
-    if (nbz_is_prime_u32(cand)) {
-      primes[p_cnt++] = cand;
-    }
-  }
-
-  /* seq 0: uniform default */
-  for (uint32_t i = 0; i < NBZ_SEQ_TERMS_MAX; ++i) {
-    g_nbz_seq_steps[0][i] = 8U;
-  }
-
-  /* seq 1: standard primes */
-  for (uint32_t i = 0; i < NBZ_SEQ_TERMS_MAX; ++i) {
-    g_nbz_seq_steps[NBZ_SKIP_PRIMES][i] = primes[i];
-  }
-
-  /* seq 2..10: twin, cousin, sexy, sophie germain, safe, chen, eisenstein, gaussian, pythagorean primes */
-  uint32_t c_twin = 0, c_cous = 0, c_sexy = 0, c_sg = 0, c_safe = 0;
-  uint32_t c_chen = 0, c_eis  = 0, c_gaus = 0, c_pyth = 0, c_bal  = 0;
-  for (uint32_t idx = 0; idx < p_cnt; ++idx) {
-    uint32_t p = primes[idx];
-    if (c_twin < NBZ_SEQ_TERMS_MAX && (nbz_is_prime_u32(p + 2U) || (p > 2U && nbz_is_prime_u32(p - 2U)))) {
-      g_nbz_seq_steps[NBZ_SKIP_TWINPRIME][c_twin++] = p;
-    }
-    if (c_cous < NBZ_SEQ_TERMS_MAX && (nbz_is_prime_u32(p + 4U) || (p > 4U && nbz_is_prime_u32(p - 4U)))) {
-      g_nbz_seq_steps[NBZ_SKIP_COUSIN_PRIME][c_cous++] = p;
-    }
-    if (c_sexy < NBZ_SEQ_TERMS_MAX && (nbz_is_prime_u32(p + 6U) || (p > 6U && nbz_is_prime_u32(p - 6U)))) {
-      g_nbz_seq_steps[NBZ_SKIP_SEXY_PRIME][c_sexy++] = p;
-    }
-    if (c_sg < NBZ_SEQ_TERMS_MAX && nbz_is_prime_u32(2U * p + 1U)) {
-      g_nbz_seq_steps[NBZ_SKIP_SOPHIE_GERMAIN][c_sg++] = p;
-    }
-    if (c_safe < NBZ_SEQ_TERMS_MAX && p >= 5U && nbz_is_prime_u32((p - 1U) / 2U)) {
-      g_nbz_seq_steps[NBZ_SKIP_SAFE_PRIME][c_safe++] = p;
-    }
-    if (c_chen < NBZ_SEQ_TERMS_MAX && (nbz_is_prime_u32(p + 2U) || nbz_is_semiprime_u32(p + 2U))) {
-      g_nbz_seq_steps[NBZ_SKIP_CHEN_PRIME][c_chen++] = p;
-    }
-    if (c_eis < NBZ_SEQ_TERMS_MAX && (p % 3U) == 2U) {
-      g_nbz_seq_steps[NBZ_SKIP_EISENSTEIN_PRIME][c_eis++] = p;
-    }
-    if (c_gaus < NBZ_SEQ_TERMS_MAX && (p % 4U) == 3U) {
-      g_nbz_seq_steps[NBZ_SKIP_GAUSSIAN_PRIME][c_gaus++] = p;
-    }
-    if (c_pyth < NBZ_SEQ_TERMS_MAX && (p % 4U) == 1U) {
-      g_nbz_seq_steps[NBZ_SKIP_PYTHAGOREAN_PRIME][c_pyth++] = p;
-    }
-    if (c_bal < NBZ_SEQ_TERMS_MAX && idx >= 1U && idx + 1U < p_cnt &&
-        (primes[idx - 1U] + primes[idx + 1U]) == 2U * p) {
-      g_nbz_seq_steps[NBZ_SKIP_BALANCED_PRIME][c_bal++] = p;
-    }
-  }
-  /* pad any sparse prime variants cyclically so all 512 terms are populated */
-  for (uint32_t i = c_twin; i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_TWINPRIME][i] = g_nbz_seq_steps[NBZ_SKIP_TWINPRIME][i % c_twin] + 2U;
-  for (uint32_t i = c_cous; i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_COUSIN_PRIME][i] = g_nbz_seq_steps[NBZ_SKIP_COUSIN_PRIME][i % c_cous] + 4U;
-  for (uint32_t i = c_sexy; i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_SEXY_PRIME][i] = g_nbz_seq_steps[NBZ_SKIP_SEXY_PRIME][i % c_sexy] + 6U;
-  for (uint32_t i = c_sg;   i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_SOPHIE_GERMAIN][i] = g_nbz_seq_steps[NBZ_SKIP_SOPHIE_GERMAIN][i % c_sg];
-  for (uint32_t i = c_safe; i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_SAFE_PRIME][i] = g_nbz_seq_steps[NBZ_SKIP_SAFE_PRIME][i % c_safe];
-  for (uint32_t i = c_chen; i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_CHEN_PRIME][i] = primes[i];
-  for (uint32_t i = c_eis;  i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_EISENSTEIN_PRIME][i] = g_nbz_seq_steps[NBZ_SKIP_EISENSTEIN_PRIME][i % c_eis];
-  for (uint32_t i = c_gaus; i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_GAUSSIAN_PRIME][i] = g_nbz_seq_steps[NBZ_SKIP_GAUSSIAN_PRIME][i % c_gaus];
-  for (uint32_t i = c_pyth; i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_PYTHAGOREAN_PRIME][i] = g_nbz_seq_steps[NBZ_SKIP_PYTHAGOREAN_PRIME][i % c_pyth];
-  for (uint32_t i = c_bal;  i < NBZ_SEQ_TERMS_MAX; ++i) g_nbz_seq_steps[NBZ_SKIP_BALANCED_PRIME][i] = g_nbz_seq_steps[NBZ_SKIP_BALANCED_PRIME][i % (c_bal ? c_bal : 1U)];
-
-  /* seq 12..18: ramanujan, kynea/carol, woodall/cullen, proth, pierpont, primorial offsets, prime gaps+diff2 */
-  for (uint32_t i = 0; i < NBZ_SEQ_TERMS_MAX; ++i) {
-    /* seq 12: ramanujan prime sequence approximation p_{2i} - p_i + 2 */
-    uint32_t ram = (primes[(2U * i + 2U) & 1023U] - primes[(i + 1U) & 511U]);
-    g_nbz_seq_steps[NBZ_SKIP_RAMANUJAN_PRIME][i] = nbz_clamp_step((int64_t)ram, i);
-
-    /* seq 13: kynea & carol ((2^n +- 1)^2 - 2) */
-    uint32_t sh = (i % 10U) + 1U;
-    uint32_t kc = (i & 1U) ? (((1U << sh) + 1U) * ((1U << sh) + 1U) - 2U)
-                           : (((1U << (sh + 1U)) - 1U) * ((1U << (sh + 1U)) - 1U) - 2U);
-    g_nbz_seq_steps[NBZ_SKIP_KYNEA_CAROL_PRIME][i] = nbz_clamp_step((int64_t)kc + (int64_t)(i / 10U), i);
-
-    /* seq 14: woodall & cullen (n * 2^n +- 1) */
-    uint32_t wn = (i % 9U) + 1U;
-    uint32_t wc = (i & 1U) ? (wn * (1U << wn) + 1U) : (wn * (1U << wn) - 1U);
-    g_nbz_seq_steps[NBZ_SKIP_WOODALL_CULLEN][i] = nbz_clamp_step((int64_t)wc + (int64_t)(i / 9U), i);
-
-    /* seq 15: proth primes (k * 2^n + 1) */
-    uint32_t pn = (i % 8U) + 1U;
-    uint32_t pk = ((2U * (i / 8U) + 1U) % (1U << pn)) | 1U;
-    g_nbz_seq_steps[NBZ_SKIP_PROTH_PRIME][i] = nbz_clamp_step((int64_t)(pk * (1U << pn) + 1U), i);
-
-    /* seq 16: pierpont primes (2^u * 3^v + 1) */
-    uint32_t pu = (i % 7U);
-    uint32_t pv = (i / 7U) % 5U;
-    uint32_t p3 = 1U;
-    for (uint32_t k = 0; k < pv; ++k) p3 *= 3U;
-    g_nbz_seq_steps[NBZ_SKIP_PIERPONT_PRIME][i] = nbz_clamp_step((int64_t)((1U << pu) * p3 + 1U), i);
-
-    /* seq 17: primorial offsets (2, 6, 30, 210, 2310 +- primes[i]) */
-    static const uint32_t k_primorials[5] = { 2U, 6U, 30U, 210U, 2310U };
-    uint32_t pm = k_primorials[i % 5U];
-    int64_t  po = (i & 1U) ? ((int64_t)pm + (int64_t)primes[(i / 2U) & 255U])
-                           : ((int64_t)pm - (int64_t)primes[(i / 2U) & 63U]);
-    g_nbz_seq_steps[NBZ_SKIP_PRIMORIAL_OFFSET][i] = nbz_clamp_step(po, i);
-
-    /* seq 18: prime gaps & 2nd-order prime differences */
-    uint32_t g1 = primes[i + 1U] - primes[i];
-    int64_t  d2 = (int64_t)primes[i + 2U] - 2LL * (int64_t)primes[i + 1U] + (int64_t)primes[i];
-    if (d2 < 0) d2 = -d2;
-    g_nbz_seq_steps[NBZ_SKIP_PRIME_GAPS_DIFF2][i] = nbz_clamp_step((int64_t)g1 + d2 + 2LL, i);
-  }
-
-  /* seq 19..28: linear recurrence families (fibonacci, lucas, pell, pell-lucas, jacobsthal, padovan, perrin, narayana, tribonacci, tetranacci) */
-  uint64_t fib_a = 2, fib_b = 3;
-  uint64_t luc_a = 2, luc_b = 3;
-  uint64_t pel_a = 2, pel_b = 5;
-  uint64_t plc_a = 2, plc_b = 6;
-  uint64_t jac_a = 2, jac_b = 3;
-  uint64_t pad0 = 2, pad1 = 2, pad2 = 3;
-  uint64_t per0 = 3, per1 = 2, per2 = 3;
-  uint64_t nar0 = 2, nar1 = 3, nar2 = 4;
-  uint64_t trb0 = 2, trb1 = 4, trb2 = 7;
-  uint64_t tet0 = 2, tet1 = 4, tet2 = 8, tet3 = 15;
-
-  for (uint32_t i = 0; i < NBZ_SEQ_TERMS_MAX; ++i) {
-    g_nbz_seq_steps[NBZ_SKIP_FIBONACCI][i]  = nbz_clamp_step((int64_t)fib_a, i);
-    uint64_t fn = (fib_a + fib_b) % 3999ULL + 2ULL; fib_a = fib_b; fib_b = fn;
-
-    g_nbz_seq_steps[NBZ_SKIP_LUCAS][i]      = nbz_clamp_step((int64_t)luc_a, i);
-    uint64_t ln = (luc_a + luc_b) % 3999ULL + 2ULL; luc_a = luc_b; luc_b = ln;
-
-    g_nbz_seq_steps[NBZ_SKIP_PELL][i]       = nbz_clamp_step((int64_t)pel_a, i);
-    uint64_t pn = (2ULL * pel_b + pel_a) % 3999ULL + 2ULL; pel_a = pel_b; pel_b = pn;
-
-    g_nbz_seq_steps[NBZ_SKIP_PELL_LUCAS][i] = nbz_clamp_step((int64_t)plc_a, i);
-    uint64_t pln = (2ULL * plc_b + plc_a) % 3999ULL + 2ULL; plc_a = plc_b; plc_b = pln;
-
-    g_nbz_seq_steps[NBZ_SKIP_JACOBSTHAL][i] = nbz_clamp_step((int64_t)jac_a, i);
-    uint64_t jn = (jac_b + 2ULL * jac_a) % 3999ULL + 2ULL; jac_a = jac_b; jac_b = jn;
-
-    g_nbz_seq_steps[NBZ_SKIP_PADOVAN][i]    = nbz_clamp_step((int64_t)pad0, i);
-    uint64_t pdn = (pad0 + pad1) % 3999ULL + 2ULL; pad0 = pad1; pad1 = pad2; pad2 = pdn;
-
-    g_nbz_seq_steps[NBZ_SKIP_PERRIN][i]     = nbz_clamp_step((int64_t)per0, i);
-    uint64_t prn = (per0 + per1) % 3999ULL + 2ULL; per0 = per1; per1 = per2; per2 = prn;
-
-    g_nbz_seq_steps[NBZ_SKIP_NARAYANA_COWS][i] = nbz_clamp_step((int64_t)nar0, i);
-    uint64_t nrn = (nar2 + nar0) % 3999ULL + 2ULL; nar0 = nar1; nar1 = nar2; nar2 = nrn;
-
-    g_nbz_seq_steps[NBZ_SKIP_TRIBONACCI][i] = nbz_clamp_step((int64_t)trb0, i);
-    uint64_t tbn = (trb0 + trb1 + trb2) % 3999ULL + 2ULL; trb0 = trb1; trb1 = trb2; trb2 = tbn;
-
-    g_nbz_seq_steps[NBZ_SKIP_TETRANACCI][i] = nbz_clamp_step((int64_t)tet0, i);
-    uint64_t ttn = (tet0 + tet1 + tet2 + tet3) % 3999ULL + 2ULL;
-    tet0 = tet1; tet1 = tet2; tet2 = tet3; tet3 = ttn;
-  }
-
-  /* seq 29..36: catalan, motzkin, triangular, squares, mersenne, composite, totient, golomb/stern-brocot */
-  uint32_t stern[NBZ_SEQ_TERMS_MAX + 4];
-  stern[0] = 1U; stern[1] = 1U;
-  for (uint32_t i = 1; 2U * i + 1U < NBZ_SEQ_TERMS_MAX + 4U; ++i) {
-    stern[2U * i]      = stern[i];
-    stern[2U * i + 1U] = stern[i] + stern[i + 1U];
-  }
-
-  uint64_t cat_v = 2ULL;
-  uint64_t mot0 = 2ULL, mot1 = 4ULL;
-  for (uint32_t i = 0; i < NBZ_SEQ_TERMS_MAX; ++i) {
-    /* seq 29: catalan + pentagonal */
-    uint32_t pent = ((i + 2U) * (3U * (i + 2U) - 1U)) / 2U;
-    g_nbz_seq_steps[NBZ_SKIP_CATALAN][i] = nbz_clamp_step((int64_t)(cat_v + pent), i);
-    cat_v = (cat_v * (4ULL * i + 6ULL) / (i + 3ULL)) % 3999ULL + 2ULL;
-
-    /* seq 30: motzkin */
-    g_nbz_seq_steps[NBZ_SKIP_MOTZKIN][i] = nbz_clamp_step((int64_t)mot0, i);
-    uint64_t mot2 = ((2ULL * i + 5ULL) * mot1 + (3ULL * i + 3ULL) * mot0) / (i + 4ULL);
-    mot0 = mot1; mot1 = (mot2 % 3999ULL) + 2ULL;
-
-    /* seq 31: triangular */
-    g_nbz_seq_steps[NBZ_SKIP_TRIANGULAR][i] = nbz_clamp_step((int64_t)(((i + 2U) * (i + 3U)) / 2U), i);
-
-    /* seq 32: perfect squares */
-    g_nbz_seq_steps[NBZ_SKIP_SQUARES][i] = nbz_clamp_step((int64_t)((i + 2U) * (i + 2U)), i);
-
-    /* seq 33: mersenne & pow2 offsets */
-    uint32_t sh = (i % 11U) + 2U;
-    g_nbz_seq_steps[NBZ_SKIP_MERSENNE][i] = (i & 1U) ? ((1U << sh) + 1U) : ((1U << sh) - 1U);
-
-    /* seq 34: highly composite tensor strides */
-    static const uint32_t k_hcomp[16] = {
-      4U, 6U, 8U, 12U, 16U, 24U, 32U, 36U, 48U, 60U, 64U, 72U, 96U, 120U, 128U, 144U
-    };
-    g_nbz_seq_steps[NBZ_SKIP_COMPOSITE][i] = k_hcomp[i & 15U] * ((i / 16U) + 1U);
-
-    /* seq 35: euler totient */
-    g_nbz_seq_steps[NBZ_SKIP_TOTIENT][i] = nbz_clamp_step((int64_t)nbz_euler_totient(i + 3U) + (int64_t)(i & 7U), i);
-
-    /* seq 36: golomb + stern-brocot diatomic */
-    g_nbz_seq_steps[NBZ_SKIP_GOLOMB_STERN][i] = nbz_clamp_step((int64_t)stern[i] + (int64_t)(i / 2U) + 2LL, i);
-  }
-
-  /* seq 37..47: 12 creative additive & subtractive prime & mathematical sequence combinations (+p_a - p_b) */
-  for (uint32_t i = 0; i < NBZ_SEQ_TERMS_MAX; ++i) {
-    int64_t P    = (int64_t)g_nbz_seq_steps[NBZ_SKIP_PRIMES][i];
-    int64_t TP   = (int64_t)g_nbz_seq_steps[NBZ_SKIP_TWINPRIME][i];
-    int64_t CP   = (int64_t)g_nbz_seq_steps[NBZ_SKIP_COUSIN_PRIME][i];
-    int64_t SxP  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_SEXY_PRIME][i];
-    int64_t SG   = (int64_t)g_nbz_seq_steps[NBZ_SKIP_SOPHIE_GERMAIN][i];
-    int64_t SP   = (int64_t)g_nbz_seq_steps[NBZ_SKIP_SAFE_PRIME][i];
-    int64_t EP   = (int64_t)g_nbz_seq_steps[NBZ_SKIP_EISENSTEIN_PRIME][i];
-    int64_t GP   = (int64_t)g_nbz_seq_steps[NBZ_SKIP_GAUSSIAN_PRIME][i];
-    int64_t PyP  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_PYTHAGOREAN_PRIME][i];
-    int64_t Fib  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_FIBONACCI][i];
-    int64_t Luc  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_LUCAS][i];
-    int64_t Pell = (int64_t)g_nbz_seq_steps[NBZ_SKIP_PELL][i];
-    int64_t Jac  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_JACOBSTHAL][i];
-    int64_t Pad  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_PADOVAN][i];
-    int64_t Per  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_PERRIN][i];
-    int64_t Trib = (int64_t)g_nbz_seq_steps[NBZ_SKIP_TRIBONACCI][i];
-    int64_t Motz = (int64_t)g_nbz_seq_steps[NBZ_SKIP_MOTZKIN][i];
-    int64_t Cat  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_CATALAN][i];
-    int64_t Phi  = (int64_t)g_nbz_seq_steps[NBZ_SKIP_TOTIENT][i];
-    int64_t Strn = (int64_t)g_nbz_seq_steps[NBZ_SKIP_GOLOMB_STERN][i];
-
-    /* seq 37: prime + twin-prime - sophie-germain */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_PRIME_TWIN_SG][i]  = nbz_clamp_step(P + TP - SG, i);
-    /* seq 38: safe-prime - pythagorean-prime + eisenstein-prime */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_SAFE_PYTH_EIS][i]  = nbz_clamp_step(SP - PyP + EP, i);
-    /* seq 39: sexy-prime + cousin-prime - twin-prime */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_SEXY_COUS_TWIN][i] = nbz_clamp_step(SxP + CP - TP, i);
-    /* seq 40: prime + fibonacci - lucas */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_PRIME_FIB_LUC][i]  = nbz_clamp_step(P + Fib - Luc, i);
-    /* seq 41: |prime - pell| + jacobsthal */
-    int64_t pp_diff = (P >= Pell) ? (P - Pell) : (Pell - P);
-    g_nbz_seq_steps[NBZ_SKIP_COMB_PRIME_PELL_JAC][i] = nbz_clamp_step(pp_diff + Jac, i);
-    /* seq 42: sophie-germain + padovan - perrin */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_SG_PAD_PER][i]     = nbz_clamp_step(SG + Pad - Per, i);
-    /* seq 43: gaussian-prime + tribonacci - motzkin */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_GAUSS_TRIB_MOTZ][i]= nbz_clamp_step(GP + Trib - Motz, i);
-    /* seq 44: alternating prime wave (p_{n+2} - p_{n+1} + p_n) */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_ALT_PRIME_WAVE][i] = nbz_clamp_step((int64_t)primes[i + 2U] - (int64_t)primes[i + 1U] + P, i);
-    /* seq 45: goldbach prime-pair sum minus prime-gap */
-    int64_t gb = ((int64_t)primes[i + 1U] + P) - ((int64_t)primes[i + 3U] - (int64_t)primes[i]);
-    g_nbz_seq_steps[NBZ_SKIP_COMB_GOLDBACH_DIFF][i]  = nbz_clamp_step(gb, i);
-    /* seq 46: prime + stern-brocot - euler-totient */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_PRIME_STERN_PHI][i]= nbz_clamp_step(P + Strn - Phi, i);
-    /* seq 47: 5-way oscillating comb (prime + catalan - fibonacci + twin-prime - lucas) */
-    g_nbz_seq_steps[NBZ_SKIP_COMB_5WAY_OSCILLATE][i] = nbz_clamp_step(P + Cat - Fib + TP - Luc, i);
-  }
-}
-
-static inline void nbz_ensure_math_sequences(void) {
-  pthread_once(&g_nbz_seq_once, nbz_init_math_sequences_impl);
-}
-
-static inline uint32_t nbz_get_seq_step(uint8_t seq_id, uint32_t stride_param, uint32_t step_idx) {
-  if (seq_id == NBZ_SKIP_UNIFORM) {
-    return (stride_param >= 2U) ? stride_param : 8U;
-  }
-  uint32_t s = g_nbz_seq_steps[seq_id % NBZ_NUM_MATH_SEQS][step_idx & (NBZ_SEQ_TERMS_MAX - 1U)];
-  if (stride_param >= 2U && stride_param <= 64U) {
-    s = ((s + stride_param - 2U) % 4093U) + 2U;
-  }
-  return (s >= 2U) ? s : 2U;
-}
-static uint64_t g_algo_win_counts[NBZ_NUM_ALGOS] = {0};
-static uint64_t g_combinatorial_bridge_wins      = 0;
-static uint64_t g_oscillating_4layer_wins        = 0;
-static uint64_t g_simul_bitshift_wins            = 0;
-static __thread uint32_t g_tls_overdrive_round   = 1U;
-
-static uint8_t *wrap_pass3_packet(uint32_t orig_len,
-                                  uint32_t algo_id,
-                                  const uint8_t *payload,
-                                  size_t payload_len,
-                                  size_t *out_len_ptr) {
-  size_t total = NBZ_PASS3_HDR_LEN + payload_len;
-  uint8_t *pkt = (uint8_t *)malloc(total);
-  if (!pkt) return NULL;
-  write_be32(pkt, orig_len);
-  pkt[4] = (uint8_t)((3U << 6) | (algo_id & 0x3FU));
-  write_be32(pkt + 5, (uint32_t)payload_len);
-  if (payload_len > 0) {
-    memcpy(pkt + NBZ_PASS3_HDR_LEN, payload, payload_len);
-  }
-  *out_len_ptr = total;
-  return pkt;
-}
-
-static uint8_t *nbz_algo_encode(rainbow_dict_t *dict,
-                                uint32_t algo_id,
-                                const uint8_t *in_buf,
-                                size_t in_len,
-                                size_t *out_len_ptr,
-                                int allow_expand);
-
-static uint8_t *decode_single_pass_safe(rainbow_dict_t *dict,
-                                        const uint8_t *in_buf,
-                                        size_t in_len,
-                                        size_t max_allowed_out_len,
-                                        size_t *out_len_ptr);
-
-/*
- * evaluate all 64 tournament algorithms on an extracted bit-stream or remainder stream!
- */
-static void nbz_poll_live_keys(int at_or_past_100_pct);
-
-static uint8_t *nbz_compress_substream_prev_algos(rainbow_dict_t *dict,
-                                                  const uint8_t *sub_buf,
-                                                  size_t sub_bytes,
-                                                  int fast_mode,
-                                                  uint8_t *sub_passes_out,
-                                                  size_t *comp_len_out) {
-  *sub_passes_out = 0U;
-  *comp_len_out   = sub_bytes;
-  if (!sub_buf || sub_bytes == 0U) return NULL;
-
-  uint8_t *best_buf    = NULL;
-  size_t   best_len    = sub_bytes;
-  uint8_t  best_passes = 0U;
-
-  if (sub_bytes >= 12U) {
-    if (!fast_mode && sub_bytes <= 16384U) {
-      for (uint32_t a = 0; a < NBZ_NUM_ALGOS; ++a) {
-        if (a == NBZ_ALGO_NTH_BIT_YZ || a == NBZ_ALGO_INBAND_SUBHDR_WEAVE) continue;
-        if (a == NBZ_ALGO_BWT_MTF && sub_bytes > 16384U) continue;
-        size_t clen = 0;
-        uint8_t *cbuf = nbz_algo_encode(dict, a, sub_buf, sub_bytes, &clen, 0);
-        if (cbuf && clen < best_len) {
-          free(best_buf);
-          best_buf    = cbuf;
-          best_len    = clen;
-          best_passes = 1U;
-        } else {
-          free(cbuf);
-        }
-      }
-    } else {
-      static const uint32_t fast_prev_algos[24] = {
-        NBZ_ALGO_RAINBOW_RICE,
-        NBZ_ALGO_ZSTD_TANS,
-        NBZ_ALGO_LZ4_HC,
-        NBZ_ALGO_DEFLATE,
-        NBZ_ALGO_LZMA_RANGE,
-        NBZ_ALGO_BROTLI_CTX,
-        NBZ_ALGO_SHUFFLE_LZ,
-        NBZ_ALGO_EXP_GOLOMB,
-        NBZ_ALGO_PACKBITS_ZERO,
-        NBZ_ALGO_LOCO_RICE,
-        NBZ_ALGO_XORSUM_LIFT,
-        NBZ_ALGO_ZPAQ_GPU,
-        NBZ_ALGO_REPAIR_GRAMMAR,
-        NBZ_ALGO_PPMD_EXCL,
-        NBZ_ALGO_BWTS_LYNDON,
-        NBZ_ALGO_WFC_WEIGHTED,
-        NBZ_ALGO_ROLZ_BALZ,
-        NBZ_ALGO_LZP4_BLOOM,
-        NBZ_ALGO_RANS16_INTERLEAVED,
-        NBZ_ALGO_FIBONACCI_ZECK,
-        NBZ_ALGO_HILBERT_CURVE_2D,
-        NBZ_ALGO_WALSH_HADAMARD_GF2,
-        NBZ_ALGO_FEISTEL_NONLINEAR,
-        NBZ_ALGO_MOBIUS_HARMONIC
-      };
-      if (sub_bytes > 8192U || fast_mode) {
-        /* fast contiguous 8 KB sample tournament for multi-MB substreams: preserves lz77 locality and ranks with allow_expand=1 */
-        size_t samp_sz = (sub_bytes > 8192U) ? 8192U : sub_bytes;
-        size_t samp_off = (sub_bytes > samp_sz) ? (((sub_bytes / 2U) - (samp_sz / 2U)) & ~15ULL) : 0U;
-        const uint8_t *samp = sub_buf + samp_off;
-        uint32_t top2[2] = { NBZ_ALGO_ZSTD_TANS, NBZ_ALGO_SHUFFLE_LZ };
-        size_t   top2_len[2] = { SIZE_MAX, SIZE_MAX };
-        for (int i = 0; i < 16; ++i) {
-          if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) break;
-          uint32_t a = fast_prev_algos[i];
-          if (a == NBZ_ALGO_RAINBOW_RICE) continue;
-          size_t slen = 0;
-          uint8_t *sc = nbz_algo_encode(dict, a, samp, samp_sz, &slen, 1);
-          if (sc) {
-            if (slen < top2_len[0]) {
-              top2_len[1] = top2_len[0]; top2[1] = top2[0];
-              top2_len[0] = slen;        top2[0] = a;
-            } else if (slen < top2_len[1] && a != top2[0]) {
-              top2_len[1] = slen;        top2[1] = a;
-            }
-            free(sc);
-          }
-        }
-        for (int k = 0; k < 2; ++k) {
-          if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) break;
-          size_t clen = 0;
-          uint8_t *cbuf = nbz_algo_encode(dict, top2[k], sub_buf, sub_bytes, &clen, 0);
-          if (cbuf && clen < best_len) {
-            free(best_buf);
-            best_buf    = cbuf;
-            best_len    = clen;
-            best_passes = 1U;
-          } else {
-            free(cbuf);
-          }
-        }
-      } else {
-        for (int i = 0; i < 24; ++i) {
-          if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) break;
-          uint32_t a = fast_prev_algos[i];
-          if (a == NBZ_ALGO_RAINBOW_RICE && sub_bytes > 32768U) continue;
-          size_t clen = 0;
-          uint8_t *cbuf = nbz_algo_encode(dict, a, sub_buf, sub_bytes, &clen, 0);
-          if (cbuf && clen < best_len) {
-            free(best_buf);
-            best_buf    = cbuf;
-            best_len    = clen;
-            best_passes = 1U;
-          } else {
-            free(cbuf);
-          }
-        }
-      }
-    }
-
-    /* try a 2-pass `bigger -> even smaller` bridge on the substream when thorough */
-    if (!fast_mode && sub_bytes >= 24U && sub_bytes <= 8192U) {
-      static const uint32_t sub_bridges[4] = {
-        NBZ_ALGO_SHUFFLE_LZ, NBZ_ALGO_LOCO_RICE, NBZ_ALGO_XORSUM_LIFT, NBZ_ALGO_HILBERT_CURVE_2D
-      };
-      static const uint32_t sub_children[4] = {
-        NBZ_ALGO_ZSTD_TANS, NBZ_ALGO_LZ4_HC, NBZ_ALGO_BROTLI_CTX, NBZ_ALGO_ZPAQ_GPU
-      };
-      for (int bi = 0; bi < 4; ++bi) {
-        size_t blen = 0;
-        uint8_t *bbuf = nbz_algo_encode(dict, sub_bridges[bi], sub_buf, sub_bytes, &blen, 2);
-        if (!bbuf) continue;
-        for (int ci = 0; ci < 4; ++ci) {
-          size_t c2len = 0;
-          uint8_t *c2buf = nbz_algo_encode(dict, sub_children[ci], bbuf, blen, &c2len, 0);
-          if (c2buf && c2len < best_len) {
-            free(best_buf);
-            best_buf    = c2buf;
-            best_len    = c2len;
-            best_passes = 2U;
-          } else {
-            free(c2buf);
-          }
-        }
-        free(bbuf);
-      }
-    }
-  }
-
-  if (best_buf && best_len < sub_bytes && best_passes > 0U) {
-    *sub_passes_out = best_passes;
-    *comp_len_out   = best_len;
-    return best_buf;
-  }
-  free(best_buf);
-  uint8_t *raw_copy = (uint8_t *)malloc(sub_bytes);
-  if (!raw_copy) return NULL;
-  memcpy(raw_copy, sub_buf, sub_bytes);
-  *sub_passes_out = 0U;
-  *comp_len_out   = sub_bytes;
-  return raw_copy;
-}
-
-static uint8_t *nbz_decompress_substream_prev_algos(rainbow_dict_t *dict,
-                                                    const uint8_t *pay,
-                                                    size_t pay_len,
-                                                    size_t *ip_inout,
-                                                    size_t expected_sub_bytes) {
-  if (expected_sub_bytes == 0U) {
-    return (uint8_t *)calloc(1U, 1);
-  }
-  size_t ip = *ip_inout;
-  if (ip >= pay_len) return NULL;
-  uint8_t sub_passes = pay[ip++];
-  if (sub_passes == 0U) {
-    if (ip + expected_sub_bytes > pay_len) return NULL;
-    uint8_t *out = (uint8_t *)malloc(expected_sub_bytes + 1U);
-    if (!out) return NULL;
-    memcpy(out, pay + ip, expected_sub_bytes);
-    out[expected_sub_bytes] = 0U;
-    *ip_inout = ip + expected_sub_bytes;
-    return out;
-  }
-  if (sub_passes > 32U || ip + 4U > pay_len) return NULL;
-  uint32_t comp_len = read_be32(pay + ip);
-  ip += 4U;
-  if (comp_len == 0U || ip + (size_t)comp_len > pay_len) return NULL;
-
-  uint8_t *cur_buf = (uint8_t *)malloc(comp_len);
-  if (!cur_buf) return NULL;
-  memcpy(cur_buf, pay + ip, comp_len);
-  size_t cur_len = comp_len;
-  *ip_inout = ip + (size_t)comp_len;
-
-  size_t max_allow = expected_sub_bytes * 2U + 65536U;
-  for (uint8_t p = 0; p < sub_passes; ++p) {
-    size_t next_len = 0U;
-    uint8_t *next_buf = decode_single_pass_safe(dict, cur_buf, cur_len, max_allow, &next_len);
-    free(cur_buf);
-    if (!next_buf) return NULL;
-    cur_buf = next_buf;
-    cur_len = next_len;
-  }
-  if (cur_len != expected_sub_bytes) {
-    free(cur_buf);
-    return NULL;
-  }
-  return cur_buf;
-}
-
-/*
- * ============================================================================
- * 16 creative reversible mathematical bit-skipping & bit-shifting kernels
- * ============================================================================
- */
-static const uint16_t g_nbz_coprime_mults[16] = {
-    1U, 3U, 5U, 7U, 11U, 13U, 17U, 19U,
-    23U, 29U, 31U, 37U, 41U, 43U, 47U, 53U
-};
-
-static uint32_t nbz_modinv_pow2(uint32_t a, uint32_t mod_mask) {
-    uint32_t x = 1U;
-    for (int i = 0; i < 5; ++i) {
-        x = (x * (2U - a * x)) & mod_mask;
-    }
-    return x & mod_mask;
-}
-
-static inline uint8_t nbz_feistel_sbox4(uint8_t x, uint8_t rkey) {
-    static const uint8_t sbox[16] = {
-        0x3U, 0xFU, 0xEU, 0x0U, 0x5U, 0x4U, 0xBU, 0xCU,
-        0xDU, 0xAU, 0x9U, 0x6U, 0x7U, 0x8U, 0x2U, 0x1U
-    };
-    return sbox[(x ^ rkey) & 0x0FU];
-}
-
-static inline uint64_t nbz_plotkin_polar_64(uint64_t x) {
-    x ^= (x << 1)  & 0xAAAAAAAAAAAAAAAAULL;
-    x ^= (x << 2)  & 0xCCCCCCCCCCCCCCCCULL;
-    x ^= (x << 4)  & 0xF0F0F0F0F0F0F0F0ULL;
-    x ^= (x << 8)  & 0xFF00FF00FF00FF00ULL;
-    x ^= (x << 16) & 0xFFFF0000FFFF0000ULL;
-    x ^= (x << 32) & 0xFFFFFFFF00000000ULL;
-    return x;
-}
-
-static inline uint32_t nbz_hilbert_xy2d_16(uint32_t x, uint32_t y) {
-    uint32_t d = 0U;
-    for (uint32_t s = 8U; s > 0U; s >>= 1U) {
-        uint32_t rx = (x & s) ? 1U : 0U;
-        uint32_t ry = (y & s) ? 1U : 0U;
-        d += s * s * ((3U * rx) ^ ry);
-        if (ry == 0U) {
-            if (rx == 1U) {
-                x = 15U - x;
-                y = 15U - y;
-            }
-            uint32_t t = x;
-            x = y;
-            y = t;
-        }
-    }
-    return d & 255U;
-}
-
-static void nbz_math_kernel_fwd(const uint8_t *in_buf, uint8_t *out_buf, size_t len,
-                                uint32_t k_id, uint32_t param_p, uint32_t param_b) {
-    if (len == 0U) return;
-    if (k_id == 0U) {
-        if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
-        return;
-    }
-    uint8_t *tmp = (uint8_t *)malloc(len);
-    if (!tmp) {
-        if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
-        return;
-    }
-    memcpy(tmp, in_buf, len);
-
-    switch (k_id & 15U) {
-        case 1U: {
-            size_t full_blk = len / 256U;
-            uint32_t p = (param_p | 1U) & 2047U;
-            if (p == 1U) p = 37U;
-            uint32_t b_off = param_b & 2047U;
-            for (size_t blk = 0U; blk < full_blk; ++blk) {
-                const uint8_t *src = tmp + blk * 256U;
-                uint8_t *dst = out_buf + blk * 256U;
-                memset(dst, 0, 256U);
-                for (uint32_t k = 0U; k < 2048U; ++k) {
-                    uint32_t src_pos = (p * k + b_off) & 2047U;
-                    uint8_t bit = (uint8_t)((src[src_pos >> 3] >> (7U - (src_pos & 7U))) & 1U);
-                    if (bit) dst[k >> 3] |= (uint8_t)(1U << (7U - (k & 7U)));
-                }
-            }
-            for (size_t i = full_blk * 256U; i < len; ++i) {
-                uint8_t v = tmp[i];
-                out_buf[i] = (uint8_t)((v << 3) | (v >> 5));
-            }
-            break;
-        }
-        case 2U: {
-            size_t pairs = len / 2U;
-            uint16_t c_add = (uint16_t)(param_b * 257U + 0x1357U);
-            for (size_t i = 0U; i < pairs; ++i) {
-                uint16_t w = (uint16_t)tmp[2U * i] | ((uint16_t)tmp[2U * i + 1U] << 8);
-                uint16_t y = (uint16_t)((uint16_t)(w * 0x9E37U) + c_add);
-                out_buf[2U * i] = (uint8_t)(y & 0xFFU);
-                out_buf[2U * i + 1U] = (uint8_t)((y >> 8) & 0xFFU);
-            }
-            if (len & 1U) out_buf[len - 1U] = (uint8_t)(tmp[len - 1U] * 197U + 53U);
-            break;
-        }
-        case 3U: {
-            size_t u64_cnt = len / 8U;
-            for (size_t i = 0U; i < u64_cnt; ++i) {
-                uint64_t v = 0ULL;
-                for (unsigned int b = 0U; b < 8U; ++b) v |= ((uint64_t)tmp[i * 8U + b]) << (b * 8U);
-                v = nbz_plotkin_polar_64(v);
-                for (unsigned int b = 0U; b < 8U; ++b) out_buf[i * 8U + b] = (uint8_t)((v >> (b * 8U)) & 0xFFU);
-            }
-            for (size_t i = u64_cnt * 8U; i < len; ++i) out_buf[i] = (uint8_t)(tmp[i] ^ (tmp[i] >> 1));
-            break;
-        }
-        case 4U: {
-            memcpy(out_buf, tmp, len);
-            for (size_t i = len; i > 1U; --i) {
-                size_t idx = i - 1U;
-                uint8_t h = out_buf[idx / 2U];
-                if (idx >= 3U) h ^= out_buf[idx / 3U];
-                if (idx >= 5U) h ^= out_buf[idx / 5U];
-                out_buf[idx] ^= h;
-            }
-            break;
-        }
-        case 5U: {
-            uint8_t rk = (uint8_t)(param_b & 0x0FU);
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t L = (uint8_t)((tmp[i] >> 4) & 0x0FU);
-                uint8_t R = (uint8_t)(tmp[i] & 0x0FU);
-                for (uint8_t r = 0U; r < 4U; ++r) {
-                    uint8_t nL = R;
-                    uint8_t nR = (uint8_t)((L ^ nbz_feistel_sbox4(R, (uint8_t)(rk ^ (r * 5U + (i & 3U))))) & 0x0FU);
-                    L = nL; R = nR;
-                }
-                out_buf[i] = (uint8_t)((L << 4) | R);
-            }
-            break;
-        }
-        case 6U: {
-            size_t full_blk = len / 32U;
-            for (size_t blk = 0U; blk < full_blk; ++blk) {
-                const uint8_t *src = tmp + blk * 32U;
-                uint8_t *dst = out_buf + blk * 32U;
-                memset(dst, 0, 32U);
-                for (uint32_t y = 0U; y < 16U; ++y) {
-                    for (uint32_t x = 0U; x < 16U; ++x) {
-                        uint32_t lin = (y << 4) | x;
-                        uint32_t hpos = nbz_hilbert_xy2d_16(x, y);
-                        uint8_t bit = (uint8_t)((src[lin >> 3] >> (7U - (lin & 7U))) & 1U);
-                        if (bit) dst[hpos >> 3] |= (uint8_t)(1U << (7U - (hpos & 7U)));
-                    }
-                }
-            }
-            for (size_t i = full_blk * 32U; i < len; ++i) out_buf[i] = tmp[i];
-            break;
-        }
-        case 7U: {
-            size_t full_g = len / 8U;
-            for (size_t g = 0U; g < full_g; ++g) {
-                uint8_t w[8];
-                memcpy(w, tmp + g * 8U, 8U);
-                for (unsigned int step = 1U; step < 8U; step <<= 1U) {
-                    for (unsigned int i = 0U; i < 8U; i += (step << 1U)) {
-                        for (unsigned int j = 0U; j < step; ++j) {
-                            w[i + j] ^= w[i + j + step];
-                        }
-                    }
-                }
-                for (unsigned int bit = 0U; bit < 8U; ++bit) {
-                    uint8_t acc = 0U;
-                    for (unsigned int i = 0U; i < 8U; ++i) {
-                        acc |= (uint8_t)(((w[i] >> (7U - bit)) & 1U) << (7U - i));
-                    }
-                    out_buf[g * 8U + bit] = acc;
-                }
-            }
-            for (size_t i = full_g * 8U; i < len; ++i) out_buf[i] = tmp[i];
-            break;
-        }
-        case 8U: {
-            size_t pairs = len / 2U;
-            for (size_t i = 0U; i < pairs; ++i) {
-                uint16_t w = (uint16_t)tmp[2U * i] | ((uint16_t)tmp[2U * i + 1U] << 8);
-                w ^= (w >> 1);
-                uint8_t even_b = 0U, odd_b = 0U;
-                for (unsigned int b = 0U; b < 8U; ++b) {
-                    even_b |= (uint8_t)(((w >> (2U * b)) & 1U) << b);
-                    odd_b  |= (uint8_t)(((w >> (2U * b + 1U)) & 1U) << b);
-                }
-                out_buf[i] = even_b;
-                out_buf[pairs + i] = odd_b;
-            }
-            if (len & 1U) out_buf[len - 1U] = tmp[len - 1U];
-            break;
-        }
-        case 9U: {
-            size_t trip = len / 3U;
-            for (size_t i = 0U; i < trip; ++i) {
-                uint32_t v = (uint32_t)tmp[3U * i] |
-                             ((uint32_t)tmp[3U * i + 1U] << 8) |
-                             ((uint32_t)tmp[3U * i + 2U] << 16);
-                uint8_t x = 0U, y = 0U, z = 0U;
-                for (unsigned int b = 0U; b < 8U; ++b) {
-                    x |= (uint8_t)(((v >> (3U * b)) & 1U) << b);
-                    y |= (uint8_t)(((v >> (3U * b + 1U)) & 1U) << b);
-                    z |= (uint8_t)(((v >> (3U * b + 2U)) & 1U) << b);
-                }
-                out_buf[i] = x;
-                out_buf[trip + i] = y;
-                out_buf[2U * trip + i] = z;
-            }
-            for (size_t i = trip * 3U; i < len; ++i) out_buf[i] = tmp[i];
-            break;
-        }
-        case 10U: {
-            uint8_t p1 = 0U, p2 = 0U;
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t v = tmp[i];
-                uint8_t pred = (uint8_t)((uint8_t)(2U * p1) - p2);
-                int8_t diff = (int8_t)(v - pred);
-                out_buf[i] = (uint8_t)((diff << 1) ^ (diff >> 7));
-                p2 = p1;
-                p1 = v;
-            }
-            break;
-        }
-        case 11U: {
-            uint8_t s1 = 0xA5U, s2 = 0x5AU;
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t v = tmp[i];
-                uint8_t mask = (uint8_t)(((s1 << 1) ^ (s1 >> 3) ^ s2) & 0xFFU);
-                out_buf[i] = (uint8_t)(v ^ mask);
-                s2 = s1;
-                s1 = v;
-            }
-            break;
-        }
-        case 12U: {
-            uint8_t qr_flags[251];
-            memset(qr_flags, 0, sizeof(qr_flags));
-            for (uint32_t x = 0U; x < 251U; ++x) qr_flags[(x * x) % 251U] = 1U;
-            size_t qr_cnt = 0U;
-            for (size_t i = 0U; i < len; ++i) {
-                if (qr_flags[i % 251U]) qr_cnt++;
-            }
-            size_t q_pos = 0U, nq_pos = qr_cnt;
-            for (size_t i = 0U; i < len; ++i) {
-                if (qr_flags[i % 251U]) out_buf[q_pos++] = tmp[i];
-                else out_buf[nq_pos++] = tmp[i];
-            }
-            break;
-        }
-        case 13U: {
-            uint8_t prev = 0U;
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t v = tmp[i];
-                uint8_t rot = (prev & 1U)
-                              ? (uint8_t)(((v << 3) | (v >> 5)) ^ 0x55U)
-                              : (uint8_t)((v >> 1) | (v << 7));
-                out_buf[i] = rot;
-                prev = v;
-            }
-            break;
-        }
-        case 14U: {
-            memcpy(out_buf, tmp, len);
-            static const size_t k_primes[3] = {2U, 3U, 5U};
-            for (int s = 0; s < 3; ++s) {
-                size_t p = k_primes[s];
-                for (size_t i = p; i < len; ++i) out_buf[i] ^= out_buf[i - p];
-                if (len > p) {
-                    for (size_t i = len - 1U - p; ; --i) {
-                        out_buf[i] = (uint8_t)(out_buf[i] + out_buf[i + p]);
-                        if (i == 0U) break;
-                    }
-                }
-            }
-            break;
-        }
-        default: {
-            size_t half = len / 2U;
-            for (size_t i = 0U; i < half; ++i) {
-                uint8_t a = (uint8_t)(tmp[2U * i] ^ (tmp[2U * i] >> 1));
-                uint8_t b = (uint8_t)(tmp[2U * i + 1U] ^ (tmp[2U * i + 1U] >> 1));
-                out_buf[i] = (uint8_t)((a & 0xF0U) | (b >> 4));
-                out_buf[half + i] = (uint8_t)(((a & 0x0FU) << 4) | (b & 0x0FU));
-            }
-            if (len & 1U) out_buf[len - 1U] = tmp[len - 1U];
-            break;
-        }
-    }
-    free(tmp);
-}
-
-static void nbz_math_kernel_inv(const uint8_t *in_buf, uint8_t *out_buf, size_t len,
-                                uint32_t k_id, uint32_t param_p, uint32_t param_b) {
-    if (len == 0U) return;
-    if (k_id == 0U) {
-        if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
-        return;
-    }
-    uint8_t *tmp = (uint8_t *)malloc(len);
-    if (!tmp) {
-        if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
-        return;
-    }
-    memcpy(tmp, in_buf, len);
-
-    switch (k_id & 15U) {
-        case 1U: {
-            size_t full_blk = len / 256U;
-            uint32_t p = (param_p | 1U) & 2047U;
-            if (p == 1U) p = 37U;
-            uint32_t b_off = param_b & 2047U;
-            for (size_t blk = 0U; blk < full_blk; ++blk) {
-                const uint8_t *src = tmp + blk * 256U;
-                uint8_t *dst = out_buf + blk * 256U;
-                memset(dst, 0, 256U);
-                for (uint32_t k = 0U; k < 2048U; ++k) {
-                    uint32_t orig_pos = (p * k + b_off) & 2047U;
-                    uint8_t bit = (uint8_t)((src[k >> 3] >> (7U - (k & 7U))) & 1U);
-                    if (bit) dst[orig_pos >> 3] |= (uint8_t)(1U << (7U - (orig_pos & 7U)));
-                }
-            }
-            for (size_t i = full_blk * 256U; i < len; ++i) {
-                uint8_t v = tmp[i];
-                out_buf[i] = (uint8_t)((v >> 3) | (v << 5));
-            }
-            break;
-        }
-        case 2U: {
-            size_t pairs = len / 2U;
-            uint16_t c_add = (uint16_t)(param_b * 257U + 0x1357U);
-            uint16_t inv_m = (uint16_t)nbz_modinv_pow2(0x9E37U, 0xFFFFU);
-            for (size_t i = 0U; i < pairs; ++i) {
-                uint16_t y = (uint16_t)tmp[2U * i] | ((uint16_t)tmp[2U * i + 1U] << 8);
-                uint16_t w = (uint16_t)((uint16_t)(y - c_add) * inv_m);
-                out_buf[2U * i] = (uint8_t)(w & 0xFFU);
-                out_buf[2U * i + 1U] = (uint8_t)((w >> 8) & 0xFFU);
-            }
-            if (len & 1U) {
-                uint32_t inv197 = nbz_modinv_pow2(197U, 0xFFU);
-                out_buf[len - 1U] = (uint8_t)(((uint32_t)(uint8_t)(tmp[len - 1U] - 53U) * inv197) & 0xFFU);
-            }
-            break;
-        }
-        case 3U: {
-            size_t u64_cnt = len / 8U;
-            for (size_t i = 0U; i < u64_cnt; ++i) {
-                uint64_t v = 0ULL;
-                for (unsigned int b = 0U; b < 8U; ++b) v |= ((uint64_t)tmp[i * 8U + b]) << (b * 8U);
-                v = nbz_plotkin_polar_64(v);
-                for (unsigned int b = 0U; b < 8U; ++b) out_buf[i * 8U + b] = (uint8_t)((v >> (b * 8U)) & 0xFFU);
-            }
-            for (size_t i = u64_cnt * 8U; i < len; ++i) {
-                uint8_t g = tmp[i];
-                g ^= (g >> 4); g ^= (g >> 2); g ^= (g >> 1);
-                out_buf[i] = g;
-            }
-            break;
-        }
-        case 4U: {
-            memcpy(out_buf, tmp, len);
-            for (size_t idx = 1U; idx < len; ++idx) {
-                uint8_t h = out_buf[idx / 2U];
-                if (idx >= 3U) h ^= out_buf[idx / 3U];
-                if (idx >= 5U) h ^= out_buf[idx / 5U];
-                out_buf[idx] ^= h;
-            }
-            break;
-        }
-        case 5U: {
-            uint8_t rk = (uint8_t)(param_b & 0x0FU);
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t L = (uint8_t)((tmp[i] >> 4) & 0x0FU);
-                uint8_t R = (uint8_t)(tmp[i] & 0x0FU);
-                for (int r = 3; r >= 0; --r) {
-                    uint8_t pR = L;
-                    uint8_t pL = (uint8_t)((R ^ nbz_feistel_sbox4(L, (uint8_t)(rk ^ ((uint8_t)r * 5U + (i & 3U))))) & 0x0FU);
-                    L = pL; R = pR;
-                }
-                out_buf[i] = (uint8_t)((L << 4) | R);
-            }
-            break;
-        }
-        case 6U: {
-            size_t full_blk = len / 32U;
-            for (size_t blk = 0U; blk < full_blk; ++blk) {
-                const uint8_t *src = tmp + blk * 32U;
-                uint8_t *dst = out_buf + blk * 32U;
-                memset(dst, 0, 32U);
-                for (uint32_t y = 0U; y < 16U; ++y) {
-                    for (uint32_t x = 0U; x < 16U; ++x) {
-                        uint32_t lin = (y << 4) | x;
-                        uint32_t hpos = nbz_hilbert_xy2d_16(x, y);
-                        uint8_t bit = (uint8_t)((src[hpos >> 3] >> (7U - (hpos & 7U))) & 1U);
-                        if (bit) dst[lin >> 3] |= (uint8_t)(1U << (7U - (lin & 7U)));
-                    }
-                }
-            }
-            for (size_t i = full_blk * 32U; i < len; ++i) out_buf[i] = tmp[i];
-            break;
-        }
-        case 7U: {
-            size_t full_g = len / 8U;
-            for (size_t g = 0U; g < full_g; ++g) {
-                uint8_t w[8];
-                for (unsigned int i = 0U; i < 8U; ++i) {
-                    uint8_t acc = 0U;
-                    for (unsigned int bit = 0U; bit < 8U; ++bit) {
-                        acc |= (uint8_t)(((tmp[g * 8U + bit] >> (7U - i)) & 1U) << (7U - bit));
-                    }
-                    w[i] = acc;
-                }
-                for (unsigned int step = 1U; step < 8U; step <<= 1U) {
-                    for (unsigned int i = 0U; i < 8U; i += (step << 1U)) {
-                        for (unsigned int j = 0U; j < step; ++j) {
-                            w[i + j] ^= w[i + j + step];
-                        }
-                    }
-                }
-                memcpy(out_buf + g * 8U, w, 8U);
-            }
-            for (size_t i = full_g * 8U; i < len; ++i) out_buf[i] = tmp[i];
-            break;
-        }
-        case 8U: {
-            size_t pairs = len / 2U;
-            for (size_t i = 0U; i < pairs; ++i) {
-                uint8_t even_b = tmp[i];
-                uint8_t odd_b  = tmp[pairs + i];
-                uint16_t w = 0U;
-                for (unsigned int b = 0U; b < 8U; ++b) {
-                    w |= (uint16_t)(((even_b >> b) & 1U) << (2U * b));
-                    w |= (uint16_t)(((odd_b  >> b) & 1U) << (2U * b + 1U));
-                }
-                w ^= (w >> 8); w ^= (w >> 4); w ^= (w >> 2); w ^= (w >> 1);
-                out_buf[2U * i] = (uint8_t)(w & 0xFFU);
-                out_buf[2U * i + 1U] = (uint8_t)((w >> 8) & 0xFFU);
-            }
-            if (len & 1U) out_buf[len - 1U] = tmp[len - 1U];
-            break;
-        }
-        case 9U: {
-            size_t trip = len / 3U;
-            for (size_t i = 0U; i < trip; ++i) {
-                uint8_t x = tmp[i];
-                uint8_t y = tmp[trip + i];
-                uint8_t z = tmp[2U * trip + i];
-                uint32_t v = 0U;
-                for (unsigned int b = 0U; b < 8U; ++b) {
-                    v |= (uint32_t)(((x >> b) & 1U) << (3U * b));
-                    v |= (uint32_t)(((y >> b) & 1U) << (3U * b + 1U));
-                    v |= (uint32_t)(((z >> b) & 1U) << (3U * b + 2U));
-                }
-                out_buf[3U * i]     = (uint8_t)(v & 0xFFU);
-                out_buf[3U * i + 1U] = (uint8_t)((v >> 8) & 0xFFU);
-                out_buf[3U * i + 2U] = (uint8_t)((v >> 16) & 0xFFU);
-            }
-            for (size_t i = trip * 3U; i < len; ++i) out_buf[i] = tmp[i];
-            break;
-        }
-        case 10U: {
-            uint8_t p1 = 0U, p2 = 0U;
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t zz = tmp[i];
-                int8_t diff = (int8_t)((zz >> 1) ^ (-(int8_t)(zz & 1U)));
-                uint8_t pred = (uint8_t)((uint8_t)(2U * p1) - p2);
-                uint8_t v = (uint8_t)(pred + (uint8_t)diff);
-                out_buf[i] = v;
-                p2 = p1;
-                p1 = v;
-            }
-            break;
-        }
-        case 11U: {
-            uint8_t s1 = 0xA5U, s2 = 0x5AU;
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t mask = (uint8_t)(((s1 << 1) ^ (s1 >> 3) ^ s2) & 0xFFU);
-                uint8_t v = (uint8_t)(tmp[i] ^ mask);
-                out_buf[i] = v;
-                s2 = s1;
-                s1 = v;
-            }
-            break;
-        }
-        case 12U: {
-            uint8_t qr_flags[251];
-            memset(qr_flags, 0, sizeof(qr_flags));
-            for (uint32_t x = 0U; x < 251U; ++x) qr_flags[(x * x) % 251U] = 1U;
-            size_t qr_cnt = 0U;
-            for (size_t i = 0U; i < len; ++i) {
-                if (qr_flags[i % 251U]) qr_cnt++;
-            }
-            size_t q_pos = 0U, nq_pos = qr_cnt;
-            for (size_t i = 0U; i < len; ++i) {
-                if (qr_flags[i % 251U]) out_buf[i] = tmp[q_pos++];
-                else out_buf[i] = tmp[nq_pos++];
-            }
-            break;
-        }
-        case 13U: {
-            uint8_t prev = 0U;
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t rot = tmp[i];
-                uint8_t v;
-                if (prev & 1U) {
-                    uint8_t u = (uint8_t)(rot ^ 0x55U);
-                    v = (uint8_t)((u >> 3) | (u << 5));
-                } else {
-                    v = (uint8_t)((rot << 1) | (rot >> 7));
-                }
-                out_buf[i] = v;
-                prev = v;
-            }
-            break;
-        }
-        case 14U: {
-            memcpy(out_buf, tmp, len);
-            static const size_t k_primes[3] = {2U, 3U, 5U};
-            for (int s = 2; s >= 0; --s) {
-                size_t p = k_primes[s];
-                if (len > p) {
-                    for (size_t i = 0U; i < len - p; ++i) {
-                        out_buf[i] = (uint8_t)(out_buf[i] - out_buf[i + p]);
-                    }
-                }
-                for (size_t i = len; i > p; --i) {
-                    size_t idx = i - 1U;
-                    out_buf[idx] ^= out_buf[idx - p];
-                }
-            }
-            break;
-        }
-        default: {
-            size_t half = len / 2U;
-            for (size_t i = 0U; i < half; ++i) {
-                uint8_t hi = tmp[i];
-                uint8_t lo = tmp[half + i];
-                uint8_t a = (uint8_t)((hi & 0xF0U) | ((lo >> 4) & 0x0FU));
-                uint8_t b = (uint8_t)(((hi & 0x0FU) << 4) | (lo & 0x0FU));
-                a ^= (a >> 4); a ^= (a >> 2); a ^= (a >> 1);
-                b ^= (b >> 4); b ^= (b >> 2); b ^= (b >> 1);
-                out_buf[2U * i] = a;
-                out_buf[2U * i + 1U] = b;
-            }
-            if (len & 1U) out_buf[len - 1U] = tmp[len - 1U];
-            break;
-        }
-    }
-    free(tmp);
-}
-
-/*
- * ============================================================================
- * probabilistic posterior-data-implied & 3-layer sparse in-band subheaders
- * ("subheaders within the data" with expansion / contraction detection, up to 64 MB)
- * ============================================================================
- */
-typedef struct {
-    uint8_t *buf;
-    size_t   cap;
-    size_t   bit_pos;
-} nbz_inband_bw_t;
-
-static inline void nbz_inband_put_bit(nbz_inband_bw_t *bw, uint8_t bit) {
-    size_t byte_idx = bw->bit_pos >> 3;
-    if (byte_idx < bw->cap) {
-        if (bit) bw->buf[byte_idx] |= (uint8_t)(1U << (7U - (bw->bit_pos & 7U)));
-        bw->bit_pos++;
-    }
-}
-
-static inline void nbz_inband_put_bits(nbz_inband_bw_t *bw, uint32_t val, unsigned int nbits) {
-    for (unsigned int i = 0U; i < nbits; ++i) {
-        uint8_t b = (uint8_t)((val >> (nbits - 1U - i)) & 1U);
-        nbz_inband_put_bit(bw, b);
-    }
-}
-
-typedef struct {
-    const uint8_t *buf;
-    size_t         len_bytes;
-    size_t         bit_pos;
-} nbz_inband_br_t;
-
-static inline int nbz_inband_get_bit(nbz_inband_br_t *br) {
-    size_t byte_idx = br->bit_pos >> 3;
-    if (byte_idx >= br->len_bytes) return -1;
-    uint8_t b = (uint8_t)((br->buf[byte_idx] >> (7U - (br->bit_pos & 7U))) & 1U);
-    br->bit_pos++;
-    return (int)b;
-}
-
-static inline int nbz_inband_get_bits(nbz_inband_br_t *br, unsigned int nbits, uint32_t *out_val) {
-    uint32_t v = 0U;
-    for (unsigned int i = 0U; i < nbits; ++i) {
-        int b = nbz_inband_get_bit(br);
-        if (b < 0) return -1;
-        v = (v << 1U) | (uint32_t)b;
-    }
-    *out_val = v;
-    return 0;
-}
-
-static void nbz_cell_transform_fwd(const uint8_t *in_buf, uint8_t *out_buf, size_t len,
-                                   uint8_t k_id, uint8_t op_mode, size_t seg_idx) {
-    if (len == 0U) return;
-    uint32_t p_val = (uint32_t)g_nbz_coprime_mults[(k_id + seg_idx) & 15U];
-    uint32_t b_val = (uint32_t)((seg_idx * 13U + k_id * 7U) & 0xFFU);
-
-    if ((op_mode & 1U) == 0U) {
-        nbz_math_kernel_fwd(in_buf, out_buf, len, k_id, p_val, b_val);
-    } else {
-        uint8_t *exp_buf = (uint8_t *)malloc(len);
-        if (!exp_buf) {
-            nbz_math_kernel_fwd(in_buf, out_buf, len, k_id, p_val, b_val);
-            return;
-        }
-        for (size_t i = 0U; i < len; ++i) {
-            uint8_t v = in_buf[i];
-            uint8_t g = (uint8_t)(v ^ (v >> 1));
-            exp_buf[i] = (uint8_t)((g << 3) | (g >> 5));
-        }
-        for (size_t i = 1U; i < len; ++i) {
-            exp_buf[i] ^= (uint8_t)(exp_buf[i - 1U] + ((i >= 3U) ? exp_buf[i - 3U] : 0x5AU));
-        }
-        nbz_math_kernel_fwd(exp_buf, out_buf, len, k_id, p_val, b_val);
-        free(exp_buf);
-    }
-}
-
-static void nbz_cell_transform_inv(const uint8_t *in_buf, uint8_t *out_buf, size_t len,
-                                   uint8_t k_id, uint8_t op_mode, size_t seg_idx) {
-    if (len == 0U) return;
-    uint32_t p_val = (uint32_t)g_nbz_coprime_mults[(k_id + seg_idx) & 15U];
-    uint32_t b_val = (uint32_t)((seg_idx * 13U + k_id * 7U) & 0xFFU);
-
-    if ((op_mode & 1U) == 0U) {
-        nbz_math_kernel_inv(in_buf, out_buf, len, k_id, p_val, b_val);
-    } else {
-        uint8_t *exp_buf = (uint8_t *)malloc(len);
-        if (!exp_buf) {
-            nbz_math_kernel_inv(in_buf, out_buf, len, k_id, p_val, b_val);
-            return;
-        }
-        nbz_math_kernel_inv(in_buf, exp_buf, len, k_id, p_val, b_val);
-        for (size_t i = len; i > 1U; --i) {
-            size_t idx = i - 1U;
-            exp_buf[idx] ^= (uint8_t)(exp_buf[idx - 1U] + ((idx >= 3U) ? exp_buf[idx - 3U] : 0x5AU));
-        }
-        for (size_t i = 0U; i < len; ++i) {
-            uint8_t r = exp_buf[i];
-            uint8_t g = (uint8_t)((r >> 3) | (r << 5));
-            g ^= (g >> 4); g ^= (g >> 2); g ^= (g >> 1);
-            out_buf[i] = g;
-        }
-        free(exp_buf);
-    }
-}
-
-static void nbz_compute_posterior_implied_ranking(const uint8_t *probe,
-                                                  size_t plen,
-                                                  uint8_t prev_k,
-                                                  uint8_t prev_op,
-                                                  const uint32_t post_scores[16],
-                                                  uint8_t rank_to_k[16],
-                                                  uint8_t *implied_op_out) {
-    uint32_t score[16];
-    for (uint8_t k = 0U; k < 16U; ++k) {
-        score[k] = post_scores[k] * 4U + (uint32_t)(16U - k);
-    }
-    score[prev_k & 15U] += 48U;
-
-    uint32_t zero_cnt = 0U, rep1_cnt = 0U, xor1_pop = 0U, xor2_pop = 0U, xor3_pop = 0U;
-    uint32_t diff2_small = 0U, hi_nib_eq = 0U;
-
-    for (size_t i = 0U; i < plen; ++i) {
-        uint8_t v = probe[i];
-        if (v == 0U || v == 0xFFU) zero_cnt++;
-        if (i >= 1U) {
-            if (v == probe[i - 1U]) rep1_cnt++;
-            xor1_pop += (uint32_t)__builtin_popcount((unsigned int)(v ^ probe[i - 1U]));
-            if ((v & 0xF0U) == (probe[i - 1U] & 0xF0U)) hi_nib_eq++;
-        }
-        if (i >= 2U) {
-            xor2_pop += (uint32_t)__builtin_popcount((unsigned int)(v ^ probe[i - 2U]));
-            int d2 = (int)v - 2 * (int)probe[i - 1U] + (int)probe[i - 2U];
-            if (d2 >= -4 && d2 <= 4) diff2_small++;
-        }
-        if (i >= 3U) {
-            xor3_pop += (uint32_t)__builtin_popcount((unsigned int)(v ^ probe[i - 3U]));
-        }
-    }
-
-    score[0]  += (zero_cnt + rep1_cnt) * 28U;
-    score[15] += (zero_cnt + hi_nib_eq) * 26U;
-    score[10] += diff2_small * 32U;
-    score[7]  += hi_nib_eq * 24U;
-    score[3]  += hi_nib_eq * 20U;
-    if (plen >= 3U && xor2_pop < xor1_pop) {
-        uint32_t boost2 = (xor1_pop - xor2_pop) * 18U;
-        score[8] += boost2;
-        score[2] += boost2;
-    }
-    if (plen >= 4U && xor3_pop < xor1_pop) {
-        uint32_t boost3 = (xor1_pop - xor3_pop) * 18U;
-        score[9]  += boost3;
-        score[14] += boost3;
-    }
-
-    uint32_t max_xor1 = (plen > 1U) ? (uint32_t)((plen - 1U) * 8U) : 8U;
-    uint8_t implied_op = prev_op & 1U;
-    if (plen >= 4U) {
-        if (xor1_pop * 10U >= max_xor1 * 5U && rep1_cnt == 0U && diff2_small == 0U) {
-            implied_op = 1U;
-            score[1]  += 30U;
-            score[4]  += 34U;
-            score[5]  += 32U;
-            score[6]  += 28U;
-            score[11] += 26U;
-            score[12] += 24U;
-            score[13] += 28U;
-        } else {
-            implied_op = 0U;
-        }
-    }
-    *implied_op_out = implied_op;
-
-    uint8_t used[16];
-    memset(used, 0, sizeof(used));
-    for (uint8_t r = 0U; r < 16U; ++r) {
-        uint8_t best_k = 0U;
-        uint32_t best_s = 0U;
-        int found = 0;
-        for (uint8_t k = 0U; k < 16U; ++k) {
-            if (!used[k] && (!found || score[k] > best_s)) {
-                best_k = k;
-                best_s = score[k];
-                found  = 1;
-            }
-        }
-        used[best_k] = 1U;
-        rank_to_k[r] = best_k;
-    }
-}
-
-static inline uint8_t nbz_find_posterior_rank(const uint8_t rank_to_k[16], uint8_t k_id) {
-    for (uint8_t r = 0U; r < 16U; ++r) {
-        if (rank_to_k[r] == k_id) return r;
-    }
-    return 0U;
-}
-
-static uint64_t nbz_eval_cell_cost(const uint8_t *buf, size_t len, uint32_t hdr_bits) {
-    if (len == 0U) return hdr_bits;
-    uint32_t freq[256];
-    memset(freq, 0, sizeof(freq));
-    uint32_t rle_runs = 0U, zero_bytes = 0U;
-    for (size_t i = 0U; i < len; ++i) {
-        uint8_t v = buf[i];
-        freq[v]++;
-        if (v == 0U) zero_bytes++;
-        if (i > 0U && v == buf[i - 1U]) rle_runs++;
-    }
-    uint64_t sum_sq = 0ULL;
-    for (unsigned int c = 0U; c < 256U; ++c) {
-        sum_sq += (uint64_t)freq[c] * (uint64_t)freq[c];
-    }
-    uint64_t reward = sum_sq + (uint64_t)(rle_runs + zero_bytes) * (uint64_t)len * 2ULL + 1ULL;
-    uint64_t base_bits = (uint64_t)len * (uint64_t)len * 64ULL / reward;
-    return base_bits + (uint64_t)hdr_bits * 3U;
-}
-
-static size_t nbz_weave_3layer_inband_wave(const uint8_t *in_buf,
-                                           size_t in_len,
-                                           uint32_t sync_bytes,
-                                           uint8_t **woven_out_ptr) {
-    if (!in_buf || in_len == 0U || !woven_out_ptr) return 0U;
-    if (sync_bytes < 64U) sync_bytes = 64U;
-    if (sync_bytes > 16384U) sync_bytes = 16384U;
-
-    size_t num_meso = (in_len + sync_bytes - 1U) / sync_bytes;
-    size_t num_macro = (num_meso + 7U) / 8U;
-    size_t max_woven_bytes = in_len + num_meso * 8U + num_macro * 4U + 64U;
-
-    uint8_t *woven   = (uint8_t *)calloc(max_woven_bytes, 1U);
-    uint8_t *seg_tmp = (uint8_t *)malloc(sync_bytes);
-    if (!woven || !seg_tmp) {
-        free(woven); free(seg_tmp);
-        return 0U;
-    }
-
-    nbz_inband_bw_t bw;
-    bw.buf     = woven;
-    bw.cap     = max_woven_bytes;
-    bw.bit_pos = 0U;
-
-    uint32_t post_scores[16];
-    for (uint8_t k = 0U; k < 16U; ++k) post_scores[k] = 8U;
-    uint8_t prev_k  = 0U;
-    uint8_t prev_op = 0U;
-
-    uint8_t m_best_k[8];
-    uint8_t m_best_op[8];
-    uint8_t m_implied_k[8];
-    uint8_t m_implied_op[8];
-    uint8_t m_use_l2[8];
-    uint8_t m_l2_k[8][4];
-    uint8_t m_l2_op[8][4];
-    uint8_t m_l2_rank[8][4];
-
-    /* for multi-MB streams up to 64 MB, bound per-chunk candidate search so weaving stays fast */
-    uint8_t max_r_eval = (in_len > 262144U) ? 4U : 16U;
-
-    for (size_t mac = 0U; mac < num_macro; ++mac) {
-        size_t m_start = mac * 8U;
-        size_t m_cnt   = (m_start + 8U <= num_meso) ? 8U : (num_meso - m_start);
-
-        uint32_t saved_scores[16];
-        memcpy(saved_scores, post_scores, sizeof(saved_scores));
-        uint8_t sim_prev_k  = prev_k;
-        uint8_t sim_prev_op = prev_op;
-
-        int all_match_implied = 1;
-        int all_match_first   = 1;
-        uint8_t first_k = 0U, first_op = 0U, first_rank01 = 0U;
-
-        for (size_t c = 0U; c < m_cnt; ++c) {
-            size_t s_idx = m_start + c;
-            size_t off   = s_idx * sync_bytes;
-            size_t slen  = (off + sync_bytes <= in_len) ? sync_bytes : (in_len - off);
-            const uint8_t *src = in_buf + off;
-            size_t plen  = (slen >= 8U) ? 8U : slen;
-            size_t body_len = slen - plen;
-            const uint8_t *body_src = src + plen;
-
-            uint8_t rank_to_k[16];
-            uint8_t implied_op = 0U;
-            nbz_compute_posterior_implied_ranking(
-                src, plen, sim_prev_k, sim_prev_op, saved_scores, rank_to_k, &implied_op);
-            m_implied_k[c]  = rank_to_k[0];
-            m_implied_op[c] = implied_op;
-
-            uint8_t best_k    = rank_to_k[0];
-            uint8_t best_op   = implied_op;
-            uint8_t best_rank = 0U;
-            uint64_t best_meso_cost = UINT64_MAX;
-
-            if (body_len > 0U) {
-                for (uint8_t r = 0U; r < max_r_eval; ++r) {
-                    uint8_t k_cand = rank_to_k[r];
-                    uint8_t max_op_try = (r < 4U) ? 2U : 1U;
-                    for (uint8_t op_try = 0U; op_try < max_op_try; ++op_try) {
-                        uint8_t op_cand = (op_try == 0U) ? implied_op : (uint8_t)(implied_op ^ 1U);
-                        uint32_t h_bits = (r == 0U && op_cand == implied_op)
-                                          ? 1U
-                                          : ((r >= 1U && r <= 2U) ? 4U : 8U);
-                        nbz_cell_transform_fwd(body_src, seg_tmp, body_len, k_cand, op_cand, s_idx);
-                        uint64_t cost = nbz_eval_cell_cost(seg_tmp, body_len, h_bits);
-                        if (cost < best_meso_cost) {
-                            best_meso_cost = cost;
-                            best_k    = k_cand;
-                            best_op   = op_cand;
-                            best_rank = r;
-                        }
-                    }
-                }
-            }
-
-            m_use_l2[c] = 0U;
-            if (body_len >= 64U && in_len <= 524288U) {
-                size_t u_target = (body_len + 3U) / 4U;
-                uint64_t l2_total_cost = 9ULL;
-                uint8_t uk_prev  = sim_prev_k;
-                uint8_t uop_prev = sim_prev_op;
-                for (unsigned int u = 0U; u < 4U; ++u) {
-                    size_t u_off = u * u_target;
-                    if (u_off >= body_len) {
-                        m_l2_k[c][u] = best_k; m_l2_op[c][u] = best_op; m_l2_rank[c][u] = 0U;
-                        continue;
-                    }
-                    size_t u_len = (u_off + u_target <= body_len) ? u_target : (body_len - u_off);
-                    const uint8_t *u_src = body_src + u_off;
-                    size_t u_plen = (u_len >= 4U) ? 4U : u_len;
-                    size_t u_blen = u_len - u_plen;
-
-                    uint8_t u_rank_to_k[16];
-                    uint8_t u_imp_op = 0U;
-                    nbz_compute_posterior_implied_ranking(
-                        u_src, u_plen, uk_prev, uop_prev, saved_scores, u_rank_to_k, &u_imp_op);
-
-                    uint8_t ub_k = u_rank_to_k[0], ub_op = u_imp_op, ub_r = 0U;
-                    uint64_t ub_cost = UINT64_MAX;
-                    if (u_blen > 0U) {
-                        for (uint8_t r = 0U; r < 4U; ++r) {
-                            for (uint8_t dop = 0U; dop < 2U; ++dop) {
-                                uint8_t cand_k  = u_rank_to_k[r];
-                                uint8_t cand_op = (uint8_t)(u_imp_op ^ dop);
-                                uint32_t hb = (r == 0U && dop == 0U) ? 1U : 4U;
-                                nbz_cell_transform_fwd(
-                                    u_src + u_plen, seg_tmp, u_blen, cand_k, cand_op, s_idx * 4U + u);
-                                uint64_t c_u = nbz_eval_cell_cost(seg_tmp, u_blen, hb);
-                                if (c_u < ub_cost) {
-                                    ub_cost = c_u;
-                                    ub_k  = cand_k;
-                                    ub_op = cand_op;
-                                    ub_r  = r;
-                                }
-                            }
-                        }
-                    } else {
-                        ub_cost = 1ULL;
-                    }
-                    m_l2_k[c][u]    = ub_k;
-                    m_l2_op[c][u]   = ub_op;
-                    m_l2_rank[c][u] = ub_r;
-                    uk_prev  = ub_k;
-                    uop_prev = ub_op;
-                    l2_total_cost += ub_cost;
-                }
-                if (l2_total_cost + 16ULL < best_meso_cost) {
-                    m_use_l2[c] = 1U;
-                    best_k      = m_l2_k[c][3];
-                    best_op     = m_l2_op[c][3];
-                }
-            }
-
-            m_best_k[c]  = best_k;
-            m_best_op[c] = best_op;
-
-            if (m_use_l2[c] || best_k != m_implied_k[c] || best_op != m_implied_op[c]) {
-                all_match_implied = 0;
-            }
-            if (c == 0U) {
-                first_k      = best_k;
-                first_op     = best_op;
-                first_rank01 = (best_rank <= 1U) ? best_rank : 2U;
-                if (m_use_l2[c] || first_rank01 > 1U) all_match_first = 0;
-            } else {
-                if (m_use_l2[c] || best_k != first_k || best_op != first_op) {
-                    all_match_first = 0;
-                }
-            }
-
-            saved_scores[best_k & 15U] += 4U;
-            sim_prev_k  = best_k;
-            sim_prev_op = best_op;
-        }
-
-        if (all_match_implied) {
-            nbz_inband_put_bit(&bw, 0U);
-            for (size_t c = 0U; c < m_cnt; ++c) {
-                size_t s_idx = m_start + c;
-                size_t off   = s_idx * sync_bytes;
-                size_t slen  = (off + sync_bytes <= in_len) ? sync_bytes : (in_len - off);
-                const uint8_t *src = in_buf + off;
-                size_t plen  = (slen >= 8U) ? 8U : slen;
-                size_t body_len = slen - plen;
-
-                nbz_cell_transform_fwd(src, seg_tmp, plen, prev_k, prev_op, s_idx);
-                for (size_t i = 0U; i < plen; ++i) nbz_inband_put_bits(&bw, seg_tmp[i], 8U);
-
-                uint8_t rank_to_k[16];
-                uint8_t op_imp = 0U;
-                nbz_compute_posterior_implied_ranking(
-                    src, plen, prev_k, prev_op, post_scores, rank_to_k, &op_imp);
-                uint8_t k_imp = rank_to_k[0];
-
-                if (body_len > 0U) {
-                    nbz_cell_transform_fwd(src + plen, seg_tmp, body_len, k_imp, op_imp, s_idx);
-                    for (size_t i = 0U; i < body_len; ++i) nbz_inband_put_bits(&bw, seg_tmp[i], 8U);
-                }
-                post_scores[k_imp & 15U] += 4U;
-                prev_k  = k_imp;
-                prev_op = op_imp;
-            }
-        } else if (all_match_first && m_cnt >= 2U) {
-            nbz_inband_put_bits(&bw, 0x02U, 2U);
-            for (size_t c = 0U; c < m_cnt; ++c) {
-                size_t s_idx = m_start + c;
-                size_t off   = s_idx * sync_bytes;
-                size_t slen  = (off + sync_bytes <= in_len) ? sync_bytes : (in_len - off);
-                const uint8_t *src = in_buf + off;
-                size_t plen  = (slen >= 8U) ? 8U : slen;
-                size_t body_len = slen - plen;
-
-                nbz_cell_transform_fwd(src, seg_tmp, plen, prev_k, prev_op, s_idx);
-                for (size_t i = 0U; i < plen; ++i) nbz_inband_put_bits(&bw, seg_tmp[i], 8U);
-
-                if (c == 0U) {
-                    uint8_t rank_to_k[16];
-                    uint8_t op_imp = 0U;
-                    nbz_compute_posterior_implied_ranking(
-                        src, plen, prev_k, prev_op, post_scores, rank_to_k, &op_imp);
-                    uint8_t r01 = (rank_to_k[1] == first_k) ? 1U : 0U;
-                    nbz_inband_put_bit(&bw, first_op & 1U);
-                    nbz_inband_put_bit(&bw, r01);
-                }
-                if (body_len > 0U) {
-                    nbz_cell_transform_fwd(src + plen, seg_tmp, body_len, first_k, first_op, s_idx);
-                    for (size_t i = 0U; i < body_len; ++i) nbz_inband_put_bits(&bw, seg_tmp[i], 8U);
-                }
-                post_scores[first_k & 15U] += 4U;
-                prev_k  = first_k;
-                prev_op = first_op;
-            }
-        } else {
-            nbz_inband_put_bits(&bw, 0x03U, 2U);
-            for (size_t c = 0U; c < m_cnt; ++c) {
-                size_t s_idx = m_start + c;
-                size_t off   = s_idx * sync_bytes;
-                size_t slen  = (off + sync_bytes <= in_len) ? sync_bytes : (in_len - off);
-                const uint8_t *src = in_buf + off;
-                size_t plen  = (slen >= 8U) ? 8U : slen;
-                size_t body_len = slen - plen;
-                const uint8_t *body_src = src + plen;
-
-                nbz_cell_transform_fwd(src, seg_tmp, plen, prev_k, prev_op, s_idx);
-                for (size_t i = 0U; i < plen; ++i) nbz_inband_put_bits(&bw, seg_tmp[i], 8U);
-
-                uint8_t rank_to_k[16];
-                uint8_t implied_op = 0U;
-                nbz_compute_posterior_implied_ranking(
-                    src, plen, prev_k, prev_op, post_scores, rank_to_k, &implied_op);
-
-                if (m_use_l2[c] && body_len >= 64U) {
-                    nbz_inband_put_bits(&bw, 0x07U, 3U);
-                    size_t u_target = (body_len + 3U) / 4U;
-                    uint8_t uk_prev  = prev_k;
-                    uint8_t uop_prev = prev_op;
-                    for (unsigned int u = 0U; u < 4U; ++u) {
-                        size_t u_off = u * u_target;
-                        if (u_off >= body_len) break;
-                        size_t u_len = (u_off + u_target <= body_len) ? u_target : (body_len - u_off);
-                        const uint8_t *u_src = body_src + u_off;
-                        size_t u_plen = (u_len >= 4U) ? 4U : u_len;
-                        size_t u_blen = u_len - u_plen;
-
-                        nbz_cell_transform_fwd(u_src, seg_tmp, u_plen, uk_prev, uop_prev, s_idx * 4U + u);
-                        for (size_t i = 0U; i < u_plen; ++i) nbz_inband_put_bits(&bw, seg_tmp[i], 8U);
-
-                        uint8_t u_rank_to_k[16];
-                        uint8_t u_imp_op = 0U;
-                        nbz_compute_posterior_implied_ranking(
-                            u_src, u_plen, uk_prev, uop_prev, post_scores, u_rank_to_k, &u_imp_op);
-
-                        uint8_t ub_r  = m_l2_rank[c][u] & 3U;
-                        uint8_t ub_k  = u_rank_to_k[ub_r];
-                        uint8_t ub_op = m_l2_op[c][u] & 1U;
-                        uint8_t dop   = (uint8_t)(ub_op ^ u_imp_op);
-
-                        if (ub_r == 0U && dop == 0U) {
-                            nbz_inband_put_bit(&bw, 0U);
-                        } else {
-                            nbz_inband_put_bit(&bw, 1U);
-                            nbz_inband_put_bit(&bw, dop);
-                            nbz_inband_put_bits(&bw, ub_r, 2U);
-                        }
-
-                        if (u_blen > 0U) {
-                            nbz_cell_transform_fwd(
-                                u_src + u_plen, seg_tmp, u_blen, ub_k, ub_op, s_idx * 4U + u);
-                            for (size_t i = 0U; i < u_blen; ++i) nbz_inband_put_bits(&bw, seg_tmp[i], 8U);
-                        }
-                        uk_prev  = ub_k;
-                        uop_prev = ub_op;
-                    }
-                    post_scores[uk_prev & 15U] += 4U;
-                    prev_k  = uk_prev;
-                    prev_op = uop_prev;
-                } else {
-                    uint8_t bk   = m_best_k[c] & 15U;
-                    uint8_t bop  = m_best_op[c] & 1U;
-                    uint8_t brnk = nbz_find_posterior_rank(rank_to_k, bk);
-                    uint8_t dop  = (uint8_t)(bop ^ implied_op);
-
-                    if (brnk == 0U && dop == 0U) {
-                        nbz_inband_put_bit(&bw, 0U);
-                    } else if (brnk >= 1U && brnk <= 2U) {
-                        nbz_inband_put_bits(&bw, 0x02U, 2U);
-                        nbz_inband_put_bit(&bw, dop);
-                        nbz_inband_put_bit(&bw, (uint8_t)(brnk - 1U));
-                    } else {
-                        nbz_inband_put_bits(&bw, 0x06U, 3U);
-                        nbz_inband_put_bit(&bw, dop);
-                        nbz_inband_put_bits(&bw, bk, 4U);
-                    }
-
-                    if (body_len > 0U) {
-                        nbz_cell_transform_fwd(body_src, seg_tmp, body_len, bk, bop, s_idx);
-                        for (size_t i = 0U; i < body_len; ++i) nbz_inband_put_bits(&bw, seg_tmp[i], 8U);
-                    }
-                    post_scores[bk] += 4U;
-                    prev_k  = bk;
-                    prev_op = bop;
-                }
-            }
-        }
-    }
-
-    size_t woven_bytes = (bw.bit_pos + 7U) / 8U;
-    free(seg_tmp);
-    *woven_out_ptr = woven;
-    return woven_bytes;
-}
-
-static uint8_t *nbz_unweave_3layer_inband_wave_safe(const uint8_t *woven,
-                                                    size_t woven_bytes,
-                                                    uint32_t orig_len,
-                                                    uint32_t sync_bytes) {
-    if (!woven || woven_bytes == 0U || orig_len == 0U) return NULL;
-    if (sync_bytes < 16U || sync_bytes > 65536U) return NULL;
-
-    uint8_t *out_buf = (uint8_t *)malloc(orig_len);
-    uint8_t *seg_tmp = (uint8_t *)malloc(sync_bytes);
-    if (!out_buf || !seg_tmp) {
-        free(out_buf); free(seg_tmp);
-        return NULL;
-    }
-
-    nbz_inband_br_t br;
-    br.buf       = woven;
-    br.len_bytes = woven_bytes;
-    br.bit_pos   = 0U;
-
-    uint32_t post_scores[16];
-    for (uint8_t k = 0U; k < 16U; ++k) post_scores[k] = 8U;
-    uint8_t prev_k  = 0U;
-    uint8_t prev_op = 0U;
-
-    size_t num_meso  = ((size_t)orig_len + sync_bytes - 1U) / sync_bytes;
-    size_t num_macro = (num_meso + 7U) / 8U;
-
-    for (size_t mac = 0U; mac < num_macro; ++mac) {
-        size_t m_start = mac * 8U;
-        size_t m_cnt   = (m_start + 8U <= num_meso) ? 8U : (num_meso - m_start);
-
-        int l0_b0 = nbz_inband_get_bit(&br);
-        if (l0_b0 < 0) { free(out_buf); free(seg_tmp); return NULL; }
-
-        if (l0_b0 == 0) {
-            for (size_t c = 0U; c < m_cnt; ++c) {
-                size_t s_idx = m_start + c;
-                size_t off   = s_idx * sync_bytes;
-                size_t slen  = (off + sync_bytes <= (size_t)orig_len) ? sync_bytes : ((size_t)orig_len - off);
-                uint8_t *dst = out_buf + off;
-                size_t plen  = (slen >= 8U) ? 8U : slen;
-                size_t body_len = slen - plen;
-
-                for (size_t i = 0U; i < plen; ++i) {
-                    uint32_t bv = 0U;
-                    if (nbz_inband_get_bits(&br, 8U, &bv) != 0) { free(out_buf); free(seg_tmp); return NULL; }
-                    seg_tmp[i] = (uint8_t)bv;
-                }
-                nbz_cell_transform_inv(seg_tmp, dst, plen, prev_k, prev_op, s_idx);
-
-                uint8_t rank_to_k[16];
-                uint8_t op_imp = 0U;
-                nbz_compute_posterior_implied_ranking(
-                    dst, plen, prev_k, prev_op, post_scores, rank_to_k, &op_imp);
-                uint8_t k_imp = rank_to_k[0];
-
-                if (body_len > 0U) {
-                    for (size_t i = 0U; i < body_len; ++i) {
-                        uint32_t bv = 0U;
-                        if (nbz_inband_get_bits(&br, 8U, &bv) != 0) { free(out_buf); free(seg_tmp); return NULL; }
-                        seg_tmp[i] = (uint8_t)bv;
-                    }
-                    nbz_cell_transform_inv(seg_tmp, dst + plen, body_len, k_imp, op_imp, s_idx);
-                }
-                post_scores[k_imp & 15U] += 4U;
-                prev_k  = k_imp;
-                prev_op = op_imp;
-            }
-        } else {
-            int l0_b1 = nbz_inband_get_bit(&br);
-            if (l0_b1 < 0) { free(out_buf); free(seg_tmp); return NULL; }
-
-            if (l0_b1 == 0) {
-                uint8_t first_k = 0U, first_op = 0U;
-                for (size_t c = 0U; c < m_cnt; ++c) {
-                    size_t s_idx = m_start + c;
-                    size_t off   = s_idx * sync_bytes;
-                    size_t slen  = (off + sync_bytes <= (size_t)orig_len) ? sync_bytes : ((size_t)orig_len - off);
-                    uint8_t *dst = out_buf + off;
-                    size_t plen  = (slen >= 8U) ? 8U : slen;
-                    size_t body_len = slen - plen;
-
-                    for (size_t i = 0U; i < plen; ++i) {
-                        uint32_t bv = 0U;
-                        if (nbz_inband_get_bits(&br, 8U, &bv) != 0) { free(out_buf); free(seg_tmp); return NULL; }
-                        seg_tmp[i] = (uint8_t)bv;
-                    }
-                    nbz_cell_transform_inv(seg_tmp, dst, plen, prev_k, prev_op, s_idx);
-
-                    if (c == 0U) {
-                        uint8_t rank_to_k[16];
-                        uint8_t op_imp = 0U;
-                        nbz_compute_posterior_implied_ranking(
-                            dst, plen, prev_k, prev_op, post_scores, rank_to_k, &op_imp);
-                        int op_bit = nbz_inband_get_bit(&br);
-                        int r_bit  = nbz_inband_get_bit(&br);
-                        if (op_bit < 0 || r_bit < 0) { free(out_buf); free(seg_tmp); return NULL; }
-                        first_op = (uint8_t)op_bit;
-                        first_k  = rank_to_k[r_bit & 1];
-                    }
-                    if (body_len > 0U) {
-                        for (size_t i = 0U; i < body_len; ++i) {
-                            uint32_t bv = 0U;
-                            if (nbz_inband_get_bits(&br, 8U, &bv) != 0) { free(out_buf); free(seg_tmp); return NULL; }
-                            seg_tmp[i] = (uint8_t)bv;
-                        }
-                        nbz_cell_transform_inv(seg_tmp, dst + plen, body_len, first_k, first_op, s_idx);
-                    }
-                    post_scores[first_k & 15U] += 4U;
-                    prev_k  = first_k;
-                    prev_op = first_op;
-                }
-            } else {
-                for (size_t c = 0U; c < m_cnt; ++c) {
-                    size_t s_idx = m_start + c;
-                    size_t off   = s_idx * sync_bytes;
-                    size_t slen  = (off + sync_bytes <= (size_t)orig_len) ? sync_bytes : ((size_t)orig_len - off);
-                    uint8_t *dst = out_buf + off;
-                    size_t plen  = (slen >= 8U) ? 8U : slen;
-                    size_t body_len = slen - plen;
-                    uint8_t *body_dst = dst + plen;
-
-                    for (size_t i = 0U; i < plen; ++i) {
-                        uint32_t bv = 0U;
-                        if (nbz_inband_get_bits(&br, 8U, &bv) != 0) { free(out_buf); free(seg_tmp); return NULL; }
-                        seg_tmp[i] = (uint8_t)bv;
-                    }
-                    nbz_cell_transform_inv(seg_tmp, dst, plen, prev_k, prev_op, s_idx);
-
-                    uint8_t rank_to_k[16];
-                    uint8_t implied_op = 0U;
-                    nbz_compute_posterior_implied_ranking(
-                        dst, plen, prev_k, prev_op, post_scores, rank_to_k, &implied_op);
-
-                    int l1_b0 = nbz_inband_get_bit(&br);
-                    if (l1_b0 < 0) { free(out_buf); free(seg_tmp); return NULL; }
-
-                    int is_l2_split = 0;
-                    uint8_t bk  = rank_to_k[0];
-                    uint8_t bop = implied_op;
-
-                    if (l1_b0 == 1) {
-                        int l1_b1 = nbz_inband_get_bit(&br);
-                        if (l1_b1 < 0) { free(out_buf); free(seg_tmp); return NULL; }
-                        if (l1_b1 == 0) {
-                            int dop_b = nbz_inband_get_bit(&br);
-                            int r12_b = nbz_inband_get_bit(&br);
-                            if (dop_b < 0 || r12_b < 0) { free(out_buf); free(seg_tmp); return NULL; }
-                            bop = (uint8_t)(implied_op ^ (uint8_t)dop_b);
-                            bk  = rank_to_k[1U + (uint8_t)r12_b];
-                        } else {
-                            int l1_b2 = nbz_inband_get_bit(&br);
-                            if (l1_b2 < 0) { free(out_buf); free(seg_tmp); return NULL; }
-                            if (l1_b2 == 0) {
-                                int dop_b = nbz_inband_get_bit(&br);
-                                uint32_t k4 = 0U;
-                                if (dop_b < 0 || nbz_inband_get_bits(&br, 4U, &k4) != 0) {
-                                    free(out_buf); free(seg_tmp); return NULL;
-                                }
-                                bop = (uint8_t)(implied_op ^ (uint8_t)dop_b);
-                                bk  = (uint8_t)(k4 & 15U);
-                            } else {
-                                is_l2_split = 1;
-                            }
-                        }
-                    }
-
-                    if (is_l2_split) {
-                        size_t u_target = (body_len + 3U) / 4U;
-                        uint8_t uk_prev  = prev_k;
-                        uint8_t uop_prev = prev_op;
-                        for (unsigned int u = 0U; u < 4U; ++u) {
-                            size_t u_off = u * u_target;
-                            if (u_off >= body_len) break;
-                            size_t u_len = (u_off + u_target <= body_len) ? u_target : (body_len - u_off);
-                            uint8_t *u_dst = body_dst + u_off;
-                            size_t u_plen = (u_len >= 4U) ? 4U : u_len;
-                            size_t u_blen = u_len - u_plen;
-
-                            for (size_t i = 0U; i < u_plen; ++i) {
-                                uint32_t bv = 0U;
-                                if (nbz_inband_get_bits(&br, 8U, &bv) != 0) {
-                                    free(out_buf); free(seg_tmp); return NULL;
-                                }
-                                seg_tmp[i] = (uint8_t)bv;
-                            }
-                            nbz_cell_transform_inv(seg_tmp, u_dst, u_plen, uk_prev, uop_prev, s_idx * 4U + u);
-
-                            uint8_t u_rank_to_k[16];
-                            uint8_t u_imp_op = 0U;
-                            nbz_compute_posterior_implied_ranking(
-                                u_dst, u_plen, uk_prev, uop_prev, post_scores, u_rank_to_k, &u_imp_op);
-
-                            int l2_b0 = nbz_inband_get_bit(&br);
-                            if (l2_b0 < 0) { free(out_buf); free(seg_tmp); return NULL; }
-                            uint8_t ub_k  = u_rank_to_k[0];
-                            uint8_t ub_op = u_imp_op;
-                            if (l2_b0 == 1) {
-                                int dop_b = nbz_inband_get_bit(&br);
-                                uint32_t r2 = 0U;
-                                if (dop_b < 0 || nbz_inband_get_bits(&br, 2U, &r2) != 0) {
-                                    free(out_buf); free(seg_tmp); return NULL;
-                                }
-                                ub_op = (uint8_t)(u_imp_op ^ (uint8_t)dop_b);
-                                ub_k  = u_rank_to_k[r2 & 3U];
-                            }
-
-                            if (u_blen > 0U) {
-                                for (size_t i = 0U; i < u_blen; ++i) {
-                                    uint32_t bv = 0U;
-                                    if (nbz_inband_get_bits(&br, 8U, &bv) != 0) {
-                                        free(out_buf); free(seg_tmp); return NULL;
-                                    }
-                                    seg_tmp[i] = (uint8_t)bv;
-                                }
-                                nbz_cell_transform_inv(
-                                    seg_tmp, u_dst + u_plen, u_blen, ub_k, ub_op, s_idx * 4U + u);
-                            }
-                            uk_prev  = ub_k;
-                            uop_prev = ub_op;
-                        }
-                        post_scores[uk_prev & 15U] += 4U;
-                        prev_k  = uk_prev;
-                        prev_op = uop_prev;
-                    } else {
-                        if (body_len > 0U) {
-                            for (size_t i = 0U; i < body_len; ++i) {
-                                uint32_t bv = 0U;
-                                if (nbz_inband_get_bits(&br, 8U, &bv) != 0) {
-                                    free(out_buf); free(seg_tmp); return NULL;
-                                }
-                                seg_tmp[i] = (uint8_t)bv;
-                            }
-                            nbz_cell_transform_inv(seg_tmp, body_dst, body_len, bk, bop, s_idx);
-                        }
-                        post_scores[bk & 15U] += 4U;
-                        prev_k  = bk;
-                        prev_op = bop;
-                    }
-                }
-            }
-        }
-    }
-
-    free(seg_tmp);
-    return out_buf;
-}
-
-static uint8_t *nbz_encode_sparse_inband_subheaders_pkt(rainbow_dict_t *dict,
-                                                        const uint8_t *in_buf,
-                                                        size_t in_len,
-                                                        uint32_t algo_id,
-                                                        uint32_t sync_bytes,
-                                                        size_t *out_len_ptr,
-                                                        int allow_expand) {
-    if (!in_buf || in_len == 0U || in_len > NBZ_MAX_PRIME_64MB) return NULL;
-    if (sync_bytes < 64U) sync_bytes = 64U;
-    if (sync_bytes > 16384U) sync_bytes = 16384U;
-
-    uint8_t *woven1 = NULL;
-    size_t woven1_bytes = nbz_weave_3layer_inband_wave(in_buf, in_len, sync_bytes, &woven1);
-    if (!woven1 || woven1_bytes == 0U) {
-        free(woven1);
-        return NULL;
-    }
-
-    int fast_sub = (woven1_bytes > 32768U) ? 1 : 0;
-    uint8_t sp_w1 = 0U;
-    size_t  cl_w1 = 0U;
-    uint8_t *c_w1 = nbz_compress_substream_prev_algos(dict, woven1, woven1_bytes, fast_sub, &sp_w1, &cl_w1);
-
-    uint32_t sync2_bytes = (sync_bytes >= 256U) ? ((sync_bytes * 3U) / 2U) : (sync_bytes + 64U);
-    uint8_t *woven2 = NULL;
-    size_t woven2_bytes = 0U;
-    uint8_t sp_w2 = 0U;
-    size_t  cl_w2 = 0U;
-    uint8_t *c_w2 = NULL;
-    if (in_len <= 131072U) {
-        woven2_bytes = nbz_weave_3layer_inband_wave(woven1, woven1_bytes, sync2_bytes, &woven2);
-        if (woven2 && woven2_bytes > 0U) {
-            c_w2 = nbz_compress_substream_prev_algos(dict, woven2, woven2_bytes, fast_sub, &sp_w2, &cl_w2);
-        }
-    }
-    free(woven1);
-    free(woven2);
-
-    int use_2waves = 0;
-    if (c_w2 && (!c_w1 || (4U + cl_w2 < cl_w1))) {
-        use_2waves = 1;
-    }
-    if (!c_w1 && !c_w2) return NULL;
-
-    uint8_t *win_c  = use_2waves ? c_w2  : c_w1;
-    size_t   win_cl = use_2waves ? cl_w2 : cl_w1;
-    uint8_t  win_sp = use_2waves ? sp_w2 : sp_w1;
-    size_t   hdr_len = use_2waves ? 11U : 7U;
-    size_t   pay_len = hdr_len + (win_sp > 0U ? 5U : 1U) + win_cl;
-
-    if (NBZ_PASS3_HDR_LEN + pay_len >= in_len && !allow_expand) {
-        free(c_w1); free(c_w2);
-        return NULL;
-    }
-    uint8_t *pay = (uint8_t *)malloc(pay_len);
-    if (!pay) {
-        free(c_w1); free(c_w2);
-        return NULL;
-    }
-    uint16_t sync_field = (uint16_t)(sync_bytes & 0x7FFFU) | (use_2waves ? 0x8000U : 0x0000U);
-    pay[0] = (algo_id == NBZ_ALGO_NTH_BIT_YZ) ? 9U : 0xDCU;
-    pay[1] = (uint8_t)((sync_field >> 8) & 0xFFU);
-    pay[2] = (uint8_t)(sync_field & 0xFFU);
-    write_be32(pay + 3U, (uint32_t)woven1_bytes);
-    size_t op = 7U;
-    if (use_2waves) {
-        write_be32(pay + 7U, (uint32_t)woven2_bytes);
-        op = 11U;
-    }
-    pay[op++] = win_sp;
-    if (win_sp > 0U) { write_be32(pay + op, (uint32_t)win_cl); op += 4U; }
-    memcpy(pay + op, win_c, win_cl);
-    op += win_cl;
-
-    free(c_w1);
-    free(c_w2);
-
-    uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, algo_id, pay, op, out_len_ptr);
-    free(pay);
-    return pkt;
-}
-
-static uint8_t *nbz_decode_sparse_inband_subheaders_pkt_safe(rainbow_dict_t *dict,
-                                                             const uint8_t *pay,
-                                                             size_t pay_len,
-                                                             uint32_t orig_len,
-                                                             size_t *out_len_ptr) {
-    if (!pay || pay_len < 8U || orig_len == 0U || orig_len > NBZ_MAX_PRIME_64MB) return NULL;
-    if (pay[0] != 0xDCU && pay[0] != 0xDBU && pay[0] != 9U) return NULL;
-
-    uint16_t sync_field = (uint16_t)(((uint16_t)pay[1] << 8) | (uint16_t)pay[2]);
-    int use_2waves = (sync_field & 0x8000U) ? 1 : 0;
-    uint32_t sync_bytes = (uint32_t)(sync_field & 0x7FFFU);
-    if (sync_bytes < 16U || sync_bytes > 65536U) return NULL;
-
-    uint32_t woven1_bytes = read_be32(pay + 3U);
-    size_t num_meso = ((size_t)orig_len + sync_bytes - 1U) / sync_bytes;
-    if (woven1_bytes == 0U || woven1_bytes > (size_t)orig_len + num_meso * 16U + 128U) return NULL;
-
-    if (!use_2waves) {
-        size_t ip = 7U;
-        uint8_t *woven1 = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, woven1_bytes);
-        if (!woven1 || ip != pay_len) {
-            free(woven1);
-            return NULL;
-        }
-        uint8_t *out_buf = nbz_unweave_3layer_inband_wave_safe(woven1, woven1_bytes, orig_len, sync_bytes);
-        free(woven1);
-        if (!out_buf) return NULL;
-        *out_len_ptr = orig_len;
-        return out_buf;
-    } else {
-        if (pay_len < 12U) return NULL;
-        uint32_t woven2_bytes = read_be32(pay + 7U);
-        if (woven2_bytes == 0U || woven2_bytes > woven1_bytes + num_meso * 16U + 128U) return NULL;
-        size_t ip = 11U;
-        uint8_t *woven2 = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, woven2_bytes);
-        if (!woven2 || ip != pay_len) {
-            free(woven2);
-            return NULL;
-        }
-        uint32_t sync2_bytes = (sync_bytes >= 256U) ? ((sync_bytes * 3U) / 2U) : (sync_bytes + 64U);
-        uint8_t *woven1 = nbz_unweave_3layer_inband_wave_safe(woven2, woven2_bytes, woven1_bytes, sync2_bytes);
-        free(woven2);
-        if (!woven1) return NULL;
-        uint8_t *out_buf = nbz_unweave_3layer_inband_wave_safe(woven1, woven1_bytes, orig_len, sync_bytes);
-        free(woven1);
-        if (!out_buf) return NULL;
-        *out_len_ptr = orig_len;
-        return out_buf;
-    }
-}
-
-/*
- * ============================================================================
- * simultaneous reversible bit-shifting combinations (8-bit & 16-bit matrices)
- * ============================================================================
- */
-static void nbz_apply_simul_bitshift_fwd(uint8_t combo_mask,
-                                         const uint8_t *in_buf,
-                                         uint8_t *out_buf,
-                                         size_t len) {
-  if (len == 0U) return;
-  uint8_t *w = (uint8_t *)malloc(len);
-  if (!w) {
-    if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
-    return;
-  }
-  memcpy(w, in_buf, len);
-
-  /* op 0 (0x01): intra-byte position-dependent circular bit rotation */
-  if (combo_mask & 0x01U) {
-    for (size_t i = 0; i < len; ++i) {
-      unsigned int sh = (unsigned int)((i * 3U + 1U) & 7U);
-      w[i] = (uint8_t)((w[i] << sh) | (w[i] >> (8U - sh)));
-    }
-  }
-  /* op 1 (0x02): cross-byte 1-bit carry shift */
-  if ((combo_mask & 0x02U) && len >= 2U) {
-    uint8_t msb0 = (uint8_t)((w[0] >> 7) & 1U);
-    for (size_t i = 0; i + 1U < len; ++i) {
-      w[i] = (uint8_t)((w[i] << 1) | ((w[i + 1U] >> 7) & 1U));
-    }
-    w[len - 1U] = (uint8_t)((w[len - 1U] << 1) | msb0);
-  }
-  /* op 2 (0x04): binary-reflected gray code */
-  if (combo_mask & 0x04U) {
-    for (size_t i = 0; i < len; ++i) {
-      w[i] ^= (uint8_t)(w[i] >> 1);
-    }
-  }
-  /* op 3 (0x08): nibble-swap + cross-nibble xor lift */
-  if (combo_mask & 0x08U) {
-    for (size_t i = 0; i < len; ++i) {
-      uint8_t hi = (uint8_t)((w[i] >> 4) & 0x0FU);
-      uint8_t lo = (uint8_t)(w[i] & 0x0FU);
-      hi ^= lo;
-      w[i] = (uint8_t)((lo << 4) | hi);
-    }
-  }
-  /* op 4 (0x10): even/odd bit-plane deinterleave within 16-bit pairs */
-  if ((combo_mask & 0x10U) && len >= 2U) {
-    for (size_t i = 0; i + 1U < len; i += 2U) {
-      uint16_t v = (uint16_t)w[i] | ((uint16_t)w[i + 1U] << 8);
-      uint8_t ev = 0U, od = 0U;
-      for (unsigned int b = 0; b < 8U; ++b) {
-        ev |= (uint8_t)(((v >> (2U * b)) & 1U) << b);
-        od |= (uint8_t)(((v >> (2U * b + 1U)) & 1U) << b);
-      }
-      w[i]      = ev;
-      w[i + 1U] = od;
-    }
-  }
-  /* op 5 (0x20): forward-backward-forward (fbf) byte-shift cascade */
-  if ((combo_mask & 0x20U) && len >= 2U) {
-    for (size_t i = 1U; i < len; ++i) {
-      w[i] ^= (uint8_t)((w[i - 1U] >> 3) | (w[i - 1U] << 5));
-    }
-    for (size_t i = len - 1U; i > 0U; --i) {
-      w[i - 1U] = (uint8_t)(w[i - 1U] + ((w[i] >> 5) | (w[i] << 3)));
-    }
-  }
-  /* op 6 (0x40): 8x8 bit-matrix transpose */
-  if ((combo_mask & 0x40U) && len >= 8U) {
-    size_t ng = len / 8U;
-    for (size_t g = 0; g < ng; ++g) {
-      uint8_t src8[8];
-      memcpy(src8, w + g * 8U, 8U);
-      for (unsigned int bit = 0; bit < 8U; ++bit) {
-        uint8_t acc = 0U;
-        for (unsigned int b = 0; b < 8U; ++b) {
-          acc |= (uint8_t)(((src8[b] >> (7U - bit)) & 1U) << (7U - b));
-        }
-        w[g * 8U + bit] = acc;
-      }
-    }
-  }
-  /* op 7 (0x80): prime-sequence bit-rotation + xor */
-  if (combo_mask & 0x80U) {
-    nbz_ensure_math_sequences();
-    for (size_t i = 0; i < len; ++i) {
-      uint32_t p = g_nbz_seq_steps[NBZ_SKIP_PRIMES][i & (NBZ_SEQ_TERMS_MAX - 1U)];
-      unsigned int sh = (unsigned int)(p & 7U);
-      uint8_t v = (uint8_t)(w[i] ^ (uint8_t)(p & 0xFFU));
-      w[i] = (uint8_t)((v << sh) | (v >> ((8U - sh) & 7U)));
-    }
-  }
-
-  memcpy(out_buf, w, len);
-  free(w);
-}
-
-static void nbz_apply_simul_bitshift_inv(uint8_t combo_mask,
-                                         const uint8_t *in_buf,
-                                         uint8_t *out_buf,
-                                         size_t len) {
-  if (len == 0U) return;
-  uint8_t *w = (uint8_t *)malloc(len);
-  if (!w) {
-    if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
-    return;
-  }
-  memcpy(w, in_buf, len);
-
-  if (combo_mask & 0x80U) {
-    nbz_ensure_math_sequences();
-    for (size_t i = 0; i < len; ++i) {
-      uint32_t p = g_nbz_seq_steps[NBZ_SKIP_PRIMES][i & (NBZ_SEQ_TERMS_MAX - 1U)];
-      unsigned int sh = (unsigned int)(p & 7U);
-      uint8_t v = (uint8_t)((w[i] >> sh) | (w[i] << ((8U - sh) & 7U)));
-      w[i] = (uint8_t)(v ^ (uint8_t)(p & 0xFFU));
-    }
-  }
-  if ((combo_mask & 0x40U) && len >= 8U) {
-    size_t ng = len / 8U;
-    for (size_t g = 0; g < ng; ++g) {
-      uint8_t src8[8];
-      memcpy(src8, w + g * 8U, 8U);
-      for (unsigned int i = 0; i < 8U; ++i) {
-        uint8_t acc = 0U;
-        for (unsigned int bit = 0; bit < 8U; ++bit) {
-          acc |= (uint8_t)(((src8[bit] >> (7U - i)) & 1U) << (7U - bit));
-        }
-        w[g * 8U + i] = acc;
-      }
-    }
-  }
-  if ((combo_mask & 0x20U) && len >= 2U) {
-    for (size_t i = 1U; i < len; ++i) {
-      w[i - 1U] = (uint8_t)(w[i - 1U] - ((w[i] >> 5) | (w[i] << 3)));
-    }
-    for (size_t i = len - 1U; i > 0U; --i) {
-      w[i] ^= (uint8_t)((w[i - 1U] >> 3) | (w[i - 1U] << 5));
-    }
-  }
-  if ((combo_mask & 0x10U) && len >= 2U) {
-    for (size_t i = 0; i + 1U < len; i += 2U) {
-      uint8_t ev = w[i], od = w[i + 1U];
-      uint16_t v = 0U;
-      for (unsigned int b = 0; b < 8U; ++b) {
-        v |= (uint16_t)(((ev >> b) & 1U) << (2U * b));
-        v |= (uint16_t)(((od >> b) & 1U) << (2U * b + 1U));
-      }
-      w[i]      = (uint8_t)(v & 0xFFU);
-      w[i + 1U] = (uint8_t)((v >> 8) & 0xFFU);
-    }
-  }
-  if (combo_mask & 0x08U) {
-    for (size_t i = 0; i < len; ++i) {
-      uint8_t lo = (uint8_t)((w[i] >> 4) & 0x0FU);
-      uint8_t hi = (uint8_t)(w[i] & 0x0FU);
-      hi ^= lo;
-      w[i] = (uint8_t)((hi << 4) | lo);
-    }
-  }
-  if (combo_mask & 0x04U) {
-    for (size_t i = 0; i < len; ++i) {
-      uint8_t g = w[i];
-      g ^= (g >> 4); g ^= (g >> 2); g ^= (g >> 1);
-      w[i] = g;
-    }
-  }
-  if ((combo_mask & 0x02U) && len >= 2U) {
-    uint8_t lsb_last = (uint8_t)(w[len - 1U] & 1U);
-    for (size_t i = len - 1U; i > 0U; --i) {
-      w[i] = (uint8_t)((w[i] >> 1) | ((w[i - 1U] & 1U) << 7));
-    }
-    w[0] = (uint8_t)((w[0] >> 1) | (lsb_last << 7));
-  }
-  if (combo_mask & 0x01U) {
-    for (size_t i = 0; i < len; ++i) {
-      unsigned int sh = (unsigned int)((i * 3U + 1U) & 7U);
-      w[i] = (uint8_t)((w[i] >> sh) | (w[i] << (8U - sh)));
-    }
-  }
-
-  memcpy(out_buf, w, len);
-  free(w);
-}
-
-static void nbz_apply_simul_bitshift16_fwd(uint16_t mask16,
-                                           const uint8_t *in_buf,
-                                           uint8_t *out_buf,
-                                           size_t len) {
-  if (len == 0U) return;
-  nbz_ensure_math_sequences();
-  uint8_t *w = (uint8_t *)malloc(len);
-  if (!w) {
-    if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
-    return;
-  }
-  nbz_apply_simul_bitshift_fwd((uint8_t)(mask16 & 0xFFU), in_buf, w, len);
-
-  uint8_t hi = (uint8_t)((mask16 >> 8) & 0xFFU);
-  uint32_t seq_id = (uint32_t)(hi & 0x3FU) % NBZ_NUM_MATH_SEQS;
-  if (seq_id == 0U) seq_id = NBZ_SKIP_PRIMES;
-  for (size_t i = 0; i < len; ++i) {
-    uint32_t st = g_nbz_seq_steps[seq_id][i & (NBZ_SEQ_TERMS_MAX - 1U)];
-    unsigned int rot = (unsigned int)((st + (hi >> 6)) & 7U);
-    uint8_t v = (uint8_t)(w[i] + (uint8_t)(st & 0xFFU));
-    w[i] = (uint8_t)((v << rot) | (v >> ((8U - rot) & 7U)));
-  }
-  if ((hi & 0x40U) && len >= 4U) {
-    for (size_t i = 2U; i < len; ++i) w[i] ^= w[i - 2U];
-    for (size_t i = len - 1U; i >= 2U; --i) w[i - 2U] = (uint8_t)(w[i - 2U] + w[i]);
-  }
-  if ((hi & 0x80U) && len >= 6U) {
-    for (size_t i = 3U; i < len; ++i) w[i] ^= w[i - 3U];
-  }
-
-  memcpy(out_buf, w, len);
-  free(w);
-}
-
-static void nbz_apply_simul_bitshift16_inv(uint16_t mask16,
-                                           const uint8_t *in_buf,
-                                           uint8_t *out_buf,
-                                           size_t len) {
-  if (len == 0U) return;
-  nbz_ensure_math_sequences();
-  uint8_t *w = (uint8_t *)malloc(len);
-  if (!w) {
-    if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
-    return;
-  }
-  memcpy(w, in_buf, len);
-
-  uint8_t hi = (uint8_t)((mask16 >> 8) & 0xFFU);
-  if ((hi & 0x80U) && len >= 6U) {
-    for (size_t i = len - 1U; i >= 3U; --i) w[i] ^= w[i - 3U];
-  }
-  if ((hi & 0x40U) && len >= 4U) {
-    for (size_t i = 2U; i < len; ++i) w[i - 2U] = (uint8_t)(w[i - 2U] - w[i]);
-    for (size_t i = len - 1U; i >= 2U; --i) w[i] ^= w[i - 2U];
-  }
-  uint32_t seq_id = (uint32_t)(hi & 0x3FU) % NBZ_NUM_MATH_SEQS;
-  if (seq_id == 0U) seq_id = NBZ_SKIP_PRIMES;
-  for (size_t i = 0; i < len; ++i) {
-    uint32_t st = g_nbz_seq_steps[seq_id][i & (NBZ_SEQ_TERMS_MAX - 1U)];
-    unsigned int rot = (unsigned int)((st + (hi >> 6)) & 7U);
-    uint8_t v = (uint8_t)((w[i] >> rot) | (w[i] << ((8U - rot) & 7U)));
-    w[i] = (uint8_t)(v - (uint8_t)(st & 0xFFU));
-  }
-
-  nbz_apply_simul_bitshift_inv((uint8_t)(mask16 & 0xFFU), w, out_buf, len);
-  free(w);
-}
-
-static uint8_t nbz_pick_best_simul_bitshift_mask(const uint8_t *in_buf, size_t in_len) {
-  size_t sample_len = (in_len > 2048U) ? 2048U : in_len;
-  uint8_t *tmp = (uint8_t *)malloc(sample_len);
-  if (!tmp) return 0x25U;
-  uint8_t best_m = 0x01U;
-  uint64_t best_c = UINT64_MAX;
-  for (uint32_t m = 1U; m <= 255U; m += 3U) {
-    nbz_apply_simul_bitshift_fwd((uint8_t)m, in_buf, tmp, sample_len);
-    uint64_t c = nbz_eval_cell_cost(tmp, sample_len, 0U);
-    if (c < best_c) { best_c = c; best_m = (uint8_t)m; }
-  }
-  free(tmp);
-  return best_m;
-}
-
-static uint16_t nbz_pick_best_simul_bitshift16_mask(const uint8_t *in_buf, size_t in_len, uint32_t od_round) {
-  size_t sample_len = (in_len > 2048U) ? 2048U : in_len;
-  uint8_t *tmp = (uint8_t *)malloc(sample_len);
-  if (!tmp) return 0x1125U;
-  uint16_t best_m = 0x0101U;
-  uint64_t best_c = UINT64_MAX;
-  for (uint32_t idx = 0U; idx < 48U; ++idx) {
-    uint8_t seq_id = (uint8_t)((idx + od_round) % NBZ_NUM_MATH_SEQS);
-    if (seq_id == 0U) seq_id = 1U;
-    uint8_t lo = (uint8_t)(((idx * 37U + od_round * 13U) % 255U) + 1U);
-    uint8_t hi = (uint8_t)(seq_id | ((idx & 3U) << 6));
-    uint16_t m16 = (uint16_t)(((uint16_t)hi << 8) | lo);
-    nbz_apply_simul_bitshift16_fwd(m16, in_buf, tmp, sample_len);
-    uint64_t c = nbz_eval_cell_cost(tmp, sample_len, 0U);
-    if (c < best_c) { best_c = c; best_m = m16; }
-  }
-  free(tmp);
-  return best_m;
-}
-
-/*
- * ============================================================================
- * 48-sequence & creative prime-variant (+p_a - p_b) remainder-of-bits engine
- * (up to 64 MB with sparse in-band subheaders + 64-algorithm tournament)
- * ============================================================================
- * at each stage `r = 0 .. num_stages - 1` (up to `nbz_max_yz_stages = 12`):
- *   - `seq_id` (`0..47`): selects any of the 48 mathematical / prime-variant /
- *     additive-subtractive hybrid sequences for primary bit positions `pos_a(k)`.
- *   - `plus_y_mask` (`uint32_t`):
- *       * when bit 31 is 0: constant/bitmask offset(s) `+y` from `pos_a(k)`.
- *       * when bit 31 is 1 (`0x80000000u | (plus_seq_id << 8) | scale`):
- *         dynamic prime-variant addition `+p_a(k)`! adds the k-th term of
- *         prime/math sequence `plus_seq_id` (`0..47`) to `pos_a(k)`!
- *   - `minus_z_mask` (`uint32_t`):
- *       * when bit 31 is 0: constant/bitmask offset(s) `-z` from `pos_a(k)`.
- *       * when bit 31 is 1 (`0x80000000u | (minus_seq_id << 8) | scale`):
- *         dynamic prime-variant subtraction `-p_b(k)`! subtracts the k-th term
- *         of prime/math sequence `minus_seq_id` (`0..47`) from `pos_a(k)`!
- *   - all unclaimed bits in the block (up to 64 MB = 536,870,912 bits) are
- *     compacted into the remainder bit pool (`rem_bits`), and stage `r + 1`
- *     applies the next prime/sequence combination (`+p_c - p_d`) directly to
- *     `rem_bits`!
- *   - each extracted bit-stream and the final remainder stream can be woven
- *     with 3-layer probabilistic sparse in-band subheaders and compressed by
- *     all 64 tournament algorithms!
- */
-#define NBZ_YZ_STAGE_HDR_LEN 14U
-#define NBZ_YZ_DYNAMIC_SEQ_FLAG 0x80000000U
-
-typedef struct {
-  uint8_t  seq_id;        /* 0..47 (all 48 prime/math/hybrid sequences) */
-  uint8_t  comb_mode;     /* 0..7 reversible bit-combination operator */
-  uint32_t n_stride;      /* 2..65535 base stride / offset parameter */
-  uint32_t plus_y_mask;   /* bitmask or nbz_yz_dynamic_seq_flag | (seq_y << 8) | mod_cap */
-  uint32_t minus_z_mask;  /* bitmask or nbz_yz_dynamic_seq_flag | (seq_z << 8) | mod_cap */
-} nbz_yz_stage_cfg_t;
-
-static void nbz_write_yz_stage_hdr(uint8_t *dst, const nbz_yz_stage_cfg_t *st) {
-  dst[0] = st->seq_id;
-  dst[1] = st->comb_mode;
-  write_be32(dst + 2,  (st->n_stride >= 2U) ? st->n_stride : 8U);
-  write_be32(dst + 6,  st->plus_y_mask);
-  write_be32(dst + 10, st->minus_z_mask);
-}
-
-static void nbz_read_yz_stage_hdr(const uint8_t *src, nbz_yz_stage_cfg_t *st) {
-  st->seq_id       = src[0] % NBZ_NUM_MATH_SEQS;
-  st->comb_mode    = src[1] & 0x07U;
-  st->n_stride     = read_be32(src + 2);
-  st->plus_y_mask  = read_be32(src + 6);
-  st->minus_z_mask = read_be32(src + 10);
-  if (st->n_stride < 2U) st->n_stride = 8U;
-}
-
-static inline uint8_t nbz_get_bit_msb(const uint8_t *buf, size_t bit_idx) {
-  return (uint8_t)((buf[bit_idx >> 3] >> (7U - (bit_idx & 7U))) & 1U);
-}
-
-static inline void nbz_set_bit_msb(uint8_t *buf, size_t bit_idx, uint8_t val) {
-  if (val) buf[bit_idx >> 3] |= (uint8_t)(1U << (7U - (bit_idx & 7U)));
-}
-
-static inline void nbz_put_bit_msb(uint8_t *buf, size_t bit_idx, uint8_t val) {
-  uint8_t mask = (uint8_t)(1U << (7U - (bit_idx & 7U)));
-  if (val) buf[bit_idx >> 3] |= mask;
-  else     buf[bit_idx >> 3] &= (uint8_t)~mask;
-}
-
-static void nbz_copy_bits_msb(const uint8_t *src, size_t src_bit_off,
-                              uint8_t *dst, size_t dst_bit_off, size_t n_bits) {
-  if (n_bits == 0U || !src || !dst) return;
-  if (((src_bit_off | dst_bit_off) & 7U) == 0U) {
-    size_t full_bytes = n_bits >> 3;
-    if (full_bytes > 0U) {
-      memcpy(dst + (dst_bit_off >> 3), src + (src_bit_off >> 3), full_bytes);
-    }
-    for (size_t b = (full_bytes << 3); b < n_bits; ++b) {
-      nbz_put_bit_msb(dst, dst_bit_off + b, nbz_get_bit_msb(src, src_bit_off + b));
-    }
-    return;
-  }
-  if ((src_bit_off & 7U) == 0U && n_bits >= 16U) {
-    const uint8_t *sp = src + (src_bit_off >> 3);
-    size_t full_b = n_bits >> 3;
-    unsigned int d_sh = (unsigned int)(dst_bit_off & 7U);
-    unsigned int r_sh = 8U - d_sh;
-    uint8_t hi_mask = (uint8_t)(0xFFU << r_sh);
-    uint8_t lo_mask = (uint8_t)~hi_mask;
-    size_t d_byte = dst_bit_off >> 3;
-    for (size_t i = 0U; i < full_b; ++i) {
-      uint8_t v = sp[i];
-      dst[d_byte + i]      = (uint8_t)((dst[d_byte + i] & hi_mask) | (v >> d_sh));
-      dst[d_byte + i + 1U] = (uint8_t)((dst[d_byte + i + 1U] & lo_mask) | (v << r_sh));
-    }
-    for (size_t b = (full_b << 3); b < n_bits; ++b) {
-      nbz_put_bit_msb(dst, dst_bit_off + b, nbz_get_bit_msb(src, src_bit_off + b));
-    }
-    return;
-  }
-  for (size_t b = 0U; b < n_bits; ++b) {
-    nbz_put_bit_msb(dst, dst_bit_off + b, nbz_get_bit_msb(src, src_bit_off + b));
-  }
-}
-
-/*
- * partition `in_bits_len` bits (supporting blocks up to 64 MB = 536,870,912 bits!)
- * into `nth_stream`, `plus_y_stream` (+prime_variant_a), `minus_z_stream` (-prime_variant_b),
- * and `rem_stream` (the untouched remainder of bits in the block).
- */
-static void nbz_yz_stage_forward_ex(const uint8_t *in_bits,
-                                    size_t in_bits_len,
-                                    const nbz_yz_stage_cfg_t *cfg,
-                                    uint8_t **nth_out_ptr, size_t *nth_bits_out,
-                                    uint8_t **py_out_ptr,  size_t *py_bits_out,
-                                    uint8_t **mz_out_ptr,  size_t *mz_bits_out,
-                                    uint8_t **rem_out_ptr, size_t *rem_bits_out) {
-  nbz_ensure_math_sequences();
-  size_t bitmap_bytes = (in_bits_len + 7U) >> 3;
-  uint8_t *claimed = (uint8_t *)calloc(bitmap_bytes + 1U, 1U);
-
-  size_t init_sub_bytes = (in_bits_len >> 5) + 256U;
-  if (init_sub_bytes > (in_bits_len >> 3) + 16U) init_sub_bytes = (in_bits_len >> 3) + 16U;
-  size_t nth_cap = init_sub_bytes, py_cap = init_sub_bytes, mz_cap = init_sub_bytes;
-  uint8_t *nth_buf = nth_out_ptr ? (uint8_t *)calloc(nth_cap, 1U) : NULL;
-  uint8_t *py_buf  = py_out_ptr  ? (uint8_t *)calloc(py_cap,  1U) : NULL;
-  uint8_t *mz_buf  = mz_out_ptr  ? (uint8_t *)calloc(mz_cap,  1U) : NULL;
-  #define NBZ_ENSURE_BITBUF_CAP(buf, cap, bit_idx, val) do { \
-    if ((buf) && (((bit_idx) >> 3) + 2U >= (cap))) { \
-      size_t new_cap = (cap) * 2U; \
-      uint8_t *nb = (uint8_t *)realloc((buf), new_cap); \
-      if (nb) { memset(nb + (cap), 0, new_cap - (cap)); (buf) = nb; (cap) = new_cap; } \
-    } \
-    if ((buf) && (((bit_idx) >> 3) < (cap))) { nbz_set_bit_msb((buf), (bit_idx), (val)); } \
-  } while (0)
-
-  size_t nth_cnt = 0U, py_cnt = 0U, mz_cnt = 0U;
-  size_t pos = 0U;
-  uint32_t step_idx = 0U;
-
-  int dyn_y = (cfg->plus_y_mask & NBZ_YZ_DYNAMIC_SEQ_FLAG) ? 1 : 0;
-  uint8_t seq_y = (uint8_t)((cfg->plus_y_mask >> 8) % NBZ_NUM_MATH_SEQS);
-  uint32_t cap_y = (cfg->plus_y_mask & 0xFFU);
-  if (cap_y < 2U) cap_y = 31U;
-
-  int dyn_z = (cfg->minus_z_mask & NBZ_YZ_DYNAMIC_SEQ_FLAG) ? 1 : 0;
-  uint8_t seq_z = (uint8_t)((cfg->minus_z_mask >> 8) % NBZ_NUM_MATH_SEQS);
-  uint32_t cap_z = (cfg->minus_z_mask & 0xFFU);
-  if (cap_z < 2U) cap_z = 31U;
-
-  while (pos < in_bits_len) {
-    uint32_t step = nbz_get_seq_step(cfg->seq_id, cfg->n_stride, step_idx);
-    size_t next_pos = pos + (size_t)step;
-    if (next_pos >= in_bits_len) break;
-    pos = next_pos;
-
-    uint8_t b_nth = 0U;
-    if (!nbz_get_bit_msb(claimed, pos)) {
-      nbz_set_bit_msb(claimed, pos, 1U);
-      b_nth = (in_bits ? nbz_get_bit_msb(in_bits, pos) : 0U);
-      if (nth_buf) { NBZ_ENSURE_BITBUF_CAP(nth_buf, nth_cap, nth_cnt, b_nth); }
-      nth_cnt++;
-    }
-
-    /* +y prime-variant / bitmask extraction */
-    if (dyn_y) {
-      uint32_t py_off = (g_nbz_seq_steps[seq_y][step_idx & (NBZ_SEQ_TERMS_MAX - 1U)] % cap_y) + 1U;
-      size_t y_pos = pos + (size_t)py_off;
-      if (y_pos < in_bits_len && !nbz_get_bit_msb(claimed, y_pos)) {
-        nbz_set_bit_msb(claimed, y_pos, 1U);
-        uint8_t b_y = (in_bits ? nbz_get_bit_msb(in_bits, y_pos) : 0U);
-        uint8_t enc_y = (cfg->comb_mode & 1U) ? (uint8_t)(b_y ^ b_nth) : b_y;
-        if (py_buf) { NBZ_ENSURE_BITBUF_CAP(py_buf, py_cap, py_cnt, enc_y); }
-        py_cnt++;
-      }
-    } else if (cfg->plus_y_mask != 0U) {
-      uint32_t ym = cfg->plus_y_mask;
-      for (uint32_t bit = 1U; bit <= 16U && ym != 0U; ++bit) {
-        if (ym & (1U << (bit - 1U))) {
-          size_t y_pos = pos + (size_t)bit;
-          if (y_pos < in_bits_len && !nbz_get_bit_msb(claimed, y_pos)) {
-            nbz_set_bit_msb(claimed, y_pos, 1U);
-            uint8_t b_y = (in_bits ? nbz_get_bit_msb(in_bits, y_pos) : 0U);
-            uint8_t enc_y = (cfg->comb_mode & 1U) ? (uint8_t)(b_y ^ b_nth) : b_y;
-            if (py_buf) { NBZ_ENSURE_BITBUF_CAP(py_buf, py_cap, py_cnt, enc_y); }
-            py_cnt++;
-          }
-        }
-      }
-    }
-
-    /* -z prime-variant / bitmask extraction */
-    if (dyn_z) {
-      uint32_t mz_off = (g_nbz_seq_steps[seq_z][step_idx & (NBZ_SEQ_TERMS_MAX - 1U)] % cap_z) + 1U;
-      if (pos >= (size_t)mz_off) {
-        size_t z_pos = pos - (size_t)mz_off;
-        if (!nbz_get_bit_msb(claimed, z_pos)) {
-          nbz_set_bit_msb(claimed, z_pos, 1U);
-          uint8_t b_z = (in_bits ? nbz_get_bit_msb(in_bits, z_pos) : 0U);
-          uint8_t enc_z = (cfg->comb_mode & 2U) ? (uint8_t)(b_z ^ b_nth) : b_z;
-          if (mz_buf) { NBZ_ENSURE_BITBUF_CAP(mz_buf, mz_cap, mz_cnt, enc_z); }
-          mz_cnt++;
-        }
-      }
-    } else if (cfg->minus_z_mask != 0U) {
-      uint32_t zm = cfg->minus_z_mask;
-      for (uint32_t bit = 1U; bit <= 16U && zm != 0U; ++bit) {
-        if (zm & (1U << (bit - 1U))) {
-          if (pos >= (size_t)bit) {
-            size_t z_pos = pos - (size_t)bit;
-            if (!nbz_get_bit_msb(claimed, z_pos)) {
-              nbz_set_bit_msb(claimed, z_pos, 1U);
-              uint8_t b_z = (in_bits ? nbz_get_bit_msb(in_bits, z_pos) : 0U);
-              uint8_t enc_z = (cfg->comb_mode & 2U) ? (uint8_t)(b_z ^ b_nth) : b_z;
-              if (mz_buf) { NBZ_ENSURE_BITBUF_CAP(mz_buf, mz_cap, mz_cnt, enc_z); }
-              mz_cnt++;
-            }
-          }
-        }
-      }
-    }
-
-    step_idx++;
-  }
-
-  #undef NBZ_ENSURE_BITBUF_CAP
-  if (nth_buf) {
-    size_t exact_b = (nth_cnt + 7U) / 8U + 1U;
-    uint8_t *sh = (uint8_t *)realloc(nth_buf, exact_b);
-    if (sh) nth_buf = sh;
-  }
-  if (py_buf) {
-    size_t exact_b = (py_cnt + 7U) / 8U + 1U;
-    uint8_t *sh = (uint8_t *)realloc(py_buf, exact_b);
-    if (sh) py_buf = sh;
-  }
-  if (mz_buf) {
-    size_t exact_b = (mz_cnt + 7U) / 8U + 1U;
-    uint8_t *sh = (uint8_t *)realloc(mz_buf, exact_b);
-    if (sh) mz_buf = sh;
-  }
-  size_t rem_cnt = in_bits_len - (nth_cnt + py_cnt + mz_cnt);
-  uint8_t *rem_buf = rem_out_ptr ? (uint8_t *)calloc((rem_cnt + 7U) / 8U + 1U, 1U) : NULL;
-  if (rem_buf && in_bits) {
-    size_t r_idx = 0U;
-    size_t full_in_bytes = in_bits_len >> 3;
-    for (size_t bi = 0U; bi < full_in_bytes; ++bi) {
-      uint8_t cm = claimed[bi];
-      if (cm == 0U) {
-        /* fast path: all 8 bits in this byte are unclaimed! */
-        uint8_t v = in_bits[bi];
-        unsigned int sh = (unsigned int)(r_idx & 7U);
-        if (sh == 0U) {
-          rem_buf[r_idx >> 3] = v;
-        } else {
-          rem_buf[r_idx >> 3]        |= (uint8_t)(v >> sh);
-          rem_buf[(r_idx >> 3) + 1U] |= (uint8_t)(v << (8U - sh));
-        }
-        r_idx += 8U;
-      } else if (cm != 0xFFU) {
-        uint8_t v = in_bits[bi];
-        for (unsigned int b = 0U; b < 8U; ++b) {
-          uint8_t bit_mask = (uint8_t)(1U << (7U - b));
-          if (!(cm & bit_mask)) {
-            if (v & bit_mask) nbz_set_bit_msb(rem_buf, r_idx, 1U);
-            r_idx++;
-          }
-        }
-      }
-    }
-    for (size_t i = (full_in_bytes << 3); i < in_bits_len; ++i) {
-      if (!nbz_get_bit_msb(claimed, i)) {
-        nbz_set_bit_msb(rem_buf, r_idx, nbz_get_bit_msb(in_bits, i));
-        r_idx++;
-      }
-    }
-  }
-
-  free(claimed);
-  if (nth_bits_out) *nth_bits_out = nth_cnt;
-  if (py_bits_out)  *py_bits_out  = py_cnt;
-  if (mz_bits_out)  *mz_bits_out  = mz_cnt;
-  if (rem_bits_out) *rem_bits_out = rem_cnt;
-  if (nth_out_ptr)  *nth_out_ptr  = nth_buf;
-  if (py_out_ptr)   *py_out_ptr   = py_buf;
-  if (mz_out_ptr)   *mz_out_ptr   = mz_buf;
-  if (rem_out_ptr)  *rem_out_ptr  = rem_buf;
-}
-
-static void nbz_yz_stage_inverse(const uint8_t *nth_buf,
-                                 const uint8_t *py_buf,
-                                 const uint8_t *mz_buf,
-                                 const uint8_t *rem_buf,
-                                 size_t out_bits_len,
-                                 const nbz_yz_stage_cfg_t *cfg,
-                                 uint8_t *out_bits) {
-  nbz_ensure_math_sequences();
-  size_t bitmap_bytes = (out_bits_len + 7U) >> 3;
-  uint8_t *claimed = (uint8_t *)calloc(bitmap_bytes + 1U, 1U);
-  memset(out_bits, 0, bitmap_bytes);
-
-  size_t nth_cnt = 0U, py_cnt = 0U, mz_cnt = 0U;
-  size_t pos = 0U;
-  uint32_t step_idx = 0U;
-
-  int dyn_y = (cfg->plus_y_mask & NBZ_YZ_DYNAMIC_SEQ_FLAG) ? 1 : 0;
-  uint8_t seq_y = (uint8_t)((cfg->plus_y_mask >> 8) % NBZ_NUM_MATH_SEQS);
-  uint32_t cap_y = (cfg->plus_y_mask & 0xFFU);
-  if (cap_y < 2U) cap_y = 31U;
-
-  int dyn_z = (cfg->minus_z_mask & NBZ_YZ_DYNAMIC_SEQ_FLAG) ? 1 : 0;
-  uint8_t seq_z = (uint8_t)((cfg->minus_z_mask >> 8) % NBZ_NUM_MATH_SEQS);
-  uint32_t cap_z = (cfg->minus_z_mask & 0xFFU);
-  if (cap_z < 2U) cap_z = 31U;
-
-  while (pos < out_bits_len) {
-    uint32_t step = nbz_get_seq_step(cfg->seq_id, cfg->n_stride, step_idx);
-    size_t next_pos = pos + (size_t)step;
-    if (next_pos >= out_bits_len) break;
-    pos = next_pos;
-
-    uint8_t b_nth = 0U;
-    if (!nbz_get_bit_msb(claimed, pos)) {
-      nbz_set_bit_msb(claimed, pos, 1U);
-      b_nth = nth_buf ? nbz_get_bit_msb(nth_buf, nth_cnt) : 0U;
-      nbz_set_bit_msb(out_bits, pos, b_nth);
-      nth_cnt++;
-    }
-
-    if (dyn_y) {
-      uint32_t py_off = (g_nbz_seq_steps[seq_y][step_idx & (NBZ_SEQ_TERMS_MAX - 1U)] % cap_y) + 1U;
-      size_t y_pos = pos + (size_t)py_off;
-      if (y_pos < out_bits_len && !nbz_get_bit_msb(claimed, y_pos)) {
-        nbz_set_bit_msb(claimed, y_pos, 1U);
-        uint8_t enc_y = py_buf ? nbz_get_bit_msb(py_buf, py_cnt) : 0U;
-        uint8_t b_y = (cfg->comb_mode & 1U) ? (uint8_t)(enc_y ^ b_nth) : enc_y;
-        nbz_set_bit_msb(out_bits, y_pos, b_y);
-        py_cnt++;
-      }
-    } else if (cfg->plus_y_mask != 0U) {
-      uint32_t ym = cfg->plus_y_mask;
-      for (uint32_t bit = 1U; bit <= 16U && ym != 0U; ++bit) {
-        if (ym & (1U << (bit - 1U))) {
-          size_t y_pos = pos + (size_t)bit;
-          if (y_pos < out_bits_len && !nbz_get_bit_msb(claimed, y_pos)) {
-            nbz_set_bit_msb(claimed, y_pos, 1U);
-            uint8_t enc_y = py_buf ? nbz_get_bit_msb(py_buf, py_cnt) : 0U;
-            uint8_t b_y = (cfg->comb_mode & 1U) ? (uint8_t)(enc_y ^ b_nth) : enc_y;
-            nbz_set_bit_msb(out_bits, y_pos, b_y);
-            py_cnt++;
-          }
-        }
-      }
-    }
-
-    if (dyn_z) {
-      uint32_t mz_off = (g_nbz_seq_steps[seq_z][step_idx & (NBZ_SEQ_TERMS_MAX - 1U)] % cap_z) + 1U;
-      if (pos >= (size_t)mz_off) {
-        size_t z_pos = pos - (size_t)mz_off;
-        if (!nbz_get_bit_msb(claimed, z_pos)) {
-          nbz_set_bit_msb(claimed, z_pos, 1U);
-          uint8_t enc_z = mz_buf ? nbz_get_bit_msb(mz_buf, mz_cnt) : 0U;
-          uint8_t b_z = (cfg->comb_mode & 2U) ? (uint8_t)(enc_z ^ b_nth) : enc_z;
-          nbz_set_bit_msb(out_bits, z_pos, b_z);
-          mz_cnt++;
-        }
-      }
-    } else if (cfg->minus_z_mask != 0U) {
-      uint32_t zm = cfg->minus_z_mask;
-      for (uint32_t bit = 1U; bit <= 16U && zm != 0U; ++bit) {
-        if (zm & (1U << (bit - 1U))) {
-          if (pos >= (size_t)bit) {
-            size_t z_pos = pos - (size_t)bit;
-            if (!nbz_get_bit_msb(claimed, z_pos)) {
-              nbz_set_bit_msb(claimed, z_pos, 1U);
-              uint8_t enc_z = mz_buf ? nbz_get_bit_msb(mz_buf, mz_cnt) : 0U;
-              uint8_t b_z = (cfg->comb_mode & 2U) ? (uint8_t)(enc_z ^ b_nth) : enc_z;
-              nbz_set_bit_msb(out_bits, z_pos, b_z);
-              mz_cnt++;
-            }
-          }
-        }
-      }
-    }
-
-    step_idx++;
-  }
-
-  if (rem_buf) {
-    size_t r_idx = 0U;
-    size_t full_out_bytes = out_bits_len >> 3;
-    for (size_t bi = 0U; bi < full_out_bytes; ++bi) {
-      uint8_t cm = claimed[bi];
-      if (cm == 0U) {
-        unsigned int sh = (unsigned int)(r_idx & 7U);
-        uint8_t v = (sh == 0U)
-                    ? rem_buf[r_idx >> 3]
-                    : (uint8_t)((rem_buf[r_idx >> 3] << sh) | (rem_buf[(r_idx >> 3) + 1U] >> (8U - sh)));
-        out_bits[bi] = v;
-        r_idx += 8U;
-      } else if (cm != 0xFFU) {
-        for (unsigned int b = 0U; b < 8U; ++b) {
-          uint8_t bit_mask = (uint8_t)(1U << (7U - b));
-          if (!(cm & bit_mask)) {
-            if (nbz_get_bit_msb(rem_buf, r_idx)) out_bits[bi] |= bit_mask;
-            r_idx++;
-          }
-        }
-      }
-    }
-    for (size_t i = (full_out_bytes << 3); i < out_bits_len; ++i) {
-      if (!nbz_get_bit_msb(claimed, i)) {
-        nbz_set_bit_msb(out_bits, i, nbz_get_bit_msb(rem_buf, r_idx));
-        r_idx++;
-      }
-    }
-  }
-  free(claimed);
-}
-/*
- * compress a substream (or remainder bitstream up to 64 MB) by racing:
- *   (a) direct 64-algorithm tournament (`nbz_compress_substream_prev_algos`), and
- *   (b) 3-layer probabilistic posterior-implied sparse in-band subheader weaving +
- *       64-algorithm tournament (stored as a 1-pass `nbz_algo_inband_subhdr_weave` packet)!
- */
-static uint8_t *nbz_compress_substream_with_subheaders(rainbow_dict_t *dict,
-                                                       const uint8_t *sub_buf,
-                                                       size_t sub_bytes,
-                                                       int fast_mode,
-                                                       uint8_t *sub_passes_out,
-                                                       size_t *comp_len_out) {
-  uint8_t *best_c = nbz_compress_substream_prev_algos(
-      dict, sub_buf, sub_bytes, fast_mode, sub_passes_out, comp_len_out);
-
-  if (!fast_mode && sub_bytes >= 64U && sub_bytes <= 16384U && !g_user_stop_s_requested && !g_ctrl_c_skip_current_file) {
-    uint32_t sync_b = (sub_bytes >= 65536U) ? 2048U : ((sub_bytes >= 4096U) ? 512U : 128U);
-    size_t ib_len = 0U;
-    uint8_t *ib_pkt = nbz_encode_sparse_inband_subheaders_pkt(
-        dict, sub_buf, sub_bytes, NBZ_ALGO_INBAND_SUBHDR_WEAVE, sync_b, &ib_len, 0);
-    if (ib_pkt && ib_len < *comp_len_out) {
-      free(best_c);
-      best_c           = ib_pkt;
-      *comp_len_out    = ib_len;
-      *sub_passes_out  = 1U;
-    } else {
-      free(ib_pkt);
-    }
-  }
-  return best_c;
-}
-
-/*
- * core multi-stage 48-sequence & prime-variant (+p_a - p_b) remainder-of-bits decomposition
- * supporting blocks up to 64 MB (67,108,864 bytes) with 3-layer sparse in-band subheaders!
- */
-static uint8_t *nbz_encode_nth_bit_yz_core(rainbow_dict_t *dict,
-                                           const uint8_t *in_buf,
-                                           size_t in_len,
-                                           size_t *out_len_ptr,
-                                           int allow_expand) {
-  if (!in_buf || in_len < 4U || in_len > NBZ_MAX_PRIME_64MB) return NULL;
-  nbz_ensure_math_sequences();
-
-  /* candidate table of 24 creative prime-variant (+p_a - p_b), strided, and hybrid configurations */
-  static const nbz_yz_stage_cfg_t k_stage_cands[24] = {
-    /* 0..5: uniform bit/tensor strides with bitmask +y / -z */
-    { NBZ_SKIP_UNIFORM, 1U, 6U,  0x0001U, 0x0001U },
-    { NBZ_SKIP_UNIFORM, 3U, 8U,  0x0003U, 0x0001U },
-    { NBZ_SKIP_UNIFORM, 3U, 12U, 0x0005U, 0x0002U },
-    { NBZ_SKIP_UNIFORM, 1U, 16U, 0x0003U, 0x0003U },
-    { NBZ_SKIP_UNIFORM, 2U, 24U, 0x0007U, 0x0003U },
-    { NBZ_SKIP_UNIFORM, 3U, 32U, 0x000FU, 0x0005U },
-    /* 6..15: creative prime variants with dynamic +p_a and -p_b prime sequence offsets! */
-    { NBZ_SKIP_PRIMES,            3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_TWINPRIME        << 8) | 15U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_SOPHIE_GERMAIN   << 8) | 11U },
-    { NBZ_SKIP_TWINPRIME,         3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COUSIN_PRIME     << 8) | 17U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_SEXY_PRIME       << 8) | 13U },
-    { NBZ_SKIP_SOPHIE_GERMAIN,    3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_SAFE_PRIME       << 8) | 19U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_CHEN_PRIME       << 8) | 15U },
-    { NBZ_SKIP_SAFE_PRIME,        1U, 3U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_EISENSTEIN_PRIME << 8) | 23U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_GAUSSIAN_PRIME   << 8) | 17U },
-    { NBZ_SKIP_GAUSSIAN_PRIME,    3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PYTHAGOREAN_PRIME<< 8) | 19U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_BALANCED_PRIME   << 8) | 13U },
-    { NBZ_SKIP_PYTHAGOREAN_PRIME, 2U, 3U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_RAMANUJAN_PRIME  << 8) | 21U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_KYNEA_CAROL_PRIME<< 8) | 15U },
-    { NBZ_SKIP_PROTH_PRIME,       3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PIERPONT_PRIME   << 8) | 17U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_WOODALL_CULLEN   << 8) | 13U },
-    { NBZ_SKIP_PRIMORIAL_OFFSET,  3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PRIME_GAPS_DIFF2 << 8) | 15U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PRIMES           << 8) | 11U },
-    { NBZ_SKIP_EISENSTEIN_PRIME,  3U, 3U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_RAMANUJAN_PRIME  << 8) | 19U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_BALANCED_PRIME   << 8) | 13U },
-    { NBZ_SKIP_KYNEA_CAROL_PRIME, 3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_WOODALL_CULLEN   << 8) | 17U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PROTH_PRIME      << 8) | 11U },
-    /* 16..23: cross-family mathematical sequences & 5-way prime/fibonacci/catalan/lucas combinations! */
-    { NBZ_SKIP_FIBONACCI,         3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_LUCAS            << 8) | 19U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PRIMES           << 8) | 13U },
-    { NBZ_SKIP_PELL,              3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PELL_LUCAS       << 8) | 17U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_JACOBSTHAL       << 8) | 15U },
-    { NBZ_SKIP_PADOVAN,           3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PERRIN           << 8) | 15U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_NARAYANA_COWS    << 8) | 11U },
-    { NBZ_SKIP_TRIBONACCI,        3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_TETRANACCI       << 8) | 19U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_CATALAN          << 8) | 13U },
-    { NBZ_SKIP_COMB_PRIME_TWIN_SG,3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_SAFE_PYTH_EIS<< 8)| 23U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_SEXY_COUS_TWIN<<8)| 17U },
-    { NBZ_SKIP_COMB_PRIME_FIB_LUC,3U, 2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_PRIME_PELL_JAC<<8)| 19U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_SG_PAD_PER   << 8)| 15U },
-    { NBZ_SKIP_COMB_ALT_PRIME_WAVE,3U,2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_GOLDBACH_DIFF<< 8)| 21U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_PRIME_STERN_PHI<<8)|17U },
-    { NBZ_SKIP_COMB_5WAY_OSCILLATE,3U,2U, NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_MOTZKIN          << 8) | 19U,
-                                          NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_GOLOMB_STERN     << 8) | 15U }
-  };
-
-  /* evaluate candidate stage-0 configurations on a representative prefix up to 2048 bytes */
-  size_t probe_bytes = (in_len > 2048U) ? 2048U : in_len;
-  size_t probe_bits  = probe_bytes * 8U;
-  uint32_t best_cand_idx = 0U;
-  uint64_t best_probe_score = UINT64_MAX;
-
-  for (uint32_t ci = 0; ci < 24U; ++ci) {
-    nbz_yz_stage_cfg_t cand = k_stage_cands[ci];
-    if (g_nth_skip_seq_override > 0U) cand.seq_id = (uint8_t)(g_nth_skip_seq_override % NBZ_NUM_MATH_SEQS);
-    if (g_nth_bit_stride_override >= 2U) cand.n_stride = g_nth_bit_stride_override;
-    if (g_nth_plus_y_override > 0U)  cand.plus_y_mask  = g_nth_plus_y_override;
-    if (g_nth_minus_z_override > 0U) cand.minus_z_mask = g_nth_minus_z_override;
-
-    uint8_t *p_nth = NULL, *p_py = NULL, *p_mz = NULL, *p_rem = NULL;
-    size_t b_nth = 0, b_py = 0, b_mz = 0, b_rem = 0;
-    nbz_yz_stage_forward_ex(in_buf, probe_bits, &cand,
-                            &p_nth, &b_nth, &p_py, &b_py, &p_mz, &b_mz, &p_rem, &b_rem);
-    uint64_t sc = nbz_eval_cell_cost(p_nth, (b_nth + 7U) >> 3, 0U) +
-                  nbz_eval_cell_cost(p_py,  (b_py  + 7U) >> 3, 0U) +
-                  nbz_eval_cell_cost(p_mz,  (b_mz  + 7U) >> 3, 0U) +
-                  nbz_eval_cell_cost(p_rem, (b_rem + 7U) >> 3, 0U);
-    free(p_nth); free(p_py); free(p_mz); free(p_rem);
-    if (sc < best_probe_score) {
-      best_probe_score = sc;
-      best_cand_idx = ci;
-    }
-  }
-
-  /* determine recursive remainder depth (up to g_nth_max_rem_stages, e.g. 4..6 stages on normal blocks,
-   * 2..3 stages on multi-MB blocks up to 64 MB) */
-  uint32_t max_stages = g_nth_max_rem_stages;
-  if (max_stages < 1U) max_stages = 1U;
-  if (max_stages > NBZ_MAX_YZ_STAGES) max_stages = NBZ_MAX_YZ_STAGES;
-  if (in_len > 1048576U && max_stages > 2U) max_stages = 2U;
-  else if (in_len > 131072U && max_stages > 3U) max_stages = 3U;
-
-  nbz_yz_stage_cfg_t stages[NBZ_MAX_YZ_STAGES];
-  uint8_t *s_nth_raw[NBZ_MAX_YZ_STAGES] = {0};
-  uint8_t *s_py_raw[NBZ_MAX_YZ_STAGES]  = {0};
-  uint8_t *s_mz_raw[NBZ_MAX_YZ_STAGES]  = {0};
-  size_t   s_nth_bytes[NBZ_MAX_YZ_STAGES] = {0};
-  size_t   s_py_bytes[NBZ_MAX_YZ_STAGES]  = {0};
-  size_t   s_mz_bytes[NBZ_MAX_YZ_STAGES]  = {0};
-
-  uint8_t *cur_bits = (uint8_t *)malloc(in_len + 1U);
-  if (!cur_bits) return NULL;
-  memcpy(cur_bits, in_buf, in_len);
-  size_t cur_bit_len = in_len * 8U;
-
-  uint32_t num_stages = 0U;
-  size_t total_concat_bytes = 0U;
-
-  for (uint32_t r = 0; r < max_stages; ++r) {
-    if (cur_bit_len < 64U) break;
-    /* each remainder stage rotates to a distinct prime-variant / mathematical sequence combination! */
-    uint32_t ci = (r == 0U) ? best_cand_idx : ((best_cand_idx + 5U * r + g_tls_overdrive_round) % 24U);
-    stages[r] = k_stage_cands[ci];
-    if (r == 0U) {
-      if (g_nth_skip_seq_override > 0U) stages[r].seq_id = (uint8_t)(g_nth_skip_seq_override % NBZ_NUM_MATH_SEQS);
-      if (g_nth_bit_stride_override >= 2U) stages[r].n_stride = g_nth_bit_stride_override;
-      if (g_nth_plus_y_override > 0U)  stages[r].plus_y_mask  = g_nth_plus_y_override;
-      if (g_nth_minus_z_override > 0U) stages[r].minus_z_mask = g_nth_minus_z_override;
-    }
-
-    size_t b_nth = 0, b_py = 0, b_mz = 0, b_rem = 0;
-    uint8_t *next_rem = NULL;
-    nbz_yz_stage_forward_ex(cur_bits, cur_bit_len, &stages[r],
-                            &s_nth_raw[r], &b_nth,
-                            &s_py_raw[r],  &b_py,
-                            &s_mz_raw[r],  &b_mz,
-                            &next_rem,     &b_rem);
-    s_nth_bytes[r] = (b_nth + 7U) >> 3;
-    s_py_bytes[r]  = (b_py  + 7U) >> 3;
-    s_mz_bytes[r]  = (b_mz  + 7U) >> 3;
-    total_concat_bytes += s_nth_bytes[r] + s_py_bytes[r] + s_mz_bytes[r];
-
-    free(cur_bits);
-    cur_bits    = next_rem;
-    cur_bit_len = b_rem;
-    num_stages++;
-  }
-
-  if (num_stages == 0U) {
-    free(cur_bits);
-    return NULL;
-  }
-
-  size_t final_rem_bytes = (cur_bit_len + 7U) >> 3;
-  total_concat_bytes += final_rem_bytes;
-  size_t stage_hdr_bytes = 2U + (size_t)num_stages * NBZ_YZ_STAGE_HDR_LEN;
-
-  int low_ram_large_blk = (in_len > 262144U && allow_expand != 2) ? 1 : 0;
-  uint8_t *concat_buf = (!low_ram_large_blk) ? (uint8_t *)malloc(total_concat_bytes + 1U) : NULL;
-  if (concat_buf) {
-    size_t cpos = 0U;
-    for (uint32_t r = 0; r < num_stages; ++r) {
-      if (s_nth_bytes[r] > 0U) { memcpy(concat_buf + cpos, s_nth_raw[r], s_nth_bytes[r]); cpos += s_nth_bytes[r]; }
-      if (s_py_bytes[r]  > 0U) { memcpy(concat_buf + cpos, s_py_raw[r],  s_py_bytes[r]);  cpos += s_py_bytes[r];  }
-      if (s_mz_bytes[r]  > 0U) { memcpy(concat_buf + cpos, s_mz_raw[r],  s_mz_bytes[r]);  cpos += s_mz_bytes[r];  }
-    }
-    if (final_rem_bytes > 0U && cur_bits) {
-      memcpy(concat_buf + cpos, cur_bits, final_rem_bytes);
-      cpos += final_rem_bytes;
-    }
-  }
-
-  if (allow_expand == 2) {
-    size_t pay_len = stage_hdr_bytes + total_concat_bytes;
-    uint8_t *pay = (uint8_t *)malloc(pay_len);
-    if (pay && concat_buf) {
-      pay[0] = 2U;
-      pay[1] = (uint8_t)num_stages;
-      for (uint32_t r = 0; r < num_stages; ++r) {
-        nbz_write_yz_stage_hdr(pay + 2U + (size_t)r * NBZ_YZ_STAGE_HDR_LEN, &stages[r]);
-      }
-      memcpy(pay + stage_hdr_bytes, concat_buf, total_concat_bytes);
-    }
-    for (uint32_t r = 0; r < num_stages; ++r) {
-      free(s_nth_raw[r]); free(s_py_raw[r]); free(s_mz_raw[r]);
-    }
-    free(cur_bits);
-    free(concat_buf);
-    if (!pay) return NULL;
-    uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, NBZ_ALGO_NTH_BIT_YZ, pay, pay_len, out_len_ptr);
-    free(pay);
-    return pkt;
-  }
-
-  int fast_sub = (in_len > 65536U) ? 1 : 0;
-  uint8_t *c_nth[NBZ_MAX_YZ_STAGES]   = {0};
-  uint8_t *c_py[NBZ_MAX_YZ_STAGES]    = {0};
-  uint8_t *c_mz[NBZ_MAX_YZ_STAGES]    = {0};
-  uint8_t *c_st[NBZ_MAX_YZ_STAGES]    = {0};
-  size_t   cl_nth[NBZ_MAX_YZ_STAGES]  = {0};
-  size_t   cl_py[NBZ_MAX_YZ_STAGES]   = {0};
-  size_t   cl_mz[NBZ_MAX_YZ_STAGES]   = {0};
-  size_t   cl_st[NBZ_MAX_YZ_STAGES]   = {0};
-  uint8_t  sp_nth[NBZ_MAX_YZ_STAGES]  = {0};
-  uint8_t  sp_py[NBZ_MAX_YZ_STAGES]   = {0};
-  uint8_t  sp_mz[NBZ_MAX_YZ_STAGES]   = {0};
-  uint8_t  sp_st[NBZ_MAX_YZ_STAGES]   = {0};
-  size_t   s_st_bytes[NBZ_MAX_YZ_STAGES] = {0};
-  uint8_t *c_rem = NULL;
-  size_t   cl_rem = 0U;
-  uint8_t  sp_rem = 0U;
-
-  size_t submode1_pay_len = stage_hdr_bytes;
-  size_t submode4_pay_len = stage_hdr_bytes;
-
-  for (uint32_t r = 0; r < num_stages; ++r) {
-    s_st_bytes[r] = s_nth_bytes[r] + s_py_bytes[r] + s_mz_bytes[r];
-    if (s_st_bytes[r] > 0U) {
-      uint8_t *st_raw = (uint8_t *)malloc(s_st_bytes[r]);
-      size_t spos = 0U;
-      if (s_nth_bytes[r] > 0U) { memcpy(st_raw + spos, s_nth_raw[r], s_nth_bytes[r]); spos += s_nth_bytes[r]; }
-      if (s_py_bytes[r]  > 0U) { memcpy(st_raw + spos, s_py_raw[r],  s_py_bytes[r]);  spos += s_py_bytes[r];  }
-      if (s_mz_bytes[r]  > 0U) { memcpy(st_raw + spos, s_mz_raw[r],  s_mz_bytes[r]);  spos += s_mz_bytes[r];  }
-      c_st[r] = nbz_compress_substream_with_subheaders(
-        dict, st_raw, s_st_bytes[r], fast_sub, &sp_st[r], &cl_st[r]);
-      submode4_pay_len += (sp_st[r] > 0U ? 5U : 1U) + cl_st[r];
-      free(st_raw);
-    }
-    if (!low_ram_large_blk) {
-      if (s_nth_bytes[r] > 0U) {
-        c_nth[r] = nbz_compress_substream_with_subheaders(
-          dict, s_nth_raw[r], s_nth_bytes[r], fast_sub, &sp_nth[r], &cl_nth[r]);
-        submode1_pay_len += (sp_nth[r] > 0U ? 5U : 1U) + cl_nth[r];
-      }
-      if (s_py_bytes[r] > 0U) {
-        c_py[r] = nbz_compress_substream_with_subheaders(
-          dict, s_py_raw[r], s_py_bytes[r], fast_sub, &sp_py[r], &cl_py[r]);
-        submode1_pay_len += (sp_py[r] > 0U ? 5U : 1U) + cl_py[r];
-      }
-      if (s_mz_bytes[r] > 0U) {
-        c_mz[r] = nbz_compress_substream_with_subheaders(
-          dict, s_mz_raw[r], s_mz_bytes[r], fast_sub, &sp_mz[r], &cl_mz[r]);
-        submode1_pay_len += (sp_mz[r] > 0U ? 5U : 1U) + cl_mz[r];
-      }
-    } else {
-      submode1_pay_len = SIZE_MAX / 2U;
-    }
-    free(s_nth_raw[r]);
-    free(s_py_raw[r]);
-    free(s_mz_raw[r]);
-  }
-  if (final_rem_bytes > 0U && cur_bits) {
-    /* compress the final remainder of bits using 3-layer probabilistic subheaders + all 64 algorithms! */
-    c_rem = nbz_compress_substream_with_subheaders(
-      dict, cur_bits, final_rem_bytes, fast_sub, &sp_rem, &cl_rem);
-    size_t rem_wire = (sp_rem > 0U ? 5U : 1U) + cl_rem;
-    if (!low_ram_large_blk) submode1_pay_len += rem_wire;
-    submode4_pay_len += rem_wire;
-  }
-  free(cur_bits);
-
-  uint8_t sp_uni = 0U;
-  size_t  cl_uni = 0U;
-  uint8_t *c_uni = concat_buf ? nbz_compress_substream_with_subheaders(
-    dict, concat_buf, total_concat_bytes, fast_sub, &sp_uni, &cl_uni) : NULL;
-  size_t submode3_pay_len = c_uni ? (stage_hdr_bytes + (sp_uni > 0U ? 5U : 1U) + cl_uni) : (SIZE_MAX / 2U);
-  free(concat_buf);
-
-  for (uint32_t r = 0; r < num_stages; ++r) {
-    if (s_st_bytes[r] > 0U && !c_st[r]) submode4_pay_len = SIZE_MAX / 2U;
-    if (!low_ram_large_blk && ((s_nth_bytes[r] > 0U && !c_nth[r]) ||
-        (s_py_bytes[r] > 0U && !c_py[r]) || (s_mz_bytes[r] > 0U && !c_mz[r]))) {
-      submode1_pay_len = SIZE_MAX / 2U;
-    }
-  }
-  if (final_rem_bytes > 0U && !c_rem) {
-    submode1_pay_len = SIZE_MAX / 2U;
-    submode4_pay_len = SIZE_MAX / 2U;
-  }
-
-  uint8_t *best_pkt = NULL;
-  uint8_t  win_submode = 1U;
-  size_t   best_pay_len = submode1_pay_len;
-  if (submode3_pay_len < best_pay_len) { best_pay_len = submode3_pay_len; win_submode = 3U; }
-  if (submode4_pay_len < best_pay_len) { best_pay_len = submode4_pay_len; win_submode = 4U; }
-
-  if (NBZ_PASS3_HDR_LEN + best_pay_len < in_len || allow_expand) {
-    uint8_t *pay = (uint8_t *)malloc(best_pay_len);
-    if (pay) {
-      pay[0] = win_submode;
-      pay[1] = (uint8_t)num_stages;
-      for (uint32_t r = 0; r < num_stages; ++r) {
-        nbz_write_yz_stage_hdr(pay + 2U + (size_t)r * NBZ_YZ_STAGE_HDR_LEN, &stages[r]);
-      }
-      size_t op = stage_hdr_bytes;
-      if (win_submode == 1U) {
-        for (uint32_t r = 0; r < num_stages; ++r) {
-          if (s_nth_bytes[r] > 0U) {
-            pay[op++] = sp_nth[r];
-            if (sp_nth[r] > 0U) { write_be32(pay + op, (uint32_t)cl_nth[r]); op += 4U; }
-            memcpy(pay + op, c_nth[r], cl_nth[r]);
-            op += cl_nth[r];
-          }
-          if (s_py_bytes[r] > 0U) {
-            pay[op++] = sp_py[r];
-            if (sp_py[r] > 0U) { write_be32(pay + op, (uint32_t)cl_py[r]); op += 4U; }
-            memcpy(pay + op, c_py[r], cl_py[r]);
-            op += cl_py[r];
-          }
-          if (s_mz_bytes[r] > 0U) {
-            pay[op++] = sp_mz[r];
-            if (sp_mz[r] > 0U) { write_be32(pay + op, (uint32_t)cl_mz[r]); op += 4U; }
-            memcpy(pay + op, c_mz[r], cl_mz[r]);
-            op += cl_mz[r];
-          }
-        }
-        if (final_rem_bytes > 0U) {
-          pay[op++] = sp_rem;
-          if (sp_rem > 0U) { write_be32(pay + op, (uint32_t)cl_rem); op += 4U; }
-          memcpy(pay + op, c_rem, cl_rem);
-          op += cl_rem;
-        }
-      } else if (win_submode == 3U) {
-        pay[op++] = sp_uni;
-        if (sp_uni > 0U) { write_be32(pay + op, (uint32_t)cl_uni); op += 4U; }
-        memcpy(pay + op, c_uni, cl_uni);
-        op += cl_uni;
-      } else {
-        for (uint32_t r = 0; r < num_stages; ++r) {
-          if (s_st_bytes[r] > 0U) {
-            pay[op++] = sp_st[r];
-            if (sp_st[r] > 0U) { write_be32(pay + op, (uint32_t)cl_st[r]); op += 4U; }
-            memcpy(pay + op, c_st[r], cl_st[r]);
-            op += cl_st[r];
-          }
-        }
-        if (final_rem_bytes > 0U) {
-          pay[op++] = sp_rem;
-          if (sp_rem > 0U) { write_be32(pay + op, (uint32_t)cl_rem); op += 4U; }
-          memcpy(pay + op, c_rem, cl_rem);
-          op += cl_rem;
-        }
-      }
-      best_pkt = wrap_pass3_packet((uint32_t)in_len, NBZ_ALGO_NTH_BIT_YZ, pay, op, out_len_ptr);
-      free(pay);
-    }
-  }
-
-  for (uint32_t r = 0; r < num_stages; ++r) {
-    free(c_nth[r]); free(c_py[r]); free(c_mz[r]); free(c_st[r]);
-  }
-  free(c_rem);
-  free(c_uni);
-  return best_pkt;
-}
-
-/*
- * multi-megabyte long-range bit-pattern deduction (up to 64 MB = 67,108,864 bytes, noise-immune)
- */
-static uint8_t *nbz_encode_multi_mb_pattern_deduce(rainbow_dict_t *dict,
-                                                   const uint8_t *in_buf,
-                                                   size_t in_len,
-                                                   size_t *out_len_ptr,
-                                                   int allow_expand) {
-    if (!in_buf || in_len < 16U || in_len > NBZ_MAX_PRIME_64MB) return NULL;
-
-    static const uint32_t k_lags[24] = {
-        8U, 16U, 24U, 32U, 48U, 64U, 96U, 128U,
-        192U, 256U, 384U, 512U, 768U, 1024U, 1536U, 2048U,
-        3072U, 4096U, 6144U, 8192U, 12288U, 16384U, 32768U, 65521U
-    };
-    size_t total_bits = in_len * 8U;
-    size_t sample_bits = (total_bits > 65536U) ? 65536U : total_bits;
-
-    uint32_t best_lag = 16U;
-    uint8_t  best_mode = 0U;
-    uint8_t  best_k_id = 0U;
-    uint64_t best_matches = 0ULL;
-
-    uint8_t *xbuf = (uint8_t *)malloc(in_len);
-    uint8_t *rbuf = (uint8_t *)malloc(in_len);
-    if (!xbuf || !rbuf) {
-        free(xbuf); free(rbuf);
-        return NULL;
-    }
-
-    size_t check_bytes = (in_len > 8192U) ? 8192U : in_len;
-    for (uint8_t k_id = 0U; k_id < 4U; ++k_id) {
-        nbz_math_kernel_fwd(in_buf, xbuf, check_bytes, k_id, 37U, 19U);
-        for (size_t li = 0U; li < 24U; ++li) {
-            uint32_t lag_b = k_lags[li];
-            if (lag_b >= sample_bits) continue;
-            uint32_t byte_lag = lag_b >> 3;
-            if (byte_lag == 0U || byte_lag >= check_bytes) continue;
-            uint64_t m_rep = 0ULL, m_alt = 0ULL;
-            for (size_t i = byte_lag; i < check_bytes; ++i) {
-                uint8_t xr = (uint8_t)(xbuf[i] ^ xbuf[i - byte_lag]);
-                uint32_t zc = (uint32_t)(8 - __builtin_popcount((unsigned int)xr));
-                m_rep += zc;
-                m_alt += (8U - zc);
-            }
-            if (m_rep > best_matches) {
-                best_matches = m_rep; best_lag = byte_lag; best_mode = 0U; best_k_id = k_id;
-            }
-            if (m_alt > best_matches) {
-                best_matches = m_alt; best_lag = byte_lag; best_mode = 1U; best_k_id = k_id;
-            }
-        }
-    }
-
-    nbz_math_kernel_fwd(in_buf, xbuf, in_len, best_k_id, 37U, 19U);
-    for (size_t i = 0U; i < in_len; ++i) {
-        if (i < best_lag) rbuf[i] = xbuf[i];
-        else if (best_mode == 0U) rbuf[i] = (uint8_t)(xbuf[i] ^ xbuf[i - best_lag]);
-        else rbuf[i] = (uint8_t)(xbuf[i] ^ xbuf[i - best_lag] ^ 0xFFU);
-    }
-    free(xbuf);
-
-    int fast_sub = (in_len > 65536U) ? 1 : 0;
-    uint8_t sp_r = 0U;
-    size_t  cl_r = 0U;
-    uint8_t *c_r = nbz_compress_substream_with_subheaders(dict, rbuf, in_len, fast_sub, &sp_r, &cl_r);
-    free(rbuf);
-    if (!c_r) return NULL;
-
-    size_t pay_len = 4U + (sp_r > 0U ? 5U : 1U) + cl_r;
-    if (NBZ_PASS3_HDR_LEN + pay_len >= in_len && !allow_expand) {
-        free(c_r);
-        return NULL;
-    }
-    uint8_t *pay = (uint8_t *)malloc(pay_len);
-    if (!pay) {
-        free(c_r);
-        return NULL;
-    }
-    pay[0] = 10U;
-    pay[1] = (uint8_t)((best_k_id << 4) | (best_mode & 0x0FU));
-    pay[2] = (uint8_t)((best_lag >> 8) & 0xFFU);
-    pay[3] = (uint8_t)(best_lag & 0xFFU);
-    size_t op = 4U;
-    pay[op++] = sp_r;
-    if (sp_r > 0U) { write_be32(pay + op, (uint32_t)cl_r); op += 4U; }
-    memcpy(pay + op, c_r, cl_r);
-    op += cl_r;
-    free(c_r);
-
-    uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, NBZ_ALGO_NTH_BIT_YZ, pay, op, out_len_ptr);
-    free(pay);
-    return pkt;
-}
-
-static uint8_t *nbz_decode_multi_mb_pattern_deduce_safe(rainbow_dict_t *dict,
-                                                        const uint8_t *pay,
-                                                        size_t pay_len,
-                                                        uint32_t orig_len,
-                                                        size_t *out_len_ptr) {
-    if (!pay || pay_len < 5U || orig_len == 0U || orig_len > NBZ_MAX_PRIME_64MB || pay[0] != 10U) return NULL;
-    uint8_t best_k_id = (uint8_t)((pay[1] >> 4) & 0x0FU);
-    uint8_t best_mode = (uint8_t)(pay[1] & 0x0FU);
-    uint32_t best_lag = ((uint32_t)pay[2] << 8) | (uint32_t)pay[3];
-    if (best_lag == 0U) best_lag = 1U;
-
-    size_t ip = 4U;
-    uint8_t *rbuf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, orig_len);
-    if (!rbuf || ip != pay_len) {
-        free(rbuf);
-        return NULL;
-    }
-
-    uint8_t *xbuf = (uint8_t *)malloc(orig_len);
-    uint8_t *out_buf = (uint8_t *)malloc(orig_len);
-    if (!xbuf || !out_buf) {
-        free(rbuf); free(xbuf); free(out_buf);
-        return NULL;
-    }
-
-    for (size_t i = 0U; i < (size_t)orig_len; ++i) {
-        if (i < best_lag) xbuf[i] = rbuf[i];
-        else if (best_mode == 0U) xbuf[i] = (uint8_t)(rbuf[i] ^ xbuf[i - best_lag]);
-        else xbuf[i] = (uint8_t)(rbuf[i] ^ xbuf[i - best_lag] ^ 0xFFU);
-    }
-    free(rbuf);
-
-    nbz_math_kernel_inv(xbuf, out_buf, orig_len, best_k_id, 37U, 19U);
-    free(xbuf);
-    *out_len_ptr = orig_len;
-    return out_buf;
-}
-
-
-/*
- * ============================================================================
- * dual bit-sieve engine:
- *   - scenario a (`submode = 11`): exhaustive reducing-block bit-sieve
- *     applies bit-shifting + 48 mathematical/prime sequences (+p_a - p_b) + 64
- *     compression algorithms to blocks up to 64 MB, removes the bits claimed by
- *     those algorithms, and repeats on the shrinking remainder (re-evaluating the
- *     newly compacted bit alignments each round) until the remaining bits drop to
- *     `<= g_sieve_min_worthwhile_bits` (default 256 bits = 32 bytes) where further
- *     compression is no longer worthwhile.
- *   - scenario b (`submode = 12`): sliding refill-to-window (up to 64 MB) bit-reservoir
- *     applies bit-shifting + 64 compression algorithms to the active window (up to
- *     64 MB), removes the compressed bits, and pulls the next few bits from the
- *     upcoming dataset to top the reduced block back up to a full window (up to 64 MB).
- *     once all upcoming bits from the dataset have been pulled into the window, it
- *     automatically transitions to scenario a (reducing-block bit-sieve) until the
- *     remaining bits shrink to `<= g_sieve_min_worthwhile_bits`.
- * ============================================================================
- */
-static uint8_t *nbz_encode_bit_sieve_scenarios(rainbow_dict_t *dict,
-                                               const uint8_t *in_buf,
-                                               size_t in_len,
-                                               uint8_t submode,
-                                               size_t *out_len_ptr,
-                                               int allow_expand) {
-  if (!in_buf || in_len < 8U || in_len > MAX_SAFE_BLOCK_SIZE) return NULL;
-  if (submode != 11U && submode != 12U) return NULL;
-  nbz_ensure_math_sequences();
-
-  static const nbz_yz_stage_cfg_t k_sieve_cands[16] = {
-    { NBZ_SKIP_UNIFORM,            3U, 8U,  0x0003U, 0x0001U },
-    { NBZ_SKIP_UNIFORM,            1U, 16U, 0x0003U, 0x0003U },
-    { NBZ_SKIP_UNIFORM,            3U, 12U, 0x0005U, 0x0002U },
-    { NBZ_SKIP_UNIFORM,            2U, 24U, 0x0007U, 0x0003U },
-    { NBZ_SKIP_PRIMES,             3U, 3U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_TWINPRIME         << 8) | 15U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_SOPHIE_GERMAIN    << 8) | 11U },
-    { NBZ_SKIP_TWINPRIME,          3U, 3U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COUSIN_PRIME      << 8) | 17U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_SEXY_PRIME        << 8) | 13U },
-    { NBZ_SKIP_SOPHIE_GERMAIN,     3U, 4U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_SAFE_PRIME        << 8) | 19U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_CHEN_PRIME        << 8) | 15U },
-    { NBZ_SKIP_GAUSSIAN_PRIME,     3U, 4U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PYTHAGOREAN_PRIME << 8) | 19U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_BALANCED_PRIME    << 8) | 13U },
-    { NBZ_SKIP_PRIMORIAL_OFFSET,   3U, 3U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PRIME_GAPS_DIFF2  << 8) | 15U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PRIMES            << 8) | 11U },
-    { NBZ_SKIP_FIBONACCI,          3U, 3U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_LUCAS             << 8) | 19U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PRIMES            << 8) | 13U },
-    { NBZ_SKIP_PELL,               3U, 4U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PELL_LUCAS        << 8) | 17U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_JACOBSTHAL        << 8) | 15U },
-    { NBZ_SKIP_PADOVAN,            3U, 3U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_PERRIN            << 8) | 15U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_NARAYANA_COWS     << 8) | 11U },
-    { NBZ_SKIP_COMB_PRIME_TWIN_SG, 3U, 3U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_SAFE_PYTH_EIS<< 8) | 23U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_SEXY_COUS_TWIN<<8)| 17U },
-    { NBZ_SKIP_COMB_PRIME_FIB_LUC, 3U, 4U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_PRIME_PELL_JAC<<8)| 19U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_SG_PAD_PER   << 8) | 15U },
-    { NBZ_SKIP_COMB_ALT_PRIME_WAVE,3U, 3U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_GOLDBACH_DIFF<< 8) | 21U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_COMB_PRIME_STERN_PHI<<8)|17U },
-    { NBZ_SKIP_COMB_5WAY_OSCILLATE,3U, 4U,  NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_MOTZKIN           << 8) | 19U,
-                                            NBZ_YZ_DYNAMIC_SEQ_FLAG | (NBZ_SKIP_GOLOMB_STERN      << 8) | 15U }
-  };
-
-  size_t total_in_bits = in_len * 8U;
-  size_t max_64mb_bits = (size_t)NBZ_MAX_PRIME_64MB * 8U;
-  size_t target_win_bits = total_in_bits;
-
-  if (submode == 11U) {
-    /* scenario a: start with the full block (up to 64 MB) and iteratively remove bits on the
-     * reducing remainder until the remaining bits drop to `<= min_rem_bits` (256 bits = 32 B) */
-    if (target_win_bits > max_64mb_bits) return NULL;
+static void format_bytes(uint64_t b, char *out, size_t cap) {
+  if (b < 1024ULL) {
+    snprintf(out, cap, "%" PRIu64 " B", b);
+  } else if (b < 1024ULL * 1024ULL) {
+    snprintf(out, cap, "%.2f KiB", (double)b / 1024.0);
+  } else if (b < 1024ULL * 1024ULL * 1024ULL) {
+    snprintf(out, cap, "%.2f MiB", (double)b / (1024.0 * 1024.0));
   } else {
-    /* scenario b: start with an active window (up to 64 MB), remove bits, and refill with next
-     * bits from the dataset to add up to a new full window; then reduce remaining bits to tiny */
-    if (g_sieve_refill_win_bits >= 64ULL && g_sieve_refill_win_bits < total_in_bits) {
-      target_win_bits = (size_t)g_sieve_refill_win_bits;
-    } else if (total_in_bits > max_64mb_bits) {
-      target_win_bits = max_64mb_bits;
-    } else if (total_in_bits >= 512U) {
-      target_win_bits = ((total_in_bits * 5U) / 8U) & ~63ULL;
-      if (target_win_bits < 256U) target_win_bits = 256U;
-    }
-    if (target_win_bits > max_64mb_bits) target_win_bits = max_64mb_bits;
+    snprintf(out, cap, "%.2f GiB", (double)b / (1024.0 * 1024.0 * 1024.0));
   }
+}
 
-  size_t min_rem_bits = (size_t)g_sieve_min_worthwhile_bits;
-  if (min_rem_bits < 32U) min_rem_bits = 32U;
-
-  uint32_t max_rounds = 6U;
-  if (in_len > 1048576U) max_rounds = 2U;
-  else if (in_len > 65536U) max_rounds = 3U;
-  if (max_rounds > NBZ_SIEVE_MAX_ROUNDS) max_rounds = NBZ_SIEVE_MAX_ROUNDS;
-
-  nbz_yz_stage_cfg_t stages[NBZ_SIEVE_MAX_ROUNDS];
-  uint16_t           shift_mask16[NBZ_SIEVE_MAX_ROUNDS];
-  uint32_t           refill_bits[NBZ_SIEVE_MAX_ROUNDS];
-  uint8_t           *st_raw_arr[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             st_len_arr[NBZ_SIEVE_MAX_ROUNDS];
-  uint8_t           *c_st[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             cl_st[NBZ_SIEVE_MAX_ROUNDS];
-  uint8_t            sp_st[NBZ_SIEVE_MAX_ROUNDS];
-  uint8_t           *rem_snap_arr[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             rem_snap_bytes[NBZ_SIEVE_MAX_ROUNDS];
-  uint8_t            stream_done_at[NBZ_SIEVE_MAX_ROUNDS];
-
-  memset(stages,         0, sizeof(stages));
-  memset(shift_mask16,   0, sizeof(shift_mask16));
-  memset(refill_bits,    0, sizeof(refill_bits));
-  memset(st_raw_arr,     0, sizeof(st_raw_arr));
-  memset(st_len_arr,     0, sizeof(st_len_arr));
-  memset(c_st,           0, sizeof(c_st));
-  memset(cl_st,          0, sizeof(cl_st));
-  memset(sp_st,          0, sizeof(sp_st));
-  memset(rem_snap_arr,   0, sizeof(rem_snap_arr));
-  memset(rem_snap_bytes, 0, sizeof(rem_snap_bytes));
-  memset(stream_done_at, 0, sizeof(stream_done_at));
-
-  size_t init_win_bytes = (target_win_bits + 7U) >> 3;
-  uint8_t *cur_res = (uint8_t *)calloc(init_win_bytes + 4U, 1U);
-  if (!cur_res) return NULL;
-  nbz_copy_bits_msb(in_buf, 0U, cur_res, 0U, target_win_bits);
-
-  size_t cur_win_bits        = target_win_bits;
-  size_t dataset_cursor_bits = target_win_bits;
-  uint32_t num_rounds        = 0U;
-  int fast_sub               = (in_len > 32768U) ? 1 : 0;
-
-  for (uint32_t r = 0U; r < max_rounds; ++r) {
-    nbz_poll_live_keys(g_in_overdrive_phase);
-    if (g_user_stop_s_requested || g_ctrl_c_skip_current_file || g_user_skip_f_requested) break;
-    /* stop once all dataset bits have been processed and the remaining bits have shrunk
-     * to such a small amount (`<= min_rem_bits`) that further compression is not worthwhile */
-    if (cur_win_bits <= min_rem_bits && dataset_cursor_bits >= total_in_bits) {
-      break;
+static uint64_t read_u64_sysfile(const char *path) {
+  FILE *fp = fopen(path, "r");
+  if (!fp) return 0ULL;
+  char line[128];
+  uint64_t val = 0ULL;
+  if (fgets(line, (int)sizeof(line), fp)) {
+    if (strncmp(line, "max", 3U) != 0) {
+      errno = 0;
+      char *ep = NULL;
+      unsigned long long v = strtoull(line, &ep, 10);
+      if (errno == 0 && ep != line && v < (1ULL << 60U)) val = (uint64_t)v;
     }
-    if (cur_win_bits < 32U) break;
+  }
+  fclose(fp);
+  return val;
+}
 
-    /* 1. optional 16-bit simultaneous reversible bit-shift on current compacted/refilled reservoir */
-    size_t cur_full_bytes = cur_win_bits >> 3;
-    uint16_t m16 = 0U;
-    if (r > 0U && cur_full_bytes >= 32U && cur_full_bytes <= 262144U) {
-      uint16_t cand_m16 = nbz_pick_best_simul_bitshift16_mask(cur_res, cur_full_bytes, r + g_tls_overdrive_round);
-      if (cand_m16 != 0U) {
-        size_t p_len = (cur_full_bytes > 2048U) ? 2048U : cur_full_bytes;
-        uint8_t *tmp_s = (uint8_t *)malloc(p_len);
-        if (tmp_s) {
-          nbz_apply_simul_bitshift16_fwd(cand_m16, cur_res, tmp_s, p_len);
-          uint64_t cost_orig = nbz_eval_cell_cost(cur_res, p_len, 0U);
-          uint64_t cost_shf  = nbz_eval_cell_cost(tmp_s,   p_len, 0U);
-          free(tmp_s);
-          if (cost_shf + (cost_orig >> 5) < cost_orig) {
-            nbz_apply_simul_bitshift16_fwd(cand_m16, cur_res, cur_res, cur_full_bytes);
-            m16 = cand_m16;
-          }
-        }
-      }
-    }
-    shift_mask16[r] = m16;
-
-    /* 2. re-evaluate candidate prime/math (+p_a - p_b) & strided bit extractors on the current reservoir */
-    size_t probe_bits = (cur_win_bits > 8192U) ? 8192U : cur_win_bits;
-    uint32_t best_ci = r % 16U;
-    uint64_t best_sc = UINT64_MAX;
-    for (uint32_t step_c = 0U; step_c < 8U; ++step_c) {
-      uint32_t ci = (step_c < 4U) ? step_c : ((4U + (r * 3U + step_c + g_tls_overdrive_round) % 12U));
-      nbz_yz_stage_cfg_t cand = k_sieve_cands[ci];
-      if (r == 0U) {
-        if (g_nth_skip_seq_override > 0U)    cand.seq_id       = (uint8_t)(g_nth_skip_seq_override % NBZ_NUM_MATH_SEQS);
-        if (g_nth_bit_stride_override >= 2U) cand.n_stride     = g_nth_bit_stride_override;
-        if (g_nth_plus_y_override > 0U)      cand.plus_y_mask  = g_nth_plus_y_override;
-        if (g_nth_minus_z_override > 0U)     cand.minus_z_mask = g_nth_minus_z_override;
-      }
-      uint8_t *p_nth = NULL, *p_py = NULL, *p_mz = NULL, *p_rem = NULL;
-      size_t b_nth = 0, b_py = 0, b_mz = 0, b_rem = 0;
-      nbz_yz_stage_forward_ex(cur_res, probe_bits, &cand,
-                              &p_nth, &b_nth, &p_py, &b_py, &p_mz, &b_mz, &p_rem, &b_rem);
-      if (b_nth + b_py + b_mz > 0U) {
-        uint64_t sc = nbz_eval_cell_cost(p_nth, (b_nth + 7U) >> 3, 0U) +
-                      nbz_eval_cell_cost(p_py,  (b_py  + 7U) >> 3, 0U) +
-                      nbz_eval_cell_cost(p_mz,  (b_mz  + 7U) >> 3, 0U) +
-                      nbz_eval_cell_cost(p_rem, (b_rem + 7U) >> 3, 0U);
-        if (sc < best_sc) {
-          best_sc = sc;
-          best_ci = ci;
-        }
-      }
-      free(p_nth); free(p_py); free(p_mz); free(p_rem);
-    }
-
-    stages[r] = k_sieve_cands[best_ci];
-    if (r == 0U) {
-      if (g_nth_skip_seq_override > 0U)    stages[r].seq_id       = (uint8_t)(g_nth_skip_seq_override % NBZ_NUM_MATH_SEQS);
-      if (g_nth_bit_stride_override >= 2U) stages[r].n_stride     = g_nth_bit_stride_override;
-      if (g_nth_plus_y_override > 0U)      stages[r].plus_y_mask  = g_nth_plus_y_override;
-      if (g_nth_minus_z_override > 0U)     stages[r].minus_z_mask = g_nth_minus_z_override;
-    }
-
-    /* 3. extract and remove claimed bits from cur_res, compacting the remaining bits into next_rem */
-    uint8_t *s_nth = NULL, *s_py = NULL, *s_mz = NULL, *next_rem = NULL;
-    size_t b_nth = 0, b_py = 0, b_mz = 0, b_rem = 0;
-    nbz_yz_stage_forward_ex(cur_res, cur_win_bits, &stages[r],
-                            &s_nth, &b_nth, &s_py, &b_py, &s_mz, &b_mz, &next_rem, &b_rem);
-
-    size_t removed_bits = b_nth + b_py + b_mz;
-    if (removed_bits == 0U) {
-      if (m16 != 0U && cur_full_bytes > 0U) {
-        nbz_apply_simul_bitshift16_inv(m16, cur_res, cur_res, cur_full_bytes);
-      }
-      free(s_nth); free(s_py); free(s_mz); free(next_rem);
-      break;
-    }
-
-    size_t nth_bytes = (b_nth + 7U) >> 3;
-    size_t py_bytes  = (b_py  + 7U) >> 3;
-    size_t mz_bytes  = (b_mz  + 7U) >> 3;
-    size_t st_bytes  = nth_bytes + py_bytes + mz_bytes;
-    uint8_t *st_raw  = (uint8_t *)calloc(st_bytes + 1U, 1U);
-    if (!st_raw) {
-      if (m16 != 0U && cur_full_bytes > 0U) {
-        nbz_apply_simul_bitshift16_inv(m16, cur_res, cur_res, cur_full_bytes);
-      }
-      free(s_nth); free(s_py); free(s_mz); free(next_rem);
-      break;
-    }
-    size_t spos = 0U;
-    if (nth_bytes > 0U) { memcpy(st_raw + spos, s_nth, nth_bytes); spos += nth_bytes; }
-    if (py_bytes  > 0U) { memcpy(st_raw + spos, s_py,  py_bytes);  spos += py_bytes;  }
-    if (mz_bytes  > 0U) { memcpy(st_raw + spos, s_mz,  mz_bytes);  spos += mz_bytes;  }
-    free(s_nth); free(s_py); free(s_mz);
-
-    /* compress removed bits using the 64 algorithms + 3-layer probabilistic subheaders */
-    c_st[r] = nbz_compress_substream_with_subheaders(dict, st_raw, st_bytes, fast_sub, &sp_st[r], &cl_st[r]);
-    if (!c_st[r]) {
-      if (m16 != 0U && cur_full_bytes > 0U) {
-        nbz_apply_simul_bitshift16_inv(m16, cur_res, cur_res, cur_full_bytes);
-      }
-      free(st_raw);
-      free(next_rem);
-      break;
-    }
-
-    /* for large blocks (> 256 KB) in the reducing phase, if round r >= 1 no longer compresses the extracted
-     * bits smaller than raw (`cl_st[r] + hdr >= st_bytes`), undo round r and stop reducing at the previous round! */
-    if (in_len > 262144U && dataset_cursor_bits >= total_in_bits && r >= 1U &&
-        ((sp_st[r] > 0U ? 5U : 1U) + cl_st[r] + NBZ_SIEVE_ROUND_HDR_LEN >= st_bytes)) {
-      if (m16 != 0U && cur_full_bytes > 0U) {
-        nbz_apply_simul_bitshift16_inv(m16, cur_res, cur_res, cur_full_bytes);
-      }
-      free(c_st[r]); c_st[r] = NULL;
-      free(st_raw);
-      free(next_rem);
-      break;
-    }
-
-    if (in_len <= 262144U) {
-      st_raw_arr[r] = st_raw;
-    } else {
-      free(st_raw);
-      st_raw_arr[r] = NULL;
-    }
-    st_len_arr[r] = st_bytes;
-
-    /* 4. scenario b refill step: pull the next few bits from the dataset to add up to a new full window!
-     *    (on the final round `r + 1 == max_rounds`, pull any remaining unread dataset bits so the stream is 100% consumed.) */
-    size_t refill_cnt = 0U;
-    if (dataset_cursor_bits < total_in_bits) {
-      size_t avail_bits = total_in_bits - dataset_cursor_bits;
-      if (r + 1U == max_rounds) {
-        refill_cnt = avail_bits;
-      } else {
-        size_t want_bits = (target_win_bits > b_rem) ? (target_win_bits - b_rem) : 0U;
-        refill_cnt = (want_bits < avail_bits) ? want_bits : avail_bits;
-      }
-    }
-
-    if (refill_cnt > 0U) {
-      size_t new_win_bits  = b_rem + refill_cnt;
-      size_t new_win_bytes = (new_win_bits + 7U) >> 3;
-      uint8_t *refilled    = (uint8_t *)calloc(new_win_bytes + 4U, 1U);
-      if (!refilled) {
-        free(c_st[r]); c_st[r] = NULL;
-        free(st_raw_arr[r]); st_raw_arr[r] = NULL;
-        free(next_rem);
+/* Detect available RAM across Linux /proc/meminfo, WSL2, and cgroup v1/v2 limits */
+static uint64_t nbz_detect_avail_memory_bytes(void) {
+  uint64_t avail = 0ULL;
+  FILE *fp = fopen("/proc/meminfo", "r");
+  if (fp) {
+    char line[256];
+    uint64_t mem_free_kb = 0ULL, cached_kb = 0ULL;
+    while (fgets(line, (int)sizeof(line), fp)) {
+      unsigned long long kb = 0ULL;
+      if (sscanf(line, "MemAvailable: %llu kB", &kb) == 1) {
+        avail = (uint64_t)kb * 1024ULL;
         break;
       }
-      if (b_rem > 0U) {
-        nbz_copy_bits_msb(next_rem, 0U, refilled, 0U, b_rem);
-      }
-      nbz_copy_bits_msb(in_buf, dataset_cursor_bits, refilled, b_rem, refill_cnt);
-      free(next_rem);
-      next_rem            = refilled;
-      cur_win_bits        = new_win_bits;
-      dataset_cursor_bits += refill_cnt;
-      refill_bits[r]      = (uint32_t)refill_cnt;
-    } else {
-      cur_win_bits   = b_rem;
-      refill_bits[r] = 0U;
+      if (sscanf(line, "MemFree: %llu kB", &kb) == 1) mem_free_kb = (uint64_t)kb;
+      else if (sscanf(line, "Cached: %llu kB", &kb) == 1) cached_kb = (uint64_t)kb;
     }
-
-    if (dataset_cursor_bits >= total_in_bits) {
-      stream_done_at[r] = 1U;
-      size_t snap_b = (cur_win_bits + 7U) >> 3;
-      rem_snap_bytes[r] = snap_b;
-      if (in_len <= 262144U && snap_b > 0U) {
-        rem_snap_arr[r] = (uint8_t *)malloc(snap_b);
-        if (rem_snap_arr[r]) memcpy(rem_snap_arr[r], next_rem, snap_b);
-      }
+    fclose(fp);
+    if (avail == 0ULL && (mem_free_kb + cached_kb) > 0ULL) {
+      avail = (mem_free_kb + cached_kb) * 1024ULL;
     }
-
-    free(cur_res);
-    cur_res = next_rem;
-    num_rounds++;
   }
+  if (avail == 0ULL) {
+    long pages = sysconf(_SC_PHYS_PAGES);
+    long psize = sysconf(_SC_PAGESIZE);
+    if (pages > 0L && psize > 0L) avail = ((uint64_t)pages * (uint64_t)psize) / 2ULL;
+  }
+  if (avail == 0ULL) avail = 2ULL * 1024ULL * 1024ULL * 1024ULL;
 
-  /* for large blocks (> 256 KB), store only the final cur_res in rem_snap_arr[num_rounds - 1] so zero intermediate multi-MB snapshots exist! */
-  if (in_len > 262144U && num_rounds > 0U) {
-    rem_snap_arr[num_rounds - 1U] = cur_res;
-    cur_res = NULL;
+  uint64_t cg2_max = read_u64_sysfile("/sys/fs/cgroup/memory.max");
+  if (cg2_max > 0ULL) {
+    uint64_t cg2_cur = read_u64_sysfile("/sys/fs/cgroup/memory.current");
+    uint64_t cg2_rem = (cg2_max > cg2_cur + (64ULL << 20U)) ? (cg2_max - cg2_cur) : (cg2_max / 2ULL);
+    if (cg2_rem < avail) avail = cg2_rem;
+  }
+  uint64_t cg1_max = read_u64_sysfile("/sys/fs/cgroup/memory/memory.limit_in_bytes");
+  if (cg1_max > 0ULL && cg1_max < avail) {
+    uint64_t cg1_cur = read_u64_sysfile("/sys/fs/cgroup/memory/memory.usage_in_bytes");
+    uint64_t cg1_rem = (cg1_max > cg1_cur + (64ULL << 20U)) ? (cg1_max - cg1_cur) : (cg1_max / 2ULL);
+    if (cg1_rem < avail) avail = cg1_rem;
+  }
+  return avail;
+}
+
+static uint32_t nbz_compute_batch_workers(size_t block_size, int requested_threads,
+                                          int is_decompress, size_t reserve_bytes) {
+  if (requested_threads <= 1) return 1U;
+  uint64_t avail = nbz_detect_avail_memory_bytes();
+  /* Conservative 35% available-RAM ceiling so WSL2 host pressure never triggers OOM */
+  uint64_t budget = (avail * 35ULL) / 100ULL;
+  if (budget > (uint64_t)reserve_bytes + (32ULL << 20U)) {
+    budget -= (uint64_t)reserve_bytes;
   } else {
-    free(cur_res);
+    budget = 32ULL << 20U;
   }
-  if (num_rounds == 0U || dataset_cursor_bits != total_in_bits) {
-    for (uint32_t r = 0U; r < num_rounds; ++r) {
-      free(c_st[r]); free(st_raw_arr[r]); free(rem_snap_arr[r]);
-    }
-    return NULL;
+  uint64_t mult = is_decompress ? 3ULL : 6ULL;
+  uint64_t per_worker = mult * (uint64_t)block_size + (16ULL << 20U);
+  uint64_t safe_workers = budget / per_worker;
+  if (safe_workers < 1ULL) safe_workers = 1ULL;
+  if (safe_workers > (uint64_t)requested_threads) safe_workers = (uint64_t)requested_threads;
+  if (!is_decompress && block_size >= (32U << 20U) && safe_workers > 4ULL && avail < (16ULL << 30U)) {
+    safe_workers = 4ULL;
   }
-
-  /* 5. evaluate reducing depths from the deepest tiny-remainder round (`num_rounds`) vs.
-   *    earlier post-refill reducing checkpoints so we pick the exact reducing depth `best_k`
-   *    (whether full reduction down to <= 256 bits or an intermediate compacted remainder)
-   *    that yields the smallest compressed payload! */
-  uint32_t best_k   = num_rounds;
-  int      best_uni = 0;
-  uint8_t *best_rem_comp = NULL;
-  size_t   best_rem_clen = 0U;
-  uint8_t  best_rem_sp   = 0U;
-  uint8_t *best_uni_comp = NULL;
-  size_t   best_uni_clen = 0U;
-  uint8_t  best_uni_sp   = 0U;
-  size_t   best_total_pay_len = SIZE_MAX;
-
-  for (uint32_t k = 1U; k <= num_rounds; ++k) {
-    if (!stream_done_at[k - 1U]) continue;
-    size_t r_bytes = rem_snap_bytes[k - 1U];
-    const uint8_t *r_ptr = rem_snap_arr[k - 1U];
-    /* critical fix: if r_bytes > 0 but no snapshot was retained for depth k (e.g. in_len > 256 KB where only
-     * k == num_rounds has rem_snap_arr[num_rounds - 1]), we must skip depth k so we never emit a packet without its remainder! */
-    if (r_bytes > 0U && r_ptr == NULL) continue;
-
-    uint8_t *ck_rem = NULL;
-    size_t   ck_cl  = 0U;
-    uint8_t  ck_sp  = 0U;
-    if (r_bytes > 0U) {
-      ck_rem = nbz_compress_substream_with_subheaders(dict, r_ptr, r_bytes, fast_sub, &ck_sp, &ck_cl);
-      if (!ck_rem) continue;
-    }
-
-    size_t k_hdr = 6U + (size_t)k * NBZ_SIEVE_ROUND_HDR_LEN;
-    size_t k_per_len = k_hdr;
-    size_t k_ext_raw = 0U;
-    for (uint32_t r = 0U; r < k; ++r) {
-      k_per_len += (sp_st[r] > 0U ? 5U : 1U) + cl_st[r];
-      k_ext_raw += st_len_arr[r];
-    }
-    if (r_bytes > 0U) {
-      k_per_len += (ck_sp > 0U ? 5U : 1U) + ck_cl;
-    }
-
-    if (k_per_len < best_total_pay_len) {
-      best_total_pay_len = k_per_len;
-      best_k             = k;
-      best_uni           = 0;
-      free(best_rem_comp);
-      best_rem_comp      = ck_rem;
-      best_rem_clen      = ck_cl;
-      best_rem_sp        = ck_sp;
-      ck_rem             = NULL;
-    } else {
-      free(ck_rem);
-    }
-
-    /* also check unified cross-round stream compression at depth k (only when in_len <= 262144u) */
-    if (in_len <= 262144U && (k == num_rounds || k <= 4U)) {
-      size_t tot_u = k_ext_raw + r_bytes;
-      uint8_t *u_raw = (uint8_t *)calloc(tot_u + 1U, 1U);
-      if (u_raw) {
-        size_t up = 0U;
-        for (uint32_t r = 0U; r < k; ++r) {
-          if (st_len_arr[r] > 0U) { memcpy(u_raw + up, st_raw_arr[r], st_len_arr[r]); up += st_len_arr[r]; }
-        }
-        if (r_bytes > 0U && r_ptr) { memcpy(u_raw + up, r_ptr, r_bytes); up += r_bytes; }
-        uint8_t u_sp = 0U;
-        size_t  u_cl = 0U;
-        uint8_t *u_comp = nbz_compress_substream_with_subheaders(dict, u_raw, tot_u, fast_sub, &u_sp, &u_cl);
-        free(u_raw);
-        if (u_comp) {
-          size_t k_uni_len = k_hdr + (u_sp > 0U ? 5U : 1U) + u_cl;
-          if (k_uni_len < best_total_pay_len) {
-            best_total_pay_len = k_uni_len;
-            best_k             = k;
-            best_uni           = 1;
-            free(best_uni_comp);
-            best_uni_comp      = u_comp;
-            best_uni_clen      = u_cl;
-            best_uni_sp        = u_sp;
-          } else {
-            free(u_comp);
-          }
-        }
-      }
-    }
-  }
-
-  size_t chosen_rem_bytes = rem_snap_bytes[best_k - 1U];
-  for (uint32_t r = 0U; r < num_rounds; ++r) {
-    free(st_raw_arr[r]);
-    free(rem_snap_arr[r]);
-  }
-
-  if (best_total_pay_len == SIZE_MAX || (!best_uni && chosen_rem_bytes > 0U && !best_rem_comp) ||
-      (!allow_expand && (NBZ_PASS3_HDR_LEN + best_total_pay_len >= in_len))) {
-    for (uint32_t r = 0U; r < num_rounds; ++r) free(c_st[r]);
-    free(best_rem_comp);
-    free(best_uni_comp);
-    return NULL;
-  }
-
-  uint8_t *pay = (uint8_t *)malloc(best_total_pay_len);
-  if (!pay) {
-    for (uint32_t r = 0U; r < num_rounds; ++r) free(c_st[r]);
-    free(best_rem_comp);
-    free(best_uni_comp);
-    return NULL;
-  }
-
-  pay[0] = submode;
-  pay[1] = (uint8_t)((best_k & 0x7FU) | (best_uni ? 0x80U : 0x00U));
-  write_be32(pay + 2U, (uint32_t)target_win_bits);
-
-  for (uint32_t r = 0U; r < best_k; ++r) {
-    uint8_t *rh = pay + 6U + (size_t)r * NBZ_SIEVE_ROUND_HDR_LEN;
-    nbz_write_yz_stage_hdr(rh, &stages[r]);
-    rh[14] = (uint8_t)((shift_mask16[r] >> 8) & 0xFFU);
-    rh[15] = (uint8_t)(shift_mask16[r] & 0xFFU);
-    write_be32(rh + 16U, refill_bits[r]);
-  }
-
-  size_t op = 6U + (size_t)best_k * NBZ_SIEVE_ROUND_HDR_LEN;
-  if (best_uni) {
-    pay[op++] = best_uni_sp;
-    if (best_uni_sp > 0U) { write_be32(pay + op, (uint32_t)best_uni_clen); op += 4U; }
-    memcpy(pay + op, best_uni_comp, best_uni_clen);
-    op += best_uni_clen;
-  } else {
-    for (uint32_t r = 0U; r < best_k; ++r) {
-      pay[op++] = sp_st[r];
-      if (sp_st[r] > 0U) { write_be32(pay + op, (uint32_t)cl_st[r]); op += 4U; }
-      memcpy(pay + op, c_st[r], cl_st[r]);
-      op += cl_st[r];
-    }
-    if (chosen_rem_bytes > 0U && best_rem_comp) {
-      pay[op++] = best_rem_sp;
-      if (best_rem_sp > 0U) { write_be32(pay + op, (uint32_t)best_rem_clen); op += 4U; }
-      memcpy(pay + op, best_rem_comp, best_rem_clen);
-      op += best_rem_clen;
-    }
-  }
-
-  for (uint32_t r = 0U; r < num_rounds; ++r) free(c_st[r]);
-  free(best_rem_comp);
-  free(best_uni_comp);
-
-  uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, NBZ_ALGO_NTH_BIT_YZ, pay, op, out_len_ptr);
-  free(pay);
-  return pkt;
+  if (safe_workers > 64ULL) safe_workers = 64ULL;
+  return (uint32_t)safe_workers;
 }
 
-static uint8_t *nbz_decode_bit_sieve_scenarios_safe(rainbow_dict_t *dict,
-                                                    const uint8_t *pay,
-                                                    size_t pay_len,
-                                                    uint32_t orig_len,
-                                                    size_t *out_len_ptr) {
-  if (!pay || pay_len < 6U || orig_len == 0U || orig_len > MAX_SAFE_BLOCK_SIZE) return NULL;
-  uint8_t submode     = pay[0];
-  int     use_unified = (pay[1] & 0x80U) ? 1 : 0;
-  uint8_t num_rounds  = pay[1] & 0x7FU;
-  if ((submode != 11U && submode != 12U) || num_rounds == 0U || num_rounds > NBZ_SIEVE_MAX_ROUNDS) {
-    return NULL;
-  }
+/* ============================================================================
+ * 2. Clean-Room FIPS 180-4 SHA-256 & 16-Bit SHA-256 Rainbow Dictionary
+ * ============================================================================ */
 
-  size_t hdr_bytes = 6U + (size_t)num_rounds * NBZ_SIEVE_ROUND_HDR_LEN;
-  if (pay_len < hdr_bytes) return NULL;
+static const uint32_t k_sha256_rc[64] = {
+  0x428a2f98U, 0x71374491U, 0xb5c0fbcfU, 0xe9b5dba5U, 0x3956c25bU, 0x59f111f1U, 0x923f82a4U, 0xab1c5ed5U,
+  0xd807aa98U, 0x12835b01U, 0x243185beU, 0x550c7dc3U, 0x72be5d74U, 0x80deb1feU, 0x9bdc06a7U, 0xc19bf174U,
+  0xe49b69c1U, 0xefbe4786U, 0x0fc19dc6U, 0x240ca1ccU, 0x2de92c6fU, 0x4a7484aaU, 0x5cb0a9dcU, 0x76f988daU,
+  0x983e5152U, 0xa831c66dU, 0xb00327c8U, 0xbf597fc7U, 0xc6e00bf3U, 0xd5a79147U, 0x06ca6351U, 0x14292967U,
+  0x27b70a85U, 0x2e1b2138U, 0x4d2c6dfcU, 0x53380d13U, 0x650a7354U, 0x766a0abbU, 0x81c2c92eU, 0x92722c85U,
+  0xa2bfe8a1U, 0xa81a664bU, 0xc24b8b70U, 0xc76c51a3U, 0xd192e819U, 0xd6990624U, 0xf40e3585U, 0x106aa070U,
+  0x19a4c116U, 0x1e376c08U, 0x2748774cU, 0x34b0bcb5U, 0x391c0cb3U, 0x4ed8aa4aU, 0x5b9cca4fU, 0x682e6ff3U,
+  0x748f82eeU, 0x78a5636fU, 0x84c87814U, 0x8cc70208U, 0x90befffaU, 0xa4506cebU, 0xbef9a3f7U, 0xc67178f2U
+};
 
-  size_t total_out_bits = (size_t)orig_len * 8U;
-  size_t init_win_bits  = (size_t)read_be32(pay + 2U);
-  if (init_win_bits == 0U || init_win_bits > total_out_bits) return NULL;
-
-  nbz_yz_stage_cfg_t stages[NBZ_SIEVE_MAX_ROUNDS];
-  uint16_t           shift_mask16[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             refill_bits[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             refill_start_bit[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             pre_win_bits[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             s_nth_bits[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             s_py_bits[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             s_mz_bits[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             s_rem_bits[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             s_nth_bytes[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             s_py_bytes[NBZ_SIEVE_MAX_ROUNDS];
-  size_t             s_mz_bytes[NBZ_SIEVE_MAX_ROUNDS];
-
-  size_t cur_b    = init_win_bits;
-  size_t cursor_b = init_win_bits;
-  size_t total_extracted_bytes = 0U;
-
-  for (uint8_t r = 0U; r < num_rounds; ++r) {
-    const uint8_t *rh = pay + 6U + (size_t)r * NBZ_SIEVE_ROUND_HDR_LEN;
-    nbz_read_yz_stage_hdr(rh, &stages[r]);
-    shift_mask16[r] = (uint16_t)(((uint16_t)rh[14] << 8) | rh[15]);
-    refill_bits[r]  = (size_t)read_be32(rh + 16U);
-
-    pre_win_bits[r] = cur_b;
-    nbz_yz_stage_forward_ex(NULL, cur_b, &stages[r],
-                            NULL, &s_nth_bits[r],
-                            NULL, &s_py_bits[r],
-                            NULL, &s_mz_bits[r],
-                            NULL, &s_rem_bits[r]);
-    s_nth_bytes[r] = (s_nth_bits[r] + 7U) >> 3;
-    s_py_bytes[r]  = (s_py_bits[r]  + 7U) >> 3;
-    s_mz_bytes[r]  = (s_mz_bits[r]  + 7U) >> 3;
-    total_extracted_bytes += s_nth_bytes[r] + s_py_bytes[r] + s_mz_bytes[r];
-
-    if (cursor_b + refill_bits[r] > total_out_bits) return NULL;
-    refill_start_bit[r] = cursor_b;
-    cursor_b += refill_bits[r];
-    cur_b = s_rem_bits[r] + refill_bits[r];
-  }
-
-  if (cursor_b != total_out_bits) return NULL;
-  size_t final_rem_bits  = cur_b;
-  size_t final_rem_bytes = (final_rem_bits + 7U) >> 3;
-
-  uint8_t *nth_bufs[NBZ_SIEVE_MAX_ROUNDS] = {0};
-  uint8_t *py_bufs[NBZ_SIEVE_MAX_ROUNDS]  = {0};
-  uint8_t *mz_bufs[NBZ_SIEVE_MAX_ROUNDS]  = {0};
-  uint8_t *rem_buf = NULL;
-
-  size_t ip = hdr_bytes;
-  int ok = 1;
-  if (use_unified) {
-    size_t total_uni_len = total_extracted_bytes + final_rem_bytes;
-    uint8_t *uni_buf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, total_uni_len);
-    if (!uni_buf || ip != pay_len) {
-      free(uni_buf);
-      return NULL;
-    }
-    size_t upos = 0U;
-    for (uint8_t r = 0U; r < num_rounds; ++r) {
-      nth_bufs[r] = (uint8_t *)calloc(s_nth_bytes[r] + 1U, 1U);
-      py_bufs[r]  = (uint8_t *)calloc(s_py_bytes[r]  + 1U, 1U);
-      mz_bufs[r]  = (uint8_t *)calloc(s_mz_bytes[r]  + 1U, 1U);
-      if (s_nth_bytes[r] > 0U) { memcpy(nth_bufs[r], uni_buf + upos, s_nth_bytes[r]); upos += s_nth_bytes[r]; }
-      if (s_py_bytes[r]  > 0U) { memcpy(py_bufs[r],  uni_buf + upos, s_py_bytes[r]);  upos += s_py_bytes[r];  }
-      if (s_mz_bytes[r]  > 0U) { memcpy(mz_bufs[r],  uni_buf + upos, s_mz_bytes[r]);  upos += s_mz_bytes[r];  }
-    }
-    rem_buf = (uint8_t *)calloc(final_rem_bytes + 4U, 1U);
-    if (final_rem_bytes > 0U) {
-      memcpy(rem_buf, uni_buf + upos, final_rem_bytes);
-    }
-    free(uni_buf);
-  } else {
-    for (uint8_t r = 0U; r < num_rounds && ok; ++r) {
-      size_t st_len = s_nth_bytes[r] + s_py_bytes[r] + s_mz_bytes[r];
-      uint8_t *st_buf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, st_len);
-      if (!st_buf) { ok = 0; break; }
-      nth_bufs[r] = (uint8_t *)calloc(s_nth_bytes[r] + 1U, 1U);
-      py_bufs[r]  = (uint8_t *)calloc(s_py_bytes[r]  + 1U, 1U);
-      mz_bufs[r]  = (uint8_t *)calloc(s_mz_bytes[r]  + 1U, 1U);
-      size_t spos = 0U;
-      if (s_nth_bytes[r] > 0U) { memcpy(nth_bufs[r], st_buf + spos, s_nth_bytes[r]); spos += s_nth_bytes[r]; }
-      if (s_py_bytes[r]  > 0U) { memcpy(py_bufs[r],  st_buf + spos, s_py_bytes[r]);  spos += s_py_bytes[r];  }
-      if (s_mz_bytes[r]  > 0U) { memcpy(mz_bufs[r],  st_buf + spos, s_mz_bytes[r]);  spos += s_mz_bytes[r];  }
-      free(st_buf);
-    }
-    if (ok && final_rem_bytes > 0U) {
-      rem_buf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, final_rem_bytes);
-      if (!rem_buf) ok = 0;
-    } else if (ok && final_rem_bytes == 0U) {
-      rem_buf = (uint8_t *)calloc(4U, 1U);
-    }
-    if (!ok || ip != pay_len) {
-      for (uint8_t r = 0U; r < num_rounds; ++r) {
-        free(nth_bufs[r]); free(py_bufs[r]); free(mz_bufs[r]);
-      }
-      free(rem_buf);
-      return NULL;
-    }
-  }
-
-  uint8_t *out_buf = (uint8_t *)calloc((size_t)orig_len + 4U, 1U);
-  if (!out_buf) {
-    for (uint8_t r = 0U; r < num_rounds; ++r) {
-      free(nth_bufs[r]); free(py_bufs[r]); free(mz_bufs[r]);
-    }
-    free(rem_buf);
-    return NULL;
-  }
-
-  uint8_t *cur_res = rem_buf;
-  for (int r = (int)num_rounds - 1; r >= 0; --r) {
-    /* 1. if round r appended refill_bits[r] from the dataset after bit extraction,
-     *    pop those refill_bits[r] bits off the end of cur_res and place them into out_buf! */
-    if (refill_bits[r] > 0U) {
-      nbz_copy_bits_msb(cur_res, s_rem_bits[r], out_buf, refill_start_bit[r], refill_bits[r]);
-    }
-
-    /* 2. splice the round's removed (nth, +y, -z) bits back into the surviving s_rem_bits[r] bits */
-    size_t prev_b_len = pre_win_bits[r];
-    size_t prev_bytes = (prev_b_len + 7U) >> 3;
-    uint8_t *prev_res = (uint8_t *)calloc(prev_bytes + 4U, 1U);
-    if (!prev_res) {
-      free(cur_res);
-      free(out_buf);
-      for (int k = 0; k <= r; ++k) {
-        free(nth_bufs[k]); free(py_bufs[k]); free(mz_bufs[k]);
-      }
-      return NULL;
-    }
-
-    nbz_yz_stage_inverse(nth_bufs[r], py_bufs[r], mz_bufs[r], cur_res,
-                         prev_b_len, &stages[r], prev_res);
-    free(nth_bufs[r]); free(py_bufs[r]); free(mz_bufs[r]);
-
-    /* 3. undo the round's 16-bit simultaneous reversible bit-shift matrix if applied */
-    size_t prev_full_bytes = prev_b_len >> 3;
-    if (shift_mask16[r] != 0U && prev_full_bytes > 0U) {
-      nbz_apply_simul_bitshift16_inv(shift_mask16[r], prev_res, prev_res, prev_full_bytes);
-    }
-
-    free(cur_res);
-    cur_res = prev_res;
-  }
-
-  /* 4. copy the restored initial window [0 .. init_win_bits - 1] into the front of out_buf */
-  nbz_copy_bits_msb(cur_res, 0U, out_buf, 0U, init_win_bits);
-  free(cur_res);
-
-  *out_len_ptr = orig_len;
-  return out_buf;
+static inline uint32_t rotr32(uint32_t x, unsigned int n) {
+  return (x >> n) | (x << (32U - n));
 }
 
-static pthread_mutex_t g_heavy_bitshift_mutex = PTHREAD_MUTEX_INITIALIZER;
+#define SHA_S0(x) (rotr32((x), 2U)  ^ rotr32((x), 13U) ^ rotr32((x), 22U))
+#define SHA_S1(x) (rotr32((x), 6U)  ^ rotr32((x), 11U) ^ rotr32((x), 25U))
+#define SHA_s0(x) (rotr32((x), 7U)  ^ rotr32((x), 18U) ^ ((x) >> 3U))
+#define SHA_s1(x) (rotr32((x), 17U) ^ rotr32((x), 19U) ^ ((x) >> 10U))
 
-static uint8_t *nbz_encode_nth_bit_yz_unlocked(rainbow_dict_t *dict,
-                                               const uint8_t *in_buf,
-                                               size_t in_len,
-                                               size_t *out_len_ptr,
-                                               int allow_expand);
+typedef struct {
+  uint32_t state[8];
+  uint64_t bitcount;
+  uint8_t  buffer[64];
+  size_t   buflen;
+} nbz_sha256_ctx_t;
 
-static uint8_t *nbz_encode_nth_bit_yz(rainbow_dict_t *dict,
-                                      const uint8_t *in_buf,
-                                      size_t in_len,
-                                      size_t *out_len_ptr,
-                                      int allow_expand) {
-  (void)g_heavy_bitshift_mutex;
-  if (!in_buf || in_len < 4U || in_len > NBZ_MAX_PRIME_64MB) return NULL;
-  nbz_poll_live_keys(g_in_overdrive_phase);
-  if (g_user_stop_s_requested || g_ctrl_c_skip_current_file || g_user_skip_f_requested) return NULL;
-
-  /* fast submode tournament for multi-MB blocks (> 512 KB up to 64 MB):
-   * instead of running all 6 bit-shifting/sieve submodes (`core`, `s7`, `s9`, `s10`, `s11`, `s12`) sequentially
-   * across a 64 MB block (which would process >20 GB per block), probe the 6 submodes on an 8 KB representative
-   * slice in < 2 ms and run only the winning submode on the full multi-MB block! */
-  if (in_len > 8192U && allow_expand != 2 && g_sieve_mode_override == 0U) {
-    size_t probe_len = 8192U;
-    size_t probe_off = ((in_len / 2U) - (probe_len / 2U)) & ~15ULL;
-    const uint8_t *probe_buf = in_buf + probe_off;
-    uint8_t win_mode = (uint8_t)(g_tls_overdrive_round % 6U); /* 0=s7, 1=core, 2=s10, 3=s11, 4=s12, 5=s9 */
-    size_t best_p_len = SIZE_MAX;
-
-    /* probe 0: 16-bit simultaneous bit-shift (s7) evaluated with allow_expand=1 */
-    uint16_t pm16 = nbz_pick_best_simul_bitshift16_mask(probe_buf, probe_len, g_tls_overdrive_round);
-    uint8_t *ps7 = (uint8_t *)malloc(probe_len);
-    if (ps7) {
-      nbz_apply_simul_bitshift16_fwd(pm16, probe_buf, ps7, probe_len);
-      size_t cl7 = 0;
-      uint8_t *c7 = nbz_algo_encode(dict, NBZ_ALGO_ZSTD_TANS, ps7, probe_len, &cl7, 1);
-      if (c7 && (cl7 + 8U) < best_p_len) { best_p_len = cl7 + 8U; win_mode = 0U; }
-      free(c7);
-      size_t cl7b = 0;
-      uint8_t *c7b = nbz_algo_encode(dict, NBZ_ALGO_RAINBOW_RICE, ps7, probe_len, &cl7b, 1);
-      if (c7b && (cl7b + 8U) < best_p_len) { best_p_len = cl7b + 8U; win_mode = 0U; }
-      free(c7b);
-      free(ps7);
-    }
-    /* probe 1: core (+p_a - p_b) remainder decomposition */
-    size_t l_core = 0;
-    uint8_t *p_core = nbz_encode_nth_bit_yz_core(dict, probe_buf, probe_len, &l_core, 1);
-    if (p_core && l_core < best_p_len) { best_p_len = l_core; win_mode = 1U; }
-    free(p_core);
-    /* probe 2: multi-MB pattern deduce (s10) */
-    size_t l_s10 = 0;
-    uint8_t *p_s10 = nbz_encode_multi_mb_pattern_deduce(dict, probe_buf, probe_len, &l_s10, 1);
-    if (p_s10 && l_s10 < best_p_len) { best_p_len = l_s10; win_mode = 2U; }
-    free(p_s10);
-    /* probe 3 & 4: dual bit-sieve scenarios a (s11) & b (s12) */
-    size_t l_s11 = 0, l_s12 = 0;
-    uint8_t *p_s11 = nbz_encode_bit_sieve_scenarios(dict, probe_buf, probe_len, 11U, &l_s11, 1);
-    if (p_s11 && l_s11 < best_p_len) { best_p_len = l_s11; win_mode = 3U; }
-    free(p_s11);
-    uint8_t *p_s12 = nbz_encode_bit_sieve_scenarios(dict, probe_buf, probe_len, 12U, &l_s12, 1);
-    if (p_s12 && l_s12 < best_p_len) { best_p_len = l_s12; win_mode = 4U; }
-    free(p_s12);
-    /* probe 5: 3-layer probabilistic in-band subheaders (s9) */
-    size_t l_s9 = 0;
-    uint8_t *p_s9 = nbz_encode_sparse_inband_subheaders_pkt(dict, probe_buf, probe_len, NBZ_ALGO_NTH_BIT_YZ, 512U, &l_s9, 1);
-    if (p_s9 && l_s9 < best_p_len) { best_p_len = l_s9; win_mode = 5U; }
-    free(p_s9);
-
-    /* rotate on overdrive rounds > 1 so every round explores a fresh mode */
-    if (g_tls_overdrive_round > 1U) {
-      win_mode = (uint8_t)((win_mode + g_tls_overdrive_round - 1U) % 6U);
-    }
-
-    for (uint8_t attempt = 0U; attempt < 2U; ++attempt) {
-      uint8_t cur_m = (uint8_t)((win_mode + attempt) % 6U);
-      uint8_t *res_pkt = NULL;
-      if (cur_m == 0U) {
-        uint16_t best_mask16 = nbz_pick_best_simul_bitshift16_mask(in_buf, in_len, g_tls_overdrive_round);
-        uint8_t *shifted16 = (uint8_t *)malloc(in_len);
-        if (shifted16) {
-          nbz_apply_simul_bitshift16_fwd(best_mask16, in_buf, shifted16, in_len);
-          uint8_t sp_s7 = 0U; size_t cl_s7 = 0U;
-          uint8_t *c_s7 = nbz_compress_substream_prev_algos(dict, shifted16, in_len, 1, &sp_s7, &cl_s7);
-          free(shifted16);
-          if (c_s7) {
-            size_t s7_pay_len = 3U + (sp_s7 > 0U ? 5U : 1U) + cl_s7;
-            if (NBZ_PASS3_HDR_LEN + s7_pay_len < in_len || allow_expand) {
-              uint8_t *pay7 = (uint8_t *)malloc(s7_pay_len);
-              if (pay7) {
-                pay7[0] = 7U;
-                pay7[1] = (uint8_t)((best_mask16 >> 8) & 0xFFU);
-                pay7[2] = (uint8_t)(best_mask16 & 0xFFU);
-                size_t op = 3U;
-                pay7[op++] = sp_s7;
-                if (sp_s7 > 0U) { write_be32(pay7 + op, (uint32_t)cl_s7); op += 4U; }
-                memcpy(pay7 + op, c_s7, cl_s7);
-                op += cl_s7;
-                free(c_s7);
-                res_pkt = wrap_pass3_packet((uint32_t)in_len, NBZ_ALGO_NTH_BIT_YZ, pay7, op, out_len_ptr);
-                free(pay7);
-              } else {
-                free(c_s7);
-              }
-            } else {
-              free(c_s7);
-            }
-          }
-        }
-      } else if (cur_m == 1U) {
-        res_pkt = nbz_encode_nth_bit_yz_core(dict, in_buf, in_len, out_len_ptr, allow_expand);
-      } else if (cur_m == 2U) {
-        res_pkt = nbz_encode_multi_mb_pattern_deduce(dict, in_buf, in_len, out_len_ptr, allow_expand);
-      } else if (cur_m == 3U) {
-        res_pkt = nbz_encode_bit_sieve_scenarios(dict, in_buf, in_len, 11U, out_len_ptr, allow_expand);
-      } else if (cur_m == 4U) {
-        res_pkt = nbz_encode_bit_sieve_scenarios(dict, in_buf, in_len, 12U, out_len_ptr, allow_expand);
-      } else if (in_len <= 262144U) {
-        uint32_t sync_b = (in_len >= 65536U) ? 2048U : 512U;
-        res_pkt = nbz_encode_sparse_inband_subheaders_pkt(dict, in_buf, in_len, NBZ_ALGO_NTH_BIT_YZ, sync_b, out_len_ptr, allow_expand);
-      }
-      if (res_pkt) return res_pkt;
-    }
-    return NULL;
+static void nbz_sha256_transform(uint32_t state[8], const uint8_t block[64]) {
+  uint32_t W[64];
+  for (int i = 0; i < 16; ++i) {
+    W[i] = read_be32(block + (size_t)i * 4U);
   }
-
-  return nbz_encode_nth_bit_yz_unlocked(dict, in_buf, in_len, out_len_ptr, allow_expand);
+  for (int i = 16; i < 64; ++i) {
+    W[i] = W[i - 16] + SHA_s0(W[i - 15]) + W[i - 7] + SHA_s1(W[i - 2]);
+  }
+  uint32_t a = state[0], b = state[1], c = state[2], d = state[3];
+  uint32_t e = state[4], f = state[5], g = state[6], h = state[7];
+  for (int i = 0; i < 64; ++i) {
+    uint32_t ch  = (e & f) ^ ((~e) & g);
+    uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+    uint32_t t1  = h + SHA_S1(e) + ch + k_sha256_rc[i] + W[i];
+    uint32_t t2  = SHA_S0(a) + maj;
+    h = g; g = f; f = e; e = d + t1;
+    d = c; c = b; b = a; a = t1 + t2;
+  }
+  state[0] += a; state[1] += b; state[2] += c; state[3] += d;
+  state[4] += e; state[5] += f; state[6] += g; state[7] += h;
 }
 
-static uint8_t *nbz_encode_nth_bit_yz_unlocked(rainbow_dict_t *dict,
-                                               const uint8_t *in_buf,
-                                               size_t in_len,
-                                               size_t *out_len_ptr,
-                                               int allow_expand) {
-  if (!in_buf || in_len < 4U || in_len > NBZ_MAX_PRIME_64MB) return NULL;
-
-  /* 1. core 48-sequence & prime-variant (+p_a - p_b) remainder-of-bits decomposition (up to 64 MB) */
-  size_t base_len = 0;
-  uint8_t *base_pkt = nbz_encode_nth_bit_yz_core(dict, in_buf, in_len, &base_len, allow_expand);
-
-  /* 2. 16-bit parameterized bit-shift + 48-sequence rotation + fbf cascade (`submode = 7 & 8`, up to 64 MB) */
-  if (g_enable_overdrive_100 && in_len <= NBZ_MAX_PRIME_64MB && allow_expand != 2) {
-    uint16_t best_mask16 = nbz_pick_best_simul_bitshift16_mask(in_buf, in_len, g_tls_overdrive_round);
-    uint8_t *shifted16 = (uint8_t *)malloc(in_len);
-    if (shifted16) {
-      nbz_apply_simul_bitshift16_fwd(best_mask16, in_buf, shifted16, in_len);
-
-      uint8_t sp_s7 = 0U;
-      size_t  cl_s7 = 0U;
-      int fast_s7 = (in_len > 16384U) ? 1 : 0;
-      uint8_t *c_s7 = nbz_compress_substream_with_subheaders(dict, shifted16, in_len, fast_s7, &sp_s7, &cl_s7);
-      if (c_s7) {
-        size_t s7_pay_len = 3U + (sp_s7 > 0U ? 5U : 1U) + cl_s7;
-        size_t s7_pkt_len = NBZ_PASS3_HDR_LEN + s7_pay_len;
-        if ((base_pkt == NULL && (s7_pkt_len < in_len || allow_expand)) ||
-            (base_pkt != NULL && s7_pkt_len < base_len)) {
-          uint8_t *pay7 = (uint8_t *)malloc(s7_pay_len);
-          if (pay7) {
-            pay7[0] = 7U;
-            pay7[1] = (uint8_t)((best_mask16 >> 8) & 0xFFU);
-            pay7[2] = (uint8_t)(best_mask16 & 0xFFU);
-            size_t op = 3U;
-            pay7[op++] = sp_s7;
-            if (sp_s7 > 0U) { write_be32(pay7 + op, (uint32_t)cl_s7); op += 4U; }
-            memcpy(pay7 + op, c_s7, cl_s7);
-            op += cl_s7;
-            size_t new_pkt_len = 0;
-            uint8_t *new_pkt = wrap_pass3_packet((uint32_t)in_len, NBZ_ALGO_NTH_BIT_YZ, pay7, op, &new_pkt_len);
-            free(pay7);
-            if (new_pkt) {
-              free(base_pkt);
-              base_pkt = new_pkt;
-              base_len = new_pkt_len;
-              __sync_fetch_and_add(&g_simul_bitshift_wins, 1ULL);
-            }
-          }
-        }
-        free(c_s7);
-      }
-
-      if (in_len <= 32768U) {
-        size_t s8_inner_pkt_len = 0;
-        uint8_t *s8_inner_pkt = nbz_encode_nth_bit_yz_core(dict, shifted16, in_len, &s8_inner_pkt_len, 1);
-        if (s8_inner_pkt && s8_inner_pkt_len > NBZ_PASS3_HDR_LEN + 2U) {
-          size_t inner_pay_len = s8_inner_pkt_len - NBZ_PASS3_HDR_LEN;
-          const uint8_t *inner_pay = s8_inner_pkt + NBZ_PASS3_HDR_LEN;
-          size_t s8_pay_len = 3U + inner_pay_len;
-          size_t s8_pkt_len = NBZ_PASS3_HDR_LEN + s8_pay_len;
-          if ((base_pkt == NULL && (s8_pkt_len < in_len || allow_expand)) ||
-              (base_pkt != NULL && s8_pkt_len < base_len)) {
-            uint8_t *pay8 = (uint8_t *)malloc(s8_pay_len);
-            if (pay8) {
-              pay8[0] = 8U;
-              pay8[1] = (uint8_t)((best_mask16 >> 8) & 0xFFU);
-              pay8[2] = (uint8_t)(best_mask16 & 0xFFU);
-              memcpy(pay8 + 3U, inner_pay, inner_pay_len);
-              size_t new_pkt_len = 0;
-              uint8_t *new_pkt = wrap_pass3_packet((uint32_t)in_len, NBZ_ALGO_NTH_BIT_YZ, pay8, s8_pay_len, &new_pkt_len);
-              free(pay8);
-              if (new_pkt) {
-                free(base_pkt);
-                base_pkt = new_pkt;
-                base_len = new_pkt_len;
-                __sync_fetch_and_add(&g_simul_bitshift_wins, 1ULL);
-              }
-            }
-          }
-        }
-        free(s8_inner_pkt);
-      }
-      free(shifted16);
-    }
-  }
-
-  /* 3. 8-bit simultaneous multi-operator bit-shift (`submode = 5 & 6`) */
-  if (g_enable_overdrive_100 && in_len <= 131072U && allow_expand != 2) {
-    uint8_t best_mask = nbz_pick_best_simul_bitshift_mask(in_buf, in_len);
-    uint8_t *shifted = (uint8_t *)malloc(in_len);
-    if (shifted) {
-      nbz_apply_simul_bitshift_fwd(best_mask, in_buf, shifted, in_len);
-
-      uint8_t sp_s6 = 0U;
-      size_t  cl_s6 = 0U;
-      int fast_s6 = (in_len > 16384U) ? 1 : 0;
-      uint8_t *c_s6 = nbz_compress_substream_with_subheaders(dict, shifted, in_len, fast_s6, &sp_s6, &cl_s6);
-      if (c_s6) {
-        size_t s6_pay_len = 2U + (sp_s6 > 0U ? 5U : 1U) + cl_s6;
-        size_t s6_pkt_len = NBZ_PASS3_HDR_LEN + s6_pay_len;
-        if ((base_pkt == NULL && (s6_pkt_len < in_len || allow_expand)) ||
-            (base_pkt != NULL && s6_pkt_len < base_len)) {
-          uint8_t *pay6 = (uint8_t *)malloc(s6_pay_len);
-          if (pay6) {
-            pay6[0] = 6U;
-            pay6[1] = best_mask;
-            size_t op = 2U;
-            pay6[op++] = sp_s6;
-            if (sp_s6 > 0U) { write_be32(pay6 + op, (uint32_t)cl_s6); op += 4U; }
-            memcpy(pay6 + op, c_s6, cl_s6);
-            op += cl_s6;
-            size_t new_pkt_len = 0;
-            uint8_t *new_pkt = wrap_pass3_packet((uint32_t)in_len, NBZ_ALGO_NTH_BIT_YZ, pay6, op, &new_pkt_len);
-            free(pay6);
-            if (new_pkt) {
-              free(base_pkt);
-              base_pkt = new_pkt;
-              base_len = new_pkt_len;
-              __sync_fetch_and_add(&g_simul_bitshift_wins, 1ULL);
-            }
-          }
-        }
-        free(c_s6);
-      }
-      free(shifted);
-    }
-  }
-
-  /* 4. candidate e (`submode = 9`): 3-layer probabilistic posterior-implied sparse in-band subheaders (up to 64 MB)
-   *    and candidate f (`submode = 10`): multi-MB long-range bit-pattern deduction (up to 64 MB) */
-  if (g_enable_overdrive_100 && in_len <= NBZ_MAX_PRIME_64MB && allow_expand != 2) {
-    size_t s9_pkt_len = 0U;
-    uint8_t *s9_pkt = nbz_encode_sparse_inband_subheaders_pkt(
-      dict, in_buf, in_len, NBZ_ALGO_NTH_BIT_YZ,
-      (in_len >= 65536U) ? 2048U : ((in_len >= 4096U) ? 512U : 128U), &s9_pkt_len, allow_expand);
-    if (s9_pkt) {
-      if (base_pkt == NULL || s9_pkt_len < base_len) {
-        free(base_pkt);
-        base_pkt = s9_pkt;
-        base_len = s9_pkt_len;
-        __sync_fetch_and_add(&g_simul_bitshift_wins, 1ULL);
-      } else {
-        free(s9_pkt);
-      }
-    }
-
-    size_t s10_pkt_len = 0U;
-    uint8_t *s10_pkt = nbz_encode_multi_mb_pattern_deduce(
-      dict, in_buf, in_len, &s10_pkt_len, allow_expand);
-    if (s10_pkt) {
-      if (base_pkt == NULL || s10_pkt_len < base_len) {
-        free(base_pkt);
-        base_pkt = s10_pkt;
-        base_len = s10_pkt_len;
-        __sync_fetch_and_add(&g_simul_bitshift_wins, 1ULL);
-      } else {
-        free(s10_pkt);
-      }
-    }
-  }
-
-  /* 5. candidate g (`submode = 11`, scenario a: exhaustive reducing-block bit-sieve until tiny remainder)
-   *    and candidate h (`submode = 12`, scenario b: sliding refill-to-window [up to 64 MB] bit-reservoir + terminal reducing sieve) */
-  if ((g_enable_overdrive_100 || g_sieve_mode_override > 0U) && in_len >= 8U && in_len <= MAX_SAFE_BLOCK_SIZE && allow_expand != 2) {
-    if (g_sieve_mode_override == 0U || g_sieve_mode_override == 1U) {
-      size_t s11_pkt_len = 0U;
-      uint8_t *s11_pkt = nbz_encode_bit_sieve_scenarios(dict, in_buf, in_len, 11U, &s11_pkt_len, allow_expand);
-      if (s11_pkt) {
-        if (base_pkt == NULL || s11_pkt_len < base_len || g_sieve_mode_override == 1U) {
-          free(base_pkt);
-          base_pkt = s11_pkt;
-          base_len = s11_pkt_len;
-          __sync_fetch_and_add(&g_sieve_reducing_wins, 1ULL);
-        } else {
-          free(s11_pkt);
-        }
-      }
-    }
-    if (g_sieve_mode_override == 0U || g_sieve_mode_override == 2U) {
-      size_t s12_pkt_len = 0U;
-      uint8_t *s12_pkt = nbz_encode_bit_sieve_scenarios(dict, in_buf, in_len, 12U, &s12_pkt_len, allow_expand);
-      if (s12_pkt) {
-        if (base_pkt == NULL || s12_pkt_len < base_len || g_sieve_mode_override == 2U) {
-          free(base_pkt);
-          base_pkt = s12_pkt;
-          base_len = s12_pkt_len;
-          __sync_fetch_and_add(&g_sieve_refill_wins, 1ULL);
-        } else {
-          free(s12_pkt);
-        }
-      }
-    }
-  }
-
-  if (base_pkt) {
-    *out_len_ptr = base_len;
-  }
-  return base_pkt;
+static void nbz_sha256_init(nbz_sha256_ctx_t *ctx) {
+  ctx->state[0] = 0x6a09e667U; ctx->state[1] = 0xbb67ae85U;
+  ctx->state[2] = 0x3c6ef372U; ctx->state[3] = 0xa54ff53aU;
+  ctx->state[4] = 0x510e527fU; ctx->state[5] = 0x9b05688cU;
+  ctx->state[6] = 0x1f83d9abU; ctx->state[7] = 0x5be0cd19U;
+  ctx->bitcount = 0ULL;
+  ctx->buflen   = 0U;
 }
 
-static uint8_t *nbz_decode_nth_bit_yz_safe(rainbow_dict_t *dict,
-                                           const uint8_t *pay,
-                                           size_t pay_len,
-                                           uint32_t orig_len,
-                                           size_t *out_len_ptr) {
-  if (!pay || pay_len < 3U || orig_len == 0U || orig_len > MAX_SAFE_BLOCK_SIZE) return NULL;
-  nbz_ensure_math_sequences();
-  uint8_t submode = pay[0];
-
-  if (submode == 11U || submode == 12U) {
-    return nbz_decode_bit_sieve_scenarios_safe(dict, pay, pay_len, orig_len, out_len_ptr);
-  }
-  if (submode == 9U) {
-    return nbz_decode_sparse_inband_subheaders_pkt_safe(dict, pay, pay_len, orig_len, out_len_ptr);
-  }
-  if (submode == 10U) {
-    return nbz_decode_multi_mb_pattern_deduce_safe(dict, pay, pay_len, orig_len, out_len_ptr);
-  }
-  if (submode == 7U) {
-    if (pay_len < 4U) return NULL;
-    uint16_t mask16 = (uint16_t)(((uint16_t)pay[1] << 8) | pay[2]);
-    size_t ip = 3U;
-    uint8_t *shifted = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, orig_len);
-    if (!shifted || ip != pay_len) {
-      free(shifted);
-      return NULL;
-    }
-    nbz_apply_simul_bitshift16_inv(mask16, shifted, shifted, orig_len);
-    *out_len_ptr = orig_len;
-    return shifted;
-  }
-  if (submode == 8U) {
-    if (pay_len < 19U) return NULL;
-    uint16_t mask16 = (uint16_t)(((uint16_t)pay[1] << 8) | pay[2]);
-    size_t inner_out_len = 0;
-    uint8_t *shifted = nbz_decode_nth_bit_yz_safe(dict, pay + 3U, pay_len - 3U, orig_len, &inner_out_len);
-    if (!shifted || inner_out_len != orig_len) {
-      free(shifted);
-      return NULL;
-    }
-    nbz_apply_simul_bitshift16_inv(mask16, shifted, shifted, orig_len);
-    *out_len_ptr = orig_len;
-    return shifted;
-  }
-  if (submode == 6U) {
-    uint8_t combo_mask = pay[1];
-    size_t ip = 2U;
-    uint8_t *shifted = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, orig_len);
-    if (!shifted || ip != pay_len) {
-      free(shifted);
-      return NULL;
-    }
-    nbz_apply_simul_bitshift_inv(combo_mask, shifted, shifted, orig_len);
-    *out_len_ptr = orig_len;
-    return shifted;
-  }
-  if (submode == 5U) {
-    if (pay_len < 18U) return NULL;
-    uint8_t combo_mask = pay[1];
-    size_t inner_out_len = 0;
-    uint8_t *shifted = nbz_decode_nth_bit_yz_safe(dict, pay + 2U, pay_len - 2U, orig_len, &inner_out_len);
-    if (!shifted || inner_out_len != orig_len) {
-      free(shifted);
-      return NULL;
-    }
-    nbz_apply_simul_bitshift_inv(combo_mask, shifted, shifted, orig_len);
-    *out_len_ptr = orig_len;
-    return shifted;
-  }
-
-  if (pay_len < 16U) return NULL;
-  uint8_t num_stages = pay[1];
-  if ((submode < 1U || submode > 4U) || num_stages == 0U || num_stages > NBZ_MAX_YZ_STAGES) {
-    return NULL;
-  }
-  size_t stage_hdr_bytes = 2U + (size_t)num_stages * NBZ_YZ_STAGE_HDR_LEN;
-  if (pay_len < stage_hdr_bytes) return NULL;
-
-  nbz_yz_stage_cfg_t stages[NBZ_MAX_YZ_STAGES];
-  size_t stage_in_bits[NBZ_MAX_YZ_STAGES];
-  size_t s_nth_bits[NBZ_MAX_YZ_STAGES], s_py_bits[NBZ_MAX_YZ_STAGES], s_mz_bits[NBZ_MAX_YZ_STAGES], s_rem_bits[NBZ_MAX_YZ_STAGES];
-  size_t s_nth_bytes[NBZ_MAX_YZ_STAGES], s_py_bytes[NBZ_MAX_YZ_STAGES], s_mz_bytes[NBZ_MAX_YZ_STAGES];
-
-  size_t cur_b = (size_t)orig_len * 8U;
-  size_t total_concat_bytes = 0U;
-
-  for (uint8_t r = 0; r < num_stages; ++r) {
-    nbz_read_yz_stage_hdr(pay + 2U + (size_t)r * NBZ_YZ_STAGE_HDR_LEN, &stages[r]);
-    stage_in_bits[r] = cur_b;
-    nbz_yz_stage_forward_ex(NULL, cur_b, &stages[r],
-                            NULL, &s_nth_bits[r],
-                            NULL, &s_py_bits[r],
-                            NULL, &s_mz_bits[r],
-                            NULL, &s_rem_bits[r]);
-    s_nth_bytes[r] = (s_nth_bits[r] + 7U) >> 3;
-    s_py_bytes[r]  = (s_py_bits[r]  + 7U) >> 3;
-    s_mz_bytes[r]  = (s_mz_bits[r]  + 7U) >> 3;
-    total_concat_bytes += s_nth_bytes[r] + s_py_bytes[r] + s_mz_bytes[r];
-    cur_b = s_rem_bits[r];
-  }
-  size_t final_rem_bits  = cur_b;
-  size_t final_rem_bytes = (final_rem_bits + 7U) >> 3;
-  total_concat_bytes += final_rem_bytes;
-
-  uint8_t *nth_bufs[NBZ_MAX_YZ_STAGES] = {0};
-  uint8_t *py_bufs[NBZ_MAX_YZ_STAGES]  = {0};
-  uint8_t *mz_bufs[NBZ_MAX_YZ_STAGES]  = {0};
-  uint8_t *rem_buf = NULL;
-
-  size_t ip = stage_hdr_bytes;
-  if (submode == 1U) {
-    int ok = 1;
-    for (uint8_t r = 0; r < num_stages && ok; ++r) {
-      nth_bufs[r] = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, s_nth_bytes[r]);
-      py_bufs[r]  = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, s_py_bytes[r]);
-      mz_bufs[r]  = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, s_mz_bytes[r]);
-      if (!nth_bufs[r] || !py_bufs[r] || !mz_bufs[r]) ok = 0;
-    }
-    if (ok && final_rem_bytes > 0U) {
-      rem_buf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, final_rem_bytes);
-      if (!rem_buf) ok = 0;
-    }
-    if (!ok || ip != pay_len) {
-      for (uint8_t r = 0; r < num_stages; ++r) {
-        free(nth_bufs[r]); free(py_bufs[r]); free(mz_bufs[r]);
-      }
-      free(rem_buf);
-      return NULL;
-    }
-  } else if (submode == 4U) {
-    int ok = 1;
-    for (uint8_t r = 0; r < num_stages && ok; ++r) {
-      size_t st_len = s_nth_bytes[r] + s_py_bytes[r] + s_mz_bytes[r];
-      size_t ip_before = ip;
-      uint8_t *st_buf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, st_len);
-      (void)ip_before; if (!st_buf) { ok = 0; break; }
-      nth_bufs[r] = (uint8_t *)calloc(s_nth_bytes[r] + 1U, 1);
-      py_bufs[r]  = (uint8_t *)calloc(s_py_bytes[r]  + 1U, 1);
-      mz_bufs[r]  = (uint8_t *)calloc(s_mz_bytes[r]  + 1U, 1);
-      size_t spos = 0U;
-      if (s_nth_bytes[r] > 0U) { memcpy(nth_bufs[r], st_buf + spos, s_nth_bytes[r]); spos += s_nth_bytes[r]; }
-      if (s_py_bytes[r]  > 0U) { memcpy(py_bufs[r],  st_buf + spos, s_py_bytes[r]);  spos += s_py_bytes[r];  }
-      if (s_mz_bytes[r]  > 0U) { memcpy(mz_bufs[r],  st_buf + spos, s_mz_bytes[r]);  spos += s_mz_bytes[r];  }
-      free(st_buf);
-    }
-    if (ok && final_rem_bytes > 0U) {
-      rem_buf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, final_rem_bytes);
-      if (!rem_buf) ok = 0;
-    }
-    if (!ok || ip != pay_len) {
-      for (uint8_t r = 0; r < num_stages; ++r) {
-        free(nth_bufs[r]); free(py_bufs[r]); free(mz_bufs[r]);
-      }
-      free(rem_buf);
-      return NULL;
-    }
-  } else {
-    uint8_t *concat_buf = NULL;
-    if (submode == 2U) {
-      if (ip + total_concat_bytes != pay_len) return NULL;
-      concat_buf = (uint8_t *)malloc(total_concat_bytes + 1U);
-      if (!concat_buf) return NULL;
-      memcpy(concat_buf, pay + ip, total_concat_bytes);
-    } else {
-      concat_buf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, total_concat_bytes);
-      if (!concat_buf || ip != pay_len) {
-        free(concat_buf);
-        return NULL;
-      }
-    }
-    size_t c_pos = 0U;
-    for (uint8_t r = 0; r < num_stages; ++r) {
-      nth_bufs[r] = (uint8_t *)calloc(s_nth_bytes[r] + 1U, 1);
-      py_bufs[r]  = (uint8_t *)calloc(s_py_bytes[r]  + 1U, 1);
-      mz_bufs[r]  = (uint8_t *)calloc(s_mz_bytes[r]  + 1U, 1);
-      if (s_nth_bytes[r] > 0U) { memcpy(nth_bufs[r], concat_buf + c_pos, s_nth_bytes[r]); c_pos += s_nth_bytes[r]; }
-      if (s_py_bytes[r]  > 0U) { memcpy(py_bufs[r],  concat_buf + c_pos, s_py_bytes[r]);  c_pos += s_py_bytes[r];  }
-      if (s_mz_bytes[r]  > 0U) { memcpy(mz_bufs[r],  concat_buf + c_pos, s_mz_bytes[r]);  c_pos += s_mz_bytes[r];  }
-    }
-    if (final_rem_bytes > 0U) {
-      rem_buf = (uint8_t *)calloc(final_rem_bytes + 1U, 1);
-      memcpy(rem_buf, concat_buf + c_pos, final_rem_bytes);
-    }
-    free(concat_buf);
-  }
-
-  uint8_t *cur_rem = rem_buf;
-  for (int r = (int)num_stages - 1; r >= 0; --r) {
-    size_t out_b_len = stage_in_bits[r];
-    size_t out_bytes = (out_b_len + 7U) >> 3;
-    uint8_t *reconstructed = (uint8_t *)calloc(out_bytes + 1U, 1);
-    if (!reconstructed) {
-      free(cur_rem);
-      for (uint8_t k = 0; k < num_stages; ++k) {
-        free(nth_bufs[k]); free(py_bufs[k]); free(mz_bufs[k]);
-      }
-      return NULL;
-    }
-    nbz_yz_stage_inverse(
-      nth_bufs[r], py_bufs[r], mz_bufs[r], cur_rem, out_b_len, &stages[r], reconstructed);
-    free(cur_rem);
-    free(nth_bufs[r]); nth_bufs[r] = NULL;
-    free(py_bufs[r]);  py_bufs[r]  = NULL;
-    free(mz_bufs[r]);  mz_bufs[r]  = NULL;
-    cur_rem = reconstructed;
-  }
-
-  *out_len_ptr = orig_len;
-  return cur_rem;
-}
-
-/*
- * ============================================================================
- * 46 extended permissive-license algorithms (algo 18 .. algo 63) & core codecs
- * ============================================================================
- */
-static void nbz_ext_algo_xform_fwd(const uint8_t *in_buf, uint8_t *out_buf, size_t len,
-                                   uint32_t algo_id, uint8_t variant) {
-    if (len == 0U) return;
-    uint32_t fam = (algo_id >= 18U) ? (algo_id - 18U) : 0U;
-    uint32_t k_id = ((fam + (uint32_t)variant * 3U) % 15U) + 1U;
-    uint32_t p_val = (uint32_t)g_nbz_coprime_mults[(fam + variant) & 15U];
-    uint32_t b_val = (uint32_t)((fam * 7U + variant * 13U) & 0xFFU);
-
-    switch (algo_id) {
-        case NBZ_ALGO_REPAIR_GRAMMAR:
-        case NBZ_ALGO_SEQUITUR_CFG:
-        case NBZ_ALGO_BPE_DIGRAM:
-        case NBZ_ALGO_TUNSTALL_V2F: {
-            uint8_t last_seen[256];
-            for (unsigned int i = 0U; i < 256U; ++i) last_seen[i] = (uint8_t)i;
-            uint8_t prev = (uint8_t)(0x5AU ^ (uint8_t)algo_id ^ variant);
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t v = in_buf[i];
-                uint8_t pred = last_seen[prev];
-                out_buf[i] = (uint8_t)(v ^ pred);
-                last_seen[prev] = v;
-                prev = v;
-            }
-            break;
-        }
-        case NBZ_ALGO_DMC_CLONE:
-        case NBZ_ALGO_PPMD_EXCL:
-        case NBZ_ALGO_CTW_TREE:
-        case NBZ_ALGO_FPAQ0P_PRED: {
-            uint8_t ctx_tbl[512];
-            for (unsigned int i = 0U; i < 512U; ++i) ctx_tbl[i] = (uint8_t)(i & 0xFFU);
-            uint8_t c1 = 0U, c2 = 0U;
-            for (size_t i = 0U; i < len; ++i) {
-                uint32_t h = ((uint32_t)c1 * 131U + (uint32_t)c2 * 17U + (uint32_t)variant + algo_id) & 511U;
-                uint8_t v = in_buf[i];
-                out_buf[i] = (uint8_t)(v - ctx_tbl[h]);
-                ctx_tbl[h] = v;
-                c2 = c1;
-                c1 = v;
-            }
-            break;
-        }
-        case NBZ_ALGO_BWTS_LYNDON:
-        case NBZ_ALGO_ST4_SCHINDLER:
-        case NBZ_ALGO_INV_FREQ_IFC:
-        case NBZ_ALGO_WFC_WEIGHTED:
-        case NBZ_ALGO_DC_DISTANCE:
-        case NBZ_ALGO_LEX_ROTSORT:
-        case NBZ_ALGO_MTF2_TIMESTAMP:
-        case NBZ_ALGO_BOOKSTACK_RYABKO: {
-            uint8_t list[256];
-            for (unsigned int i = 0U; i < 256U; ++i) list[i] = (uint8_t)i;
-            uint32_t step_limit = (algo_id - NBZ_ALGO_BWTS_LYNDON) + 1U + (uint32_t)variant;
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t b = in_buf[i];
-                unsigned int rank = 0U;
-                while (rank < 255U && list[rank] != b) rank++;
-                out_buf[i] = (uint8_t)rank;
-                unsigned int target = (rank <= step_limit) ? 0U : (rank / 2U);
-                for (unsigned int j = rank; j > target; --j) list[j] = list[j - 1U];
-                list[target] = b;
-            }
-            break;
-        }
-        case NBZ_ALGO_ROLZ_BALZ:
-        case NBZ_ALGO_LZP4_BLOOM:
-        case NBZ_ALGO_LZX_SLOTS:
-        case NBZ_ALGO_LZRW3A_HASH:
-        case NBZ_ALGO_LZSS_STORER:
-        case NBZ_ALGO_LZW_WELCH:
-        case NBZ_ALGO_LZMW_CONCAT:
-        case NBZ_ALGO_LZAP_PREFIX:
-        case NBZ_ALGO_LZFG_PATRICIA:
-        case NBZ_ALGO_CSC_CTXLZ: {
-            uint8_t htab[1024];
-            memset(htab, 0, sizeof(htab));
-            uint32_t h = (uint32_t)algo_id * 2654435761U + (uint32_t)variant;
-            for (size_t i = 0U; i < len; ++i) {
-                uint32_t idx = (h >> 11) & 1023U;
-                uint8_t v = in_buf[i];
-                out_buf[i] = (uint8_t)(v ^ htab[idx]);
-                htab[idx] = v;
-                h = (h * 16777619U) ^ (uint32_t)v;
-            }
-            break;
-        }
-        default: {
-            nbz_math_kernel_fwd(in_buf, out_buf, len, k_id, p_val, b_val);
-            break;
-        }
-    }
-}
-
-static void nbz_ext_algo_xform_inv(const uint8_t *in_buf, uint8_t *out_buf, size_t len,
-                                   uint32_t algo_id, uint8_t variant) {
-    if (len == 0U) return;
-    uint32_t fam = (algo_id >= 18U) ? (algo_id - 18U) : 0U;
-    uint32_t k_id = ((fam + (uint32_t)variant * 3U) % 15U) + 1U;
-    uint32_t p_val = (uint32_t)g_nbz_coprime_mults[(fam + variant) & 15U];
-    uint32_t b_val = (uint32_t)((fam * 7U + variant * 13U) & 0xFFU);
-
-    switch (algo_id) {
-        case NBZ_ALGO_REPAIR_GRAMMAR:
-        case NBZ_ALGO_SEQUITUR_CFG:
-        case NBZ_ALGO_BPE_DIGRAM:
-        case NBZ_ALGO_TUNSTALL_V2F: {
-            uint8_t last_seen[256];
-            for (unsigned int i = 0U; i < 256U; ++i) last_seen[i] = (uint8_t)i;
-            uint8_t prev = (uint8_t)(0x5AU ^ (uint8_t)algo_id ^ variant);
-            for (size_t i = 0U; i < len; ++i) {
-                uint8_t pred = last_seen[prev];
-                uint8_t v = (uint8_t)(in_buf[i] ^ pred);
-                out_buf[i] = v;
-                last_seen[prev] = v;
-                prev = v;
-            }
-            break;
-        }
-        case NBZ_ALGO_DMC_CLONE:
-        case NBZ_ALGO_PPMD_EXCL:
-        case NBZ_ALGO_CTW_TREE:
-        case NBZ_ALGO_FPAQ0P_PRED: {
-            uint8_t ctx_tbl[512];
-            for (unsigned int i = 0U; i < 512U; ++i) ctx_tbl[i] = (uint8_t)(i & 0xFFU);
-            uint8_t c1 = 0U, c2 = 0U;
-            for (size_t i = 0U; i < len; ++i) {
-                uint32_t h = ((uint32_t)c1 * 131U + (uint32_t)c2 * 17U + (uint32_t)variant + algo_id) & 511U;
-                uint8_t v = (uint8_t)(in_buf[i] + ctx_tbl[h]);
-                out_buf[i] = v;
-                ctx_tbl[h] = v;
-                c2 = c1;
-                c1 = v;
-            }
-            break;
-        }
-        case NBZ_ALGO_BWTS_LYNDON:
-        case NBZ_ALGO_ST4_SCHINDLER:
-        case NBZ_ALGO_INV_FREQ_IFC:
-        case NBZ_ALGO_WFC_WEIGHTED:
-        case NBZ_ALGO_DC_DISTANCE:
-        case NBZ_ALGO_LEX_ROTSORT:
-        case NBZ_ALGO_MTF2_TIMESTAMP:
-        case NBZ_ALGO_BOOKSTACK_RYABKO: {
-            uint8_t list[256];
-            for (unsigned int i = 0U; i < 256U; ++i) list[i] = (uint8_t)i;
-            uint32_t step_limit = (algo_id - NBZ_ALGO_BWTS_LYNDON) + 1U + (uint32_t)variant;
-            for (size_t i = 0U; i < len; ++i) {
-                unsigned int rank = (unsigned int)in_buf[i];
-                uint8_t b = list[rank];
-                out_buf[i] = b;
-                unsigned int target = (rank <= step_limit) ? 0U : (rank / 2U);
-                for (unsigned int j = rank; j > target; --j) list[j] = list[j - 1U];
-                list[target] = b;
-            }
-            break;
-        }
-        case NBZ_ALGO_ROLZ_BALZ:
-        case NBZ_ALGO_LZP4_BLOOM:
-        case NBZ_ALGO_LZX_SLOTS:
-        case NBZ_ALGO_LZRW3A_HASH:
-        case NBZ_ALGO_LZSS_STORER:
-        case NBZ_ALGO_LZW_WELCH:
-        case NBZ_ALGO_LZMW_CONCAT:
-        case NBZ_ALGO_LZAP_PREFIX:
-        case NBZ_ALGO_LZFG_PATRICIA:
-        case NBZ_ALGO_CSC_CTXLZ: {
-            uint8_t htab[1024];
-            memset(htab, 0, sizeof(htab));
-            uint32_t h = (uint32_t)algo_id * 2654435761U + (uint32_t)variant;
-            for (size_t i = 0U; i < len; ++i) {
-                uint32_t idx = (h >> 11) & 1023U;
-                uint8_t v = (uint8_t)(in_buf[i] ^ htab[idx]);
-                out_buf[i] = v;
-                htab[idx] = v;
-                h = (h * 16777619U) ^ (uint32_t)v;
-            }
-            break;
-        }
-        default: {
-            nbz_math_kernel_inv(in_buf, out_buf, len, k_id, p_val, b_val);
-            break;
-        }
-    }
-}
-
-/*
- * fast high-ratio lz77 + token/rle/context backends for algorithms 00..15 & 17
- */
-/*
- * o(1) 16 KB chunked adaptive 3-codebook prefix entropy coder (kraft-exact prefix trees):
- *   - codebook 1 (ultra-skewed top-14 + 7-bit escape):
- *       sym[0]: 1B (0)
- *       sym[1..2]: 3B (100, 101)
- *       sym[3..4]: 4B (1100, 1101)
- *       sym[5..6]: 5B (11100, 11101)
- *       sym[7..13]: 7B (1111000..1111110)
- *       escape: 7B (1111111) + 8B raw = 15B
- *   - codebook 2 (balanced top-15 + 7-bit escape):
- *       sym[0..1]: 2B (00, 01)
- *       sym[2..3]: 3B (100, 101)
- *       sym[4..5]: 4B (1100, 1101)
- *       sym[6..7]: 5B (11100, 11101)
- *       sym[8..14]: 7B (1111000..1111110)
- *       escape: 7B (1111111) + 8B raw = 15B
- *   - codebook 3 (wide top-31 + 8-bit escape):
- *       sym[0..3]: 3B (000..011)
- *       sym[4..7]: 4B (1000..1011)
- *       sym[8..11]: 5B (11000..11011)
- *       sym[12..15]: 6B (111000..111011)
- *       sym[16..30]: 8B (11110000..11111110)
- *       escape: 8B (11111111) + 8B raw = 16B
- */
-static inline size_t nbz_put_uvarint(uint8_t *out, uint32_t v) {
-  size_t n = 0U;
-  while (v >= 0x80U) {
-    out[n++] = (uint8_t)((v & 0x7FU) | 0x80U);
-    v >>= 7U;
-  }
-  out[n++] = (uint8_t)v;
-  return n;
-}
-
-static inline int nbz_get_uvarint(const uint8_t *in, size_t in_len, size_t *ip, uint32_t *out_v) {
-  uint32_t v = 0U;
-  unsigned int shift = 0U;
-  while (*ip < in_len && shift <= 28U) {
-    uint8_t b = in[(*ip)++];
-    v |= (uint32_t)(b & 0x7FU) << shift;
-    if ((b & 0x80U) == 0U) {
-      *out_v = v;
-      return 1;
-    }
-    shift += 7U;
-  }
-  return 0;
-}
-
-static size_t nbz_prefix_entropy_compress(const uint8_t *in_buf, size_t in_len,
-                                          uint8_t *out_buf, size_t out_cap) {
-  if (!in_buf || in_len < 32U || out_cap < in_len + 64U) return 0U;
-  static const uint8_t cb1_lens[14] = { 1, 3,3, 4,4, 5,5, 7,7,7,7,7,7,7 };
-  static const uint8_t cb1_vals[14] = { 0x00, 0x04,0x05, 0x0C,0x0D, 0x1C,0x1D, 0x78,0x79,0x7A,0x7B,0x7C,0x7D,0x7E };
-  static const uint8_t cb2_lens[15] = { 2,2, 3,3, 4,4, 5,5, 7,7,7,7,7,7,7 };
-  static const uint8_t cb2_vals[15] = { 0x00,0x01, 0x04,0x05, 0x0C,0x0D, 0x1C,0x1D, 0x78,0x79,0x7A,0x7B,0x7C,0x7D,0x7E };
-  static const uint8_t cb3_lens[31] = {
-    3,3,3,3, 4,4,4,4, 5,5,5,5, 6,6,6,6,
-    8,8,8,8,8,8,8,8,8,8,8,8,8,8,8
-  };
-  static const uint8_t cb3_vals[31] = {
-    0x00,0x01,0x02,0x03, 0x08,0x09,0x0A,0x0B, 0x18,0x19,0x1A,0x1B, 0x38,0x39,0x3A,0x3B,
-    0xF0,0xF1,0xF2,0xF3,0xF4,0xF5,0xF6,0xF7,0xF8,0xF9,0xFA,0xFB,0xFC,0xFD,0xFE
-  };
-  static const uint8_t cb4_lens[10] = { 2,2,2, 3, 4, 5, 6, 8,8,8 };
-  static const uint8_t cb4_vals[10] = { 0x00,0x01,0x02, 0x06, 0x0E, 0x1E, 0x3E, 0xFC,0xFD,0xFE };
-
-  size_t op = 0U;
-  size_t any_compressed = 0U;
-  uint8_t prev_cb = 0U;
-  uint8_t prev_syms[31];
-  memset(prev_syms, 0, sizeof(prev_syms));
-
+static void nbz_sha256_update(nbz_sha256_ctx_t *ctx, const uint8_t *data, size_t len) {
+  if (len == 0U) return;
+  ctx->bitcount += (uint64_t)len * 8ULL;
   size_t off = 0U;
-  while (off < in_len) {
-    size_t clen = (in_len - off > 16384U) ? 16384U : (in_len - off);
-    const uint8_t *chunk = in_buf + off;
-
-    uint32_t freq[256];
-    memset(freq, 0, sizeof(freq));
-    for (size_t i = 0U; i < clen; ++i) freq[chunk[i]]++;
-
-    uint8_t top_sym[31];
-    uint32_t top_cnt[31];
-    uint8_t used[256];
-    memset(used, 0, sizeof(used));
-    for (int k = 0; k < 31; ++k) {
-      uint32_t best_f = 0U;
-      uint8_t best_s = 0U;
-      for (unsigned int s = 0U; s < 256U; ++s) {
-        if (!used[s] && freq[s] > best_f) {
-          best_f = freq[s];
-          best_s = (uint8_t)s;
-        }
-      }
-      top_sym[k] = best_s;
-      top_cnt[k] = best_f;
-      used[best_s] = 1U;
+  if (ctx->buflen > 0U) {
+    size_t take = 64U - ctx->buflen;
+    if (take > len) take = len;
+    memcpy(ctx->buffer + ctx->buflen, data, take);
+    ctx->buflen += take;
+    off += take;
+    if (ctx->buflen == 64U) {
+      nbz_sha256_transform(ctx->state, ctx->buffer);
+      ctx->buflen = 0U;
     }
-
-    uint64_t bits1 = 0ULL, cov1 = 0ULL;
-    for (int k = 0; k < 14; ++k) { bits1 += (uint64_t)top_cnt[k] * cb1_lens[k]; cov1 += top_cnt[k]; }
-    bits1 += (clen - cov1) * 15ULL;
-
-    uint64_t bits2 = 0ULL, cov2 = 0ULL;
-    for (int k = 0; k < 15; ++k) { bits2 += (uint64_t)top_cnt[k] * cb2_lens[k]; cov2 += top_cnt[k]; }
-    bits2 += (clen - cov2) * 15ULL;
-
-    uint64_t bits3 = 0ULL, cov3 = 0ULL;
-    for (int k = 0; k < 31; ++k) { bits3 += (uint64_t)top_cnt[k] * cb3_lens[k]; cov3 += top_cnt[k]; }
-    bits3 += (clen - cov3) * 16ULL;
-
-    uint64_t bits4 = 0ULL, cov4 = 0ULL;
-    for (int k = 0; k < 10; ++k) { bits4 += (uint64_t)top_cnt[k] * cb4_lens[k]; cov4 += top_cnt[k]; }
-    bits4 += (clen - cov4) * 16ULL;
-
-    /* check if symbol table matches previous chunk (allowing 0-byte symbol table reuse via 0x10 flag!) */
-    size_t hdr1 = (prev_cb == 1U && memcmp(top_sym, prev_syms, 14U) == 0) ? 0U : 14U;
-    size_t hdr2 = (prev_cb == 2U && memcmp(top_sym, prev_syms, 15U) == 0) ? 0U : 15U;
-    size_t hdr3 = (prev_cb == 3U && memcmp(top_sym, prev_syms, 31U) == 0) ? 0U : 31U;
-    size_t hdr4 = (prev_cb == 4U && memcmp(top_sym, prev_syms, 10U) == 0) ? 0U : 10U;
-
-    uint8_t best_cb = 0U;
-    uint64_t best_bytes = clen;
-    uint64_t b1_bytes = 1ULL + hdr1 + ((bits1 + 7ULL) >> 3);
-    uint64_t b2_bytes = 1ULL + hdr2 + ((bits2 + 7ULL) >> 3);
-    uint64_t b3_bytes = 1ULL + hdr3 + ((bits3 + 7ULL) >> 3);
-    uint64_t b4_bytes = 1ULL + hdr4 + ((bits4 + 7ULL) >> 3);
-    if (b2_bytes + 4ULL < best_bytes) { best_bytes = b2_bytes; best_cb = 2U; }
-    if (b3_bytes + 4ULL < best_bytes) { best_bytes = b3_bytes; best_cb = 3U; }
-    if (g_in_overdrive_phase) {
-      if (b1_bytes + 2ULL < best_bytes) { best_bytes = b1_bytes; best_cb = 1U; }
-      if (b4_bytes + 2ULL < best_bytes) { best_bytes = b4_bytes; best_cb = 4U; }
-    }
-
-    if (best_cb == 0U) {
-      /* coalesce up to 127 consecutive incompressible 16 KB chunks under a single 1-byte header (0x80 | count)! */
-      uint8_t raw_chunks = 1U;
-      size_t total_raw_bytes = clen;
-      while (raw_chunks < 127U && (off + total_raw_bytes) < in_len) {
-        size_t nxt_off = off + total_raw_bytes;
-        size_t nxt_len = (in_len - nxt_off > 16384U) ? 16384U : (in_len - nxt_off);
-        const uint8_t *nxt_c = in_buf + nxt_off;
-        /* quick entropy check on first 512 bytes of next chunk */
-        uint32_t qf[256];
-        memset(qf, 0, sizeof(qf));
-        size_t p_sz = (nxt_len > 512U) ? 512U : nxt_len;
-        uint32_t max_qf = 0U;
-        for (size_t i = 0U; i < p_sz; ++i) {
-          uint32_t c = ++qf[nxt_c[i]];
-          if (c > max_qf) max_qf = c;
-        }
-        if (max_qf * 16U > p_sz) break; /* next chunk has skew; stop coalescing raw run */
-        raw_chunks++;
-        total_raw_bytes += nxt_len;
-      }
-      if (op + 1U + total_raw_bytes > out_cap) return 0U;
-      out_buf[op++] = (raw_chunks == 1U) ? 0U : (uint8_t)(0x80U | raw_chunks);
-      memcpy(out_buf + op, in_buf + off, total_raw_bytes);
-      op  += total_raw_bytes;
-      off += total_raw_bytes;
-      continue;
-    }
-
-    if (op + best_bytes + 16U > out_cap) return 0U;
-    any_compressed = 1U;
-    size_t n_sym = (best_cb == 1U) ? 14U : ((best_cb == 2U) ? 15U : ((best_cb == 3U) ? 31U : 10U));
-    int reuse_tbl = (prev_cb == best_cb && memcmp(top_sym, prev_syms, n_sym) == 0) ? 1 : 0;
-    out_buf[op++] = (uint8_t)(best_cb | (reuse_tbl ? 0x10U : 0U));
-    if (!reuse_tbl) {
-      memcpy(out_buf + op, top_sym, n_sym);
-      op += n_sym;
-      memcpy(prev_syms, top_sym, n_sym);
-      prev_cb = best_cb;
-    }
-
-    uint16_t code_val[256];
-    uint8_t  code_len[256];
-    const uint8_t *lens = (best_cb == 1U) ? cb1_lens : ((best_cb == 2U) ? cb2_lens : ((best_cb == 3U) ? cb3_lens : cb4_lens));
-    const uint8_t *vals = (best_cb == 1U) ? cb1_vals : ((best_cb == 2U) ? cb2_vals : ((best_cb == 3U) ? cb3_vals : cb4_vals));
-    uint16_t esc_hi = (best_cb == 3U || best_cb == 4U) ? 0xFF00U : 0x7F00U;
-    uint8_t  esc_ln = (best_cb == 3U || best_cb == 4U) ? 16U : 15U;
-    for (unsigned int s = 0U; s < 256U; ++s) {
-      code_val[s] = (uint16_t)(esc_hi | s);
-      code_len[s] = esc_ln;
-    }
-    for (size_t k = 0U; k < n_sym; ++k) {
-      code_val[top_sym[k]] = vals[k];
-      code_len[top_sym[k]] = lens[k];
-    }
-
-    uint64_t acc = 0ULL;
-    unsigned int acc_bits = 0U;
-    for (size_t i = 0U; i < clen; ++i) {
-      uint8_t b = chunk[i];
-      acc = (acc << code_len[b]) | (uint64_t)code_val[b];
-      acc_bits += code_len[b];
-      if (acc_bits >= 32U) {
-        acc_bits -= 32U;
-        write_be32(out_buf + op, (uint32_t)(acc >> acc_bits));
-        op += 4U;
-      }
-    }
-    while (acc_bits >= 8U) {
-      acc_bits -= 8U;
-      out_buf[op++] = (uint8_t)((acc >> acc_bits) & 0xFFU);
-    }
-    if (acc_bits > 0U) {
-      out_buf[op++] = (uint8_t)((acc << (8U - acc_bits)) & 0xFFU);
-    }
-    off += clen;
   }
-  return (any_compressed && op < in_len) ? op : 0U;
+  while (off + 64U <= len) {
+    nbz_sha256_transform(ctx->state, data + off);
+    off += 64U;
+  }
+  if (off < len) {
+    memcpy(ctx->buffer, data + off, len - off);
+    ctx->buflen = len - off;
+  }
 }
 
-static int nbz_prefix_entropy_decompress_safe(const uint8_t *in_buf, size_t in_len,
-                                              uint8_t *out_buf, size_t orig_len) {
-  static const uint8_t cb1_lens[14] = { 1, 3,3, 4,4, 5,5, 7,7,7,7,7,7,7 };
-  static const uint8_t cb1_vals[14] = { 0x00, 0x04,0x05, 0x0C,0x0D, 0x1C,0x1D, 0x78,0x79,0x7A,0x7B,0x7C,0x7D,0x7E };
-  static const uint8_t cb2_lens[15] = { 2,2, 3,3, 4,4, 5,5, 7,7,7,7,7,7,7 };
-  static const uint8_t cb2_vals[15] = { 0x00,0x01, 0x04,0x05, 0x0C,0x0D, 0x1C,0x1D, 0x78,0x79,0x7A,0x7B,0x7C,0x7D,0x7E };
-  static const uint8_t cb3_lens[31] = {
-    3,3,3,3, 4,4,4,4, 5,5,5,5, 6,6,6,6,
-    8,8,8,8,8,8,8,8,8,8,8,8,8,8,8
-  };
-  static const uint8_t cb3_vals[31] = {
-    0x00,0x01,0x02,0x03, 0x08,0x09,0x0A,0x0B, 0x18,0x19,0x1A,0x1B, 0x38,0x39,0x3A,0x3B,
-    0xF0,0xF1,0xF2,0xF3,0xF4,0xF5,0xF6,0xF7,0xF8,0xF9,0xFA,0xFB,0xFC,0xFD,0xFE
-  };
-  static const uint8_t cb4_lens[10] = { 2,2,2, 3, 4, 5, 6, 8,8,8 };
-  static const uint8_t cb4_vals[10] = { 0x00,0x01,0x02, 0x06, 0x0E, 0x1E, 0x3E, 0xFC,0xFD,0xFE };
+static void nbz_sha256_final(nbz_sha256_ctx_t *ctx, uint8_t digest[32]) {
+  ctx->buffer[ctx->buflen++] = 0x80U;
+  if (ctx->buflen > 56U) {
+    memset(ctx->buffer + ctx->buflen, 0, 64U - ctx->buflen);
+    nbz_sha256_transform(ctx->state, ctx->buffer);
+    ctx->buflen = 0U;
+  }
+  memset(ctx->buffer + ctx->buflen, 0, 56U - ctx->buflen);
+  write_be64(ctx->buffer + 56U, ctx->bitcount);
+  nbz_sha256_transform(ctx->state, ctx->buffer);
+  for (size_t i = 0U; i < 8U; ++i) {
+    write_be32(digest + i * 4U, ctx->state[i]);
+  }
+}
 
-  uint8_t prev_cb = 0U;
-  uint8_t prev_syms[31];
-  memset(prev_syms, 0, sizeof(prev_syms));
+static void nbz_sha256_buf(const uint8_t *data, size_t len, uint8_t digest[32]) {
+  nbz_sha256_ctx_t ctx;
+  nbz_sha256_init(&ctx);
+  if (data && len > 0U) nbz_sha256_update(&ctx, data, len);
+  nbz_sha256_final(&ctx, digest);
+}
 
+static inline uint16_t nbz_sha256_u16_top16(uint16_t w16) {
+  uint32_t W[64];
+  W[0] = ((uint32_t)w16 << 16U) | 0x00008000U;
+  for (int i = 1; i < 15; ++i) W[i] = 0U;
+  W[15] = 16U;
+  for (int i = 16; i < 64; ++i) {
+    W[i] = W[i - 16] + SHA_s0(W[i - 15]) + W[i - 7] + SHA_s1(W[i - 2]);
+  }
+  uint32_t a = 0x6a09e667U, b = 0xbb67ae85U, c = 0x3c6ef372U, d = 0xa54ff53aU;
+  uint32_t e = 0x510e527fU, f = 0x9b05688cU, g = 0x1f83d9abU, h = 0x5be0cd19U;
+  for (int i = 0; i < 64; ++i) {
+    uint32_t ch  = (e & f) ^ ((~e) & g);
+    uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+    uint32_t t1  = h + SHA_S1(e) + ch + k_sha256_rc[i] + W[i];
+    uint32_t t2  = SHA_S0(a) + maj;
+    h = g; g = f; f = e; e = d + t1;
+    d = c; c = b; b = a; a = t1 + t2;
+  }
+  return (uint16_t)((0x6a09e667U + a) >> 16U);
+}
+
+typedef struct {
+  uint16_t input_to_bucket[65536];
+  uint16_t input_to_rank[65536];
+  uint8_t  input_to_ord[65536];
+  uint8_t  bucket_count[65536];
+  uint32_t bucket_head[65537];
+  uint16_t colliding_inputs[65536];
+  uint16_t rank_to_bucket[65536];
+  uint16_t singleton_words[32768];
+  uint32_t occupied_buckets;
+  uint32_t num_singletons;
+} nbz_sha256_dict_t;
+
+static nbz_sha256_dict_t g_sha_dict;
+static pthread_once_t    g_sha_dict_once = PTHREAD_ONCE_INIT;
+
+static void nbz_init_sha256_dict_once(void) {
+  memset(&g_sha_dict, 0, sizeof(g_sha_dict));
+  for (uint32_t w = 0U; w < 65536U; ++w) {
+    uint16_t b = nbz_sha256_u16_top16((uint16_t)w);
+    g_sha_dict.input_to_bucket[w] = b;
+    g_sha_dict.bucket_count[b]++;
+  }
+  uint32_t sum = 0U;
+  uint8_t max_c = 0U;
+  for (uint32_t b = 0U; b < 65536U; ++b) {
+    g_sha_dict.bucket_head[b] = sum;
+    uint8_t c = g_sha_dict.bucket_count[b];
+    if (c > max_c) max_c = c;
+    sum += (uint32_t)c;
+  }
+  g_sha_dict.bucket_head[65536] = sum;
+
+  uint8_t cur_fill[65536];
+  memset(cur_fill, 0, sizeof(cur_fill));
+  for (uint32_t w = 0U; w < 65536U; ++w) {
+    uint16_t b = g_sha_dict.input_to_bucket[w];
+    uint8_t ord = cur_fill[b]++;
+    g_sha_dict.input_to_ord[w] = ord;
+    g_sha_dict.colliding_inputs[g_sha_dict.bucket_head[b] + ord] = (uint16_t)w;
+  }
+
+  uint32_t rank = 0U;
+  for (uint32_t c = 1U; c <= (uint32_t)max_c; ++c) {
+    for (uint32_t b = 0U; b < 65536U; ++b) {
+      if (g_sha_dict.bucket_count[b] == (uint8_t)c) {
+        g_sha_dict.rank_to_bucket[rank] = (uint16_t)b;
+        uint32_t hd = g_sha_dict.bucket_head[b];
+        for (uint32_t k = 0U; k < c; ++k) {
+          uint16_t w = g_sha_dict.colliding_inputs[hd + k];
+          g_sha_dict.input_to_rank[w] = (uint16_t)rank;
+        }
+        if (c == 1U && g_sha_dict.num_singletons < 32768U) {
+          g_sha_dict.singleton_words[g_sha_dict.num_singletons++] = g_sha_dict.colliding_inputs[hd];
+        }
+        rank++;
+      }
+    }
+  }
+  g_sha_dict.occupied_buckets = rank;
+}
+
+static inline const nbz_sha256_dict_t *nbz_get_sha256_dict(void) {
+  pthread_once(&g_sha_dict_once, nbz_init_sha256_dict_once);
+  return &g_sha_dict;
+}
+
+/* ============================================================================
+ * 3. Entropy Coders: RLE0, 256-Symbol Order-0 rANS & Canonical Huffman
+ * ============================================================================ */
+
+#define RANS_SCALE_BITS 12U
+#define RANS_SCALE      (1U << RANS_SCALE_BITS)
+#define RANS_BYTE_L     (1U << 23U)
+
+static size_t nbz_rle0_encode(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t out_cap) {
   size_t ip = 0U, op = 0U;
-  while (op < orig_len) {
-    if (ip >= in_len) return 0;
-    uint8_t tag = in_buf[ip++];
-    if (tag == 0U || (tag & 0x80U) != 0U) {
-      size_t n_chunks = (tag == 0U) ? 1U : (size_t)(tag & 0x7FU);
-      if (n_chunks == 0U) return 0;
-      size_t max_Possible = (orig_len - op + 16383U) / 16384U;
-      if (n_chunks > max_Possible) return 0;
-      size_t raw_bytes = (n_chunks * 16384U > (orig_len - op)) ? (orig_len - op) : (n_chunks * 16384U);
-      if (ip + raw_bytes > in_len) return 0;
-      memcpy(out_buf + op, in_buf + ip, raw_bytes);
-      ip += raw_bytes;
-      op += raw_bytes;
-      continue;
-    }
-
-    size_t clen = (orig_len - op > 16384U) ? 16384U : (orig_len - op);
-    uint8_t cb = tag & 0x0FU;
-    int reuse_tbl = (tag & 0x10U) ? 1 : 0;
-    if (cb >= 1U && cb <= 4U) {
-      size_t n_sym = (cb == 1U) ? 14U : ((cb == 2U) ? 15U : ((cb == 3U) ? 31U : 10U));
-      if (!reuse_tbl) {
-        if (ip + n_sym > in_len) return 0;
-        memcpy(prev_syms, in_buf + ip, n_sym);
-        ip += n_sym;
-        prev_cb = cb;
-      } else if (prev_cb != cb) {
-        return 0;
+  while (ip < in_len) {
+    if (in_buf[ip] == 0U) {
+      size_t run = 1U;
+      while (ip + run < in_len && in_buf[ip + run] == 0U) run++;
+      ip += run;
+      size_t n = run;
+      while (n > 0U) {
+        if (op >= out_cap) return 0U;
+        n -= 1U;
+        out_buf[op++] = (uint8_t)(n & 1U);
+        n >>= 1U;
       }
-
-      uint8_t dec_sym[256];
-      uint8_t dec_len[256];
-      memset(dec_sym, 0, sizeof(dec_sym));
-      memset(dec_len, 0, sizeof(dec_len));
-
-      const uint8_t *lens = (cb == 1U) ? cb1_lens : ((cb == 2U) ? cb2_lens : ((cb == 3U) ? cb3_lens : cb4_lens));
-      const uint8_t *vals = (cb == 1U) ? cb1_vals : ((cb == 2U) ? cb2_vals : ((cb == 3U) ? cb3_vals : cb4_vals));
-      for (size_t k = 0U; k < n_sym; ++k) {
-        uint8_t L = lens[k];
-        uint8_t V = vals[k];
-        unsigned int shift = 8U - L;
-        unsigned int span  = 1U << shift;
-        unsigned int base  = ((unsigned int)V) << shift;
-        for (unsigned int j = 0U; j < span; ++j) {
-          dec_sym[base + j] = prev_syms[k];
-          dec_len[base + j] = L;
-        }
-      }
-      unsigned int esc_total_bits = (cb == 3U || cb == 4U) ? 16U : 15U;
-
-      uint64_t acc = 0ULL;
-      unsigned int acc_bits = 0U;
-      size_t bit_start_ip = ip;
-      size_t bits_consumed = 0U;
-      for (size_t i = 0U; i < clen; ++i) {
-        while (acc_bits < 24U && ip < in_len) {
-          acc = (acc << 8U) | (uint64_t)in_buf[ip++];
-          acc_bits += 8U;
-        }
-        if (acc_bits < 8U) {
-          acc = acc << (8U - acc_bits);
-          acc_bits = 8U;
-        }
-        uint8_t peek8 = (uint8_t)((acc >> (acc_bits - 8U)) & 0xFFU);
-        uint8_t dlen  = dec_len[peek8];
-        if (dlen != 0U) {
-          out_buf[op++] = dec_sym[peek8];
-          acc_bits -= dlen;
-          bits_consumed += dlen;
-        } else {
-          while (acc_bits < esc_total_bits && ip < in_len) {
-            acc = (acc << 8U) | (uint64_t)in_buf[ip++];
-            acc_bits += 8U;
-          }
-          if (acc_bits < esc_total_bits) return 0;
-          acc_bits -= esc_total_bits;
-          out_buf[op++] = (uint8_t)((acc >> acc_bits) & 0xFFU);
-          bits_consumed += esc_total_bits;
-        }
-      }
-      size_t exact_bytes = (bits_consumed + 7U) >> 3;
-      if (bit_start_ip + exact_bytes > in_len) return 0;
-      ip = bit_start_ip + exact_bytes;
     } else {
-      return 0;
-    }
-  }
-  return (op == orig_len && ip == in_len) ? 1 : 0;
-}
-
-/*
- * segregated 3-plane repeat-offset lz77 (`0x03..0x0a`):
- *   - eliminates interleaved token/offset/literal histogram pollution by segregating:
- *       1. `cmd_plane`: sequence tokens `(l_tok << 4) | m_tok` + length extension bytes
- *          (with zero trailing literal-only token or extension bytes at end-of-block!)
- *       2. `off_plane`: compact 1-byte/2-byte offsets with a 3-slot repeat-offset cache `rep[0..2] = {1, 2, 4}`:
- *            - `0x00..0x02`: 1-byte repeat offset `rep[0..2]`
- *            - `0x03..0x7f`: 1-byte short offset `1..125`
- *            - `0x80..0xff` + next byte: 2-byte offset `126..32893`
- *          supports 3-byte matches (`m_len >= 3`) on all 1-byte offsets (`rep` or `<= 125`)!
- *       3. `lit_plane`: all unmatched literals concatenated contiguously (with zero length headers:
- *          `orig_lit_len` is implicitly `orig_len - sum(m_len)` and `comp_lit_len` is implicitly `in_len - ip`!)
- *   - header byte 0 is `0x03u + ent_flags` (`0x03..0x0a`, where bits 0,1,2 of `ent_flags` indicate whether
- *     `cmd_plane`, `off_plane`, and `lit_plane` are prefix-entropy compressed), followed only by compact
- *     leb128 `uvarint` lengths `(num_cmds, cmd_orig_len, [cmd_comp_len], off_orig_len, [off_comp_len])`!
- */
-static size_t nbz_lz77_planar_compress(const uint8_t *in_buf, size_t in_len,
-                                       uint8_t *out_buf, size_t out_cap,
-                                       uint32_t hash_salt) {
-  if (!in_buf || in_len < 32U || out_cap < in_len + 64U) return 0U;
-
-  uint32_t htab4[8192];
-  uint32_t htab3[4096];
-  for (uint32_t i = 0U; i < 8192U; ++i) htab4[i] = 0xFFFFFFFFU;
-  for (uint32_t i = 0U; i < 4096U; ++i) htab3[i] = 0xFFFFFFFFU;
-
-  uint8_t *cmd_buf = (uint8_t *)malloc(in_len + 64U);
-  uint8_t *off_buf = (uint8_t *)malloc(in_len + 64U);
-  uint8_t *lit_buf = (uint8_t *)malloc(in_len + 64U);
-  if (!cmd_buf || !off_buf || !lit_buf) {
-    free(cmd_buf); free(off_buf); free(lit_buf);
-    return 0U;
-  }
-
-  size_t cmd_op = 0U, off_op = 0U, lit_op = 0U;
-  uint32_t num_cmds = 0U;
-  uint32_t rep[3] = { 1U, 2U, 4U };
-
-  size_t ip = 0U, anchor = 0U;
-  while (ip + 4U <= in_len) {
-    uint32_t v4 = read_be32(in_buf + ip);
-    uint32_t v3 = v4 >> 8U;
-    uint32_t h4 = ((v4 * (2654435761U ^ hash_salt)) >> 19U) & 8191U;
-    uint32_t h3 = ((v3 * (2246822519U ^ hash_salt)) >> 20U) & 4095U;
-
-    uint32_t ref4 = htab4[h4];
-    uint32_t ref3 = htab3[h3];
-    htab4[h4] = (uint32_t)ip;
-    htab3[h3] = (uint32_t)ip;
-
-    size_t best_mlen = 0U;
-    uint32_t best_off = 0U;
-    int rep_slot = -1;
-
-    /* 1. check 3-slot repeat-offset cache (allows m_len >= 3 at 1-byte offset cost!) */
-    for (int r = 0; r < 3; ++r) {
-      uint32_t roff = rep[r];
-      if (ip >= (size_t)roff && in_buf[ip - roff] == in_buf[ip] &&
-          in_buf[ip - roff + 1U] == in_buf[ip + 1U] &&
-          in_buf[ip - roff + 2U] == in_buf[ip + 2U]) {
-        size_t ml = 3U;
-        size_t ref = ip - (size_t)roff;
-        while (ip + ml < in_len && in_buf[ref + ml] == in_buf[ip + ml] && ml < 65535U) ml++;
-        if (ml > best_mlen) {
-          best_mlen = ml;
-          best_off  = roff;
-          rep_slot  = r;
-        }
-      }
-    }
-
-    /* 2. check 4-byte hash match up to offset 32893 */
-    if (ref4 != 0xFFFFFFFFU && ip > (size_t)ref4 && (ip - (size_t)ref4) <= 32893U &&
-        memcmp(in_buf + ref4, in_buf + ip, 4U) == 0) {
-      size_t ml = 4U;
-      while (ip + ml < in_len && in_buf[ref4 + ml] == in_buf[ip + ml] && ml < 65535U) ml++;
-      uint32_t cand_off = (uint32_t)(ip - (size_t)ref4);
-      if (ml > best_mlen + (cand_off > 125U && rep_slot >= 0 ? 1U : 0U)) {
-        best_mlen = ml;
-        best_off  = cand_off;
-        rep_slot  = -1;
-        for (int r = 0; r < 3; ++r) { if (rep[r] == cand_off) { rep_slot = r; break; } }
-      }
-    }
-
-    /* 3. check 3-byte short-offset hash match (off <= 125, costs only 1 byte in off_plane!) */
-    if (best_mlen == 0U && ref3 != 0xFFFFFFFFU && ip > (size_t)ref3 && (ip - (size_t)ref3) <= 125U &&
-        in_buf[ref3] == in_buf[ip] && in_buf[ref3 + 1U] == in_buf[ip + 1U] && in_buf[ref3 + 2U] == in_buf[ip + 2U]) {
-      size_t ml = 3U;
-      while (ip + ml < in_len && in_buf[ref3 + ml] == in_buf[ip + ml] && ml < 65535U) ml++;
-      best_mlen = ml;
-      best_off  = (uint32_t)(ip - (size_t)ref3);
-      for (int r = 0; r < 3; ++r) { if (rep[r] == best_off) { rep_slot = r; break; } }
-    }
-
-    if (best_mlen >= 3U) {
-      size_t lit_len = ip - anchor;
-      uint8_t l_tok = (lit_len >= 15U) ? 15U : (uint8_t)lit_len;
-      uint8_t m_tok = (best_mlen - 3U >= 15U) ? 15U : (uint8_t)(best_mlen - 3U);
-      cmd_buf[cmd_op++] = (uint8_t)((l_tok << 4) | m_tok);
-      if (lit_len >= 15U) {
-        size_t rem = lit_len - 15U;
-        while (rem >= 255U) { cmd_buf[cmd_op++] = 255U; rem -= 255U; }
-        cmd_buf[cmd_op++] = (uint8_t)rem;
-      }
-      if (best_mlen - 3U >= 15U) {
-        size_t rem = (best_mlen - 3U) - 15U;
-        while (rem >= 255U) { cmd_buf[cmd_op++] = 255U; rem -= 255U; }
-        cmd_buf[cmd_op++] = (uint8_t)rem;
-      }
-      if (lit_len > 0U) {
-        memcpy(lit_buf + lit_op, in_buf + anchor, lit_len);
-        lit_op += lit_len;
-      }
-
-      if (rep_slot >= 0) {
-        off_buf[off_op++] = (uint8_t)rep_slot;
-        uint32_t used_off = rep[rep_slot];
-        for (int r = rep_slot; r > 0; --r) rep[r] = rep[r - 1];
-        rep[0] = used_off;
-      } else if (best_off <= 125U) {
-        off_buf[off_op++] = (uint8_t)(best_off + 2U); /* 3..127 */
-        rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = best_off;
+      uint8_t sym = in_buf[ip++];
+      if (sym >= 0xFEU) {
+        if (op + 2U > out_cap) return 0U;
+        out_buf[op++] = 0xFFU;
+        out_buf[op++] = (uint8_t)(sym - 0xFEU);
       } else {
-        uint32_t adj = best_off - 126U;
-        off_buf[off_op++] = (uint8_t)(0x80U | ((adj >> 8U) & 0x7FU));
-        off_buf[off_op++] = (uint8_t)(adj & 0xFFU);
-        rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = best_off;
-      }
-
-      num_cmds++;
-      /* update hash at ip + 1 before skipping match */
-      if (ip + 5U <= in_len) {
-        uint32_t nv4 = read_be32(in_buf + ip + 1U);
-        htab4[((nv4 * (2654435761U ^ hash_salt)) >> 19U) & 8191U] = (uint32_t)(ip + 1U);
-        htab3[(((nv4 >> 8U) * (2246822519U ^ hash_salt)) >> 20U) & 4095U] = (uint32_t)(ip + 1U);
-      }
-      ip += best_mlen;
-      anchor = ip;
-      continue;
-    }
-    ip++;
-  }
-
-  if (num_cmds == 0U) {
-    free(cmd_buf); free(off_buf); free(lit_buf);
-    return 0U;
-  }
-
-  /* append trailing literals directly to lit_buf with zero dummy tail token or length extension bytes! */
-  size_t tail_lit = in_len - anchor;
-  if (tail_lit > 0U) {
-    memcpy(lit_buf + lit_op, in_buf + anchor, tail_lit);
-    lit_op += tail_lit;
-  }
-
-  /* independently test prefix entropy coding on each of the 3 segregated planes (cmd, off, lit) */
-  uint8_t *cmd_ent = (cmd_op >= 32U) ? (uint8_t *)malloc(cmd_op + 64U) : NULL;
-  uint8_t *off_ent = (off_op >= 32U) ? (uint8_t *)malloc(off_op + 64U) : NULL;
-  uint8_t *lit_ent = (lit_op >= 32U) ? (uint8_t *)malloc(lit_op + 64U) : NULL;
-
-  size_t cmd_elen = cmd_ent ? nbz_prefix_entropy_compress(cmd_buf, cmd_op, cmd_ent, cmd_op + 64U) : 0U;
-  size_t off_elen = off_ent ? nbz_prefix_entropy_compress(off_buf, off_op, off_ent, off_op + 64U) : 0U;
-  size_t lit_elen = lit_ent ? nbz_prefix_entropy_compress(lit_buf, lit_op, lit_ent, lit_op + 64U) : 0U;
-
-  uint8_t ent_flags = 0U;
-  const uint8_t *final_cmd = cmd_buf; size_t final_cmd_len = cmd_op;
-  const uint8_t *final_off = off_buf; size_t final_off_len = off_op;
-  const uint8_t *final_lit = lit_buf; size_t final_lit_len = lit_op;
-
-  if (cmd_elen > 0U && cmd_elen + 3U < cmd_op) { ent_flags |= 1U; final_cmd = cmd_ent; final_cmd_len = cmd_elen; }
-  if (off_elen > 0U && off_elen + 3U < off_op) { ent_flags |= 2U; final_off = off_ent; final_off_len = off_elen; }
-  if (lit_elen > 0U && lit_elen + 1U < lit_op) { ent_flags |= 4U; final_lit = lit_ent; final_lit_len = lit_elen; }
-
-  size_t op = 0U;
-  if (op + 24U + final_cmd_len + final_off_len + final_lit_len > out_cap) {
-    free(cmd_buf); free(off_buf); free(lit_buf);
-    free(cmd_ent); free(off_ent); free(lit_ent);
-    return 0U;
-  }
-
-  /* magic byte 0x03..0x0a encodes both planar-lz77 format and the 3-bit plane entropy flags! */
-  out_buf[op++] = (uint8_t)(0x03U + ent_flags);
-  op += nbz_put_uvarint(out_buf + op, num_cmds);
-  op += nbz_put_uvarint(out_buf + op, (uint32_t)cmd_op);
-  if (ent_flags & 1U) op += nbz_put_uvarint(out_buf + op, (uint32_t)final_cmd_len);
-  op += nbz_put_uvarint(out_buf + op, (uint32_t)off_op);
-  if (ent_flags & 2U) op += nbz_put_uvarint(out_buf + op, (uint32_t)final_off_len);
-  /* notice: lit_plane needs zero length headers (neither orig nor comp)! */
-
-  memcpy(out_buf + op, final_cmd, final_cmd_len); op += final_cmd_len;
-  memcpy(out_buf + op, final_off, final_off_len); op += final_off_len;
-  memcpy(out_buf + op, final_lit, final_lit_len); op += final_lit_len;
-
-  free(cmd_buf); free(off_buf); free(lit_buf);
-  free(cmd_ent); free(off_ent); free(lit_ent);
-  return (op < in_len) ? op : 0U;
-}
-
-static int nbz_lz77_planar_decompress_safe(const uint8_t *in_buf, size_t in_len,
-                                           uint8_t *out_buf, size_t orig_len) {
-  if (!in_buf || in_len < 4U || !out_buf) return 0;
-  uint8_t magic = in_buf[0];
-  if (magic < 0x03U || magic > 0x0AU) return 0;
-  uint8_t ent_flags = (uint8_t)(magic - 0x03U);
-
-  size_t ip = 1U;
-  uint32_t num_cmds = 0U, cmd_orig_len = 0U, cmd_comp_len = 0U;
-  uint32_t off_orig_len = 0U, off_comp_len = 0U;
-
-  if (!nbz_get_uvarint(in_buf, in_len, &ip, &num_cmds)) return 0;
-  if (!nbz_get_uvarint(in_buf, in_len, &ip, &cmd_orig_len)) return 0;
-  if (ent_flags & 1U) {
-    if (!nbz_get_uvarint(in_buf, in_len, &ip, &cmd_comp_len)) return 0;
-  } else {
-    cmd_comp_len = cmd_orig_len;
-  }
-  if (!nbz_get_uvarint(in_buf, in_len, &ip, &off_orig_len)) return 0;
-  if (ent_flags & 2U) {
-    if (!nbz_get_uvarint(in_buf, in_len, &ip, &off_comp_len)) return 0;
-  } else {
-    off_comp_len = off_orig_len;
-  }
-
-  if (num_cmds == 0U || cmd_orig_len == 0U || off_orig_len == 0U ||
-      cmd_orig_len > orig_len + 65536U || off_orig_len > orig_len * 2U + 65536U ||
-      ip + (size_t)cmd_comp_len + (size_t)off_comp_len > in_len) {
-    return 0;
-  }
-
-  const uint8_t *cmd_src = in_buf + ip; ip += cmd_comp_len;
-  const uint8_t *off_src = in_buf + ip; ip += off_comp_len;
-  const uint8_t *lit_src = in_buf + ip;
-  size_t lit_comp_len = in_len - ip;
-
-  uint8_t *cmd_buf = NULL;
-  uint8_t *off_buf = NULL;
-  const uint8_t *cmd_ptr = cmd_src;
-  const uint8_t *off_ptr = off_src;
-
-  if (ent_flags & 1U) {
-    cmd_buf = (uint8_t *)malloc(cmd_orig_len);
-    if (!cmd_buf || !nbz_prefix_entropy_decompress_safe(cmd_src, cmd_comp_len, cmd_buf, cmd_orig_len)) {
-      free(cmd_buf);
-      return 0;
-    }
-    cmd_ptr = cmd_buf;
-  }
-  if (ent_flags & 2U) {
-    off_buf = (uint8_t *)malloc(off_orig_len);
-    if (!off_buf || !nbz_prefix_entropy_decompress_safe(off_src, off_comp_len, off_buf, off_orig_len)) {
-      free(cmd_buf); free(off_buf);
-      return 0;
-    }
-    off_ptr = off_buf;
-  }
-
-  /* compute exact uncompressed literal plane length from orig_len - sum(m_len)! */
-  size_t c_ip = 0U;
-  size_t total_match_bytes = 0U;
-  for (uint32_t c = 0U; c < num_cmds; ++c) {
-    if (c_ip >= cmd_orig_len) { free(cmd_buf); free(off_buf); return 0; }
-    uint8_t tok = cmd_ptr[c_ip++];
-    size_t l_len = (size_t)(tok >> 4U);
-    size_t m_len = (size_t)(tok & 0x0FU);
-    if (l_len == 15U) {
-      while (c_ip < cmd_orig_len) {
-        uint8_t s = cmd_ptr[c_ip++];
-        l_len += s;
-        if (s < 255U) break;
+        if (op >= out_cap) return 0U;
+        out_buf[op++] = (uint8_t)(sym + 1U);
       }
     }
-    if (m_len == 15U) {
-      while (c_ip < cmd_orig_len) {
-        uint8_t s = cmd_ptr[c_ip++];
-        m_len += s;
-        if (s < 255U) break;
-      }
-    }
-    total_match_bytes += (m_len + 3U);
-  }
-  if (c_ip != cmd_orig_len || total_match_bytes > orig_len) {
-    free(cmd_buf); free(off_buf);
-    return 0;
-  }
-
-  size_t lit_orig_len = orig_len - total_match_bytes;
-  uint8_t *lit_buf = NULL;
-  const uint8_t *lit_ptr = lit_src;
-  if (ent_flags & 4U) {
-    if (lit_orig_len > 0U) {
-      lit_buf = (uint8_t *)malloc(lit_orig_len);
-      if (!lit_buf || !nbz_prefix_entropy_decompress_safe(lit_src, lit_comp_len, lit_buf, lit_orig_len)) {
-        free(cmd_buf); free(off_buf); free(lit_buf);
-        return 0;
-      }
-      lit_ptr = lit_buf;
-    }
-  } else {
-    if (lit_comp_len != lit_orig_len) {
-      free(cmd_buf); free(off_buf);
-      return 0;
-    }
-  }
-
-  /* execute commands to reconstruct out_buf */
-  c_ip = 0U;
-  size_t o_ip = 0U, l_ip = 0U, op = 0U;
-  uint32_t rep[3] = { 1U, 2U, 4U };
-
-  for (uint32_t c = 0U; c < num_cmds; ++c) {
-    uint8_t tok = cmd_ptr[c_ip++];
-    size_t l_len = (size_t)(tok >> 4U);
-    size_t m_len = (size_t)(tok & 0x0FU);
-    if (l_len == 15U) {
-      while (c_ip < cmd_orig_len) {
-        uint8_t s = cmd_ptr[c_ip++];
-        l_len += s;
-        if (s < 255U) break;
-      }
-    }
-    if (m_len == 15U) {
-      while (c_ip < cmd_orig_len) {
-        uint8_t s = cmd_ptr[c_ip++];
-        m_len += s;
-        if (s < 255U) break;
-      }
-    }
-    m_len += 3U;
-
-    if (l_ip + l_len > lit_orig_len || op + l_len > orig_len) {
-      free(cmd_buf); free(off_buf); free(lit_buf);
-      return 0;
-    }
-    if (l_len > 0U) {
-      memcpy(out_buf + op, lit_ptr + l_ip, l_len);
-      l_ip += l_len;
-      op   += l_len;
-    }
-
-    if (o_ip >= off_orig_len) {
-      free(cmd_buf); free(off_buf); free(lit_buf);
-      return 0;
-    }
-    uint8_t b0 = off_ptr[o_ip++];
-    uint32_t dist = 0U;
-    if (b0 <= 2U) {
-      dist = rep[b0];
-      for (int r = (int)b0; r > 0; --r) rep[r] = rep[r - 1];
-      rep[0] = dist;
-    } else if (b0 < 0x80U) {
-      dist = (uint32_t)(b0 - 2U);
-      rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = dist;
-    } else {
-      if (o_ip >= off_orig_len) {
-        free(cmd_buf); free(off_buf); free(lit_buf);
-        return 0;
-      }
-      uint8_t b1 = off_ptr[o_ip++];
-      dist = (((uint32_t)(b0 & 0x7FU) << 8U) | (uint32_t)b1) + 126U;
-      rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = dist;
-    }
-
-    if (dist == 0U || (size_t)dist > op || op + m_len > orig_len) {
-      free(cmd_buf); free(off_buf); free(lit_buf);
-      return 0;
-    }
-    size_t ref = op - (size_t)dist;
-    for (size_t k = 0U; k < m_len; ++k) {
-      out_buf[op + k] = out_buf[ref + k];
-    }
-    op += m_len;
-  }
-
-  /* copy implicit trailing literals */
-  size_t rem_lit = lit_orig_len - l_ip;
-  if (o_ip != off_orig_len || op + rem_lit != orig_len) {
-    free(cmd_buf); free(off_buf); free(lit_buf);
-    return 0;
-  }
-  if (rem_lit > 0U) {
-    memcpy(out_buf + op, lit_ptr + l_ip, rem_lit);
-    op += rem_lit;
-  }
-
-  free(cmd_buf); free(off_buf); free(lit_buf);
-  return 1;
-}
-
-static size_t nbz_lz77_raw_stream_compress(const uint8_t *in_buf, size_t in_len,
-                                           uint8_t *out_buf, size_t out_cap,
-                                           uint32_t hash_salt) {
-  if (in_len == 0U || out_cap < in_len + 32U) return 0U;
-  uint32_t htab[4096];
-  for (uint32_t i = 0; i < 4096U; ++i) htab[i] = 0xFFFFFFFFU;
-
-  size_t ip = 0U, anchor = 0U, op = 0U;
-  while (ip + 4U <= in_len) {
-    uint32_t v4 = read_be32(in_buf + ip);
-    uint32_t h  = ((v4 * (2654435761U ^ hash_salt)) >> 20) & 4095U;
-    uint32_t ref = htab[h];
-    htab[h] = (uint32_t)ip;
-
-    if (ref != 0xFFFFFFFFU && ip > (size_t)ref && (ip - (size_t)ref) <= 65535U &&
-        memcmp(in_buf + ref, in_buf + ip, 4U) == 0) {
-      size_t lit_len = ip - anchor;
-      size_t m_len   = 4U;
-      while (ip + m_len < in_len && in_buf[ref + m_len] == in_buf[ip + m_len] && m_len < 65535U) {
-        m_len++;
-      }
-      uint16_t off16 = (uint16_t)(ip - (size_t)ref);
-      uint8_t l_tok = (lit_len >= 15U) ? 15U : (uint8_t)lit_len;
-      uint8_t m_tok = (m_len - 4U >= 15U) ? 15U : (uint8_t)(m_len - 4U);
-      out_buf[op++] = (uint8_t)((l_tok << 4) | m_tok);
-      if (lit_len >= 15U) {
-        size_t rem = lit_len - 15U;
-        while (rem >= 255U) { out_buf[op++] = 255U; rem -= 255U; }
-        out_buf[op++] = (uint8_t)rem;
-      }
-      if (lit_len > 0U) {
-        memcpy(out_buf + op, in_buf + anchor, lit_len);
-        op += lit_len;
-      }
-      out_buf[op++] = (uint8_t)((off16 >> 8) & 0xFFU);
-      out_buf[op++] = (uint8_t)(off16 & 0xFFU);
-      if (m_len - 4U >= 15U) {
-        size_t rem = (m_len - 4U) - 15U;
-        while (rem >= 255U) { out_buf[op++] = 255U; rem -= 255U; }
-        out_buf[op++] = (uint8_t)rem;
-      }
-      ip += m_len;
-      anchor = ip;
-      continue;
-    }
-    ip++;
-  }
-  size_t tail_lit = in_len - anchor;
-  if (tail_lit > 0U) {
-    uint8_t l_tok = (tail_lit >= 15U) ? 15U : (uint8_t)tail_lit;
-    out_buf[op++] = (uint8_t)(l_tok << 4);
-    if (tail_lit >= 15U) {
-      size_t rem = tail_lit - 15U;
-      while (rem >= 255U) { out_buf[op++] = 255U; rem -= 255U; }
-      out_buf[op++] = (uint8_t)rem;
-    }
-    memcpy(out_buf + op, in_buf + anchor, tail_lit);
-    op += tail_lit;
   }
   return op;
 }
 
-static size_t nbz_lz77_core_compress(const uint8_t *in_buf, size_t in_len,
-                                     uint8_t *out_buf, size_t out_cap,
-                                     uint32_t hash_salt) {
-  if (in_len == 0U || out_cap < in_len + 32U) return 0U;
-  size_t lz_len = nbz_lz77_raw_stream_compress(in_buf, in_len, out_buf, out_cap, hash_salt);
-
-  if (in_len >= 32U) {
-    size_t best_len = (lz_len > 0U && lz_len < in_len) ? lz_len : in_len;
-    uint8_t *cand_buf = (uint8_t *)malloc(out_cap);
-    if (cand_buf) {
-      /* 1. segregated 3-plane repeat-offset lz77 + per-plane entropy (`0x03..0x0a`) */
-      size_t pl_len = nbz_lz77_planar_compress(in_buf, in_len, cand_buf, out_cap, hash_salt);
-      if (pl_len > 0U && pl_len < best_len) {
-        best_len = pl_len;
-        memcpy(out_buf, cand_buf, best_len);
-        lz_len = best_len;
-      }
-      /* 2. direct o(1) 4-codebook prefix entropy (`0x01`) with symbol-table reuse & coalesced raw runs */
-      size_t e1_len = nbz_prefix_entropy_compress(in_buf, in_len, cand_buf + 1U, out_cap - 1U);
-      if (e1_len > 0U && (1U + e1_len) < best_len) {
-        cand_buf[0] = 0x01U;
-        best_len = 1U + e1_len;
-        memcpy(out_buf, cand_buf, best_len);
-        lz_len = best_len;
-      }
-      free(cand_buf);
-    }
-  }
-  return lz_len;
-}
-
-static int nbz_lz77_raw_stream_decompress_safe(const uint8_t *in_buf, size_t in_len,
-                                               uint8_t *out_buf, size_t orig_len);
-
-static int nbz_lz77_core_decompress_safe(const uint8_t *in_buf, size_t in_len,
-                                         uint8_t *out_buf, size_t orig_len) {
-  if (!in_buf || in_len == 0U || !out_buf) return 0;
-  if (in_buf[0] == 0x01U) {
-    return nbz_prefix_entropy_decompress_safe(in_buf + 1U, in_len - 1U, out_buf, orig_len);
-  }
-  if (in_buf[0] == 0x02U) {
-    if (in_len < 6U) return 0;
-    uint32_t mid_len = read_be32(in_buf + 1U);
-    if (mid_len == 0U || mid_len > orig_len * 2U + 65536U) return 0;
-    uint8_t *mid_buf = (uint8_t *)malloc(mid_len);
-    if (!mid_buf) return 0;
-    if (!nbz_prefix_entropy_decompress_safe(in_buf + 5U, in_len - 5U, mid_buf, mid_len)) {
-      free(mid_buf);
-      return 0;
-    }
-    int ok = nbz_lz77_raw_stream_decompress_safe(mid_buf, mid_len, out_buf, orig_len);
-    free(mid_buf);
-    return ok;
-  }
-  if (in_buf[0] >= 0x03U && in_buf[0] <= 0x0AU) {
-    return nbz_lz77_planar_decompress_safe(in_buf, in_len, out_buf, orig_len);
-  }
-  return nbz_lz77_raw_stream_decompress_safe(in_buf, in_len, out_buf, orig_len);
-}
-
-static int nbz_lz77_raw_stream_decompress_safe(const uint8_t *in_buf, size_t in_len,
-                                               uint8_t *out_buf, size_t orig_len) {
+static int nbz_rle0_decode_safe(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t orig_len) {
   size_t ip = 0U, op = 0U;
-  while (ip < in_len && op < orig_len) {
-    uint8_t tok = in_buf[ip++];
-    size_t lit_len = (size_t)(tok >> 4);
-    size_t m_len   = (size_t)(tok & 0x0FU);
-    if (lit_len == 15U) {
-      while (ip < in_len) {
-        uint8_t s = in_buf[ip++];
-        lit_len += s;
-        if (s < 255U) break;
+  while (ip < in_len) {
+    if (in_buf[ip] <= 1U) {
+      size_t run = 0U;
+      size_t mult = 1U;
+      while (ip < in_len && in_buf[ip] <= 1U) {
+        size_t add = (in_buf[ip] == 0U) ? mult : (2U * mult);
+        if (add > orig_len - op || run > orig_len - op - add) return 0;
+        run += add;
+        ip++;
+        if (ip < in_len && in_buf[ip] <= 1U) {
+          if (mult > (orig_len >> 1U) + 1U) return 0;
+          mult <<= 1U;
+        }
       }
+      memset(out_buf + op, 0, run);
+      op += run;
+    } else if (in_buf[ip] == 0xFFU) {
+      ip++;
+      if (ip >= in_len || in_buf[ip] > 1U || op >= orig_len) return 0;
+      out_buf[op++] = (uint8_t)(0xFEU + in_buf[ip++]);
+    } else {
+      if (op >= orig_len) return 0;
+      out_buf[op++] = (uint8_t)(in_buf[ip++] - 1U);
     }
-    if (ip + lit_len > in_len || op + lit_len > orig_len) return 0;
-    if (lit_len > 0U) {
-      memcpy(out_buf + op, in_buf + ip, lit_len);
-      ip += lit_len;
-      op += lit_len;
-    }
-    if (op >= orig_len && ip >= in_len) break;
-    if (ip + 2U > in_len) return 0;
-    uint16_t off16 = (uint16_t)(((uint16_t)in_buf[ip] << 8) | in_buf[ip + 1U]);
-    ip += 2U;
-    if (off16 == 0U || (size_t)off16 > op) return 0;
-    if (m_len == 15U) {
-      while (ip < in_len) {
-        uint8_t s = in_buf[ip++];
-        m_len += s;
-        if (s < 255U) break;
-      }
-    }
-    m_len += 4U;
-    if (op + m_len > orig_len) return 0;
-    size_t ref = op - (size_t)off16;
-    for (size_t k = 0; k < m_len; ++k) {
-      out_buf[op + k] = out_buf[ref + k];
-    }
-    op += m_len;
   }
   return (op == orig_len && ip == in_len) ? 1 : 0;
 }
 
-static uint8_t *nbz_encode_ext_algo_pkt(rainbow_dict_t *dict,
-                                        uint32_t algo_id,
-                                        const uint8_t *in_buf,
-                                        size_t in_len,
-                                        size_t *out_len_ptr,
-                                        int allow_expand) {
-    if (!in_buf || in_len == 0U) return NULL;
-    if (algo_id == NBZ_ALGO_INBAND_SUBHDR_WEAVE) {
-        return nbz_encode_sparse_inband_subheaders_pkt(
-            dict, in_buf, in_len, algo_id, (in_len >= 4096U) ? 512U : 128U, out_len_ptr, allow_expand);
+static void nbz_rans_normalize_counts(const uint32_t raw_cnt[256], size_t total, uint16_t norm[256]) {
+  memset(norm, 0, 256U * sizeof(uint16_t));
+  if (total == 0U) return;
+  uint32_t active = 0U;
+  uint32_t max_c = 0U;
+  int max_sym = 0;
+  for (int s = 0; s < 256; ++s) {
+    if (raw_cnt[s] > 0U) {
+      active++;
+      if (raw_cnt[s] > max_c) {
+        max_c = raw_cnt[s];
+        max_sym = s;
+      }
     }
+  }
+  if (active == 1U) {
+    norm[max_sym] = (uint16_t)RANS_SCALE;
+    return;
+  }
+  uint32_t sum = 0U;
+  for (int s = 0; s < 256; ++s) {
+    if (raw_cnt[s] > 0U) {
+      uint64_t scaled = ((uint64_t)raw_cnt[s] * (uint64_t)RANS_SCALE + (uint64_t)(total / 2U)) / (uint64_t)total;
+      if (scaled < 1ULL) scaled = 1ULL;
+      if (scaled > (uint64_t)(RANS_SCALE - active + 1U)) scaled = (uint64_t)(RANS_SCALE - active + 1U);
+      norm[s] = (uint16_t)scaled;
+      sum += (uint32_t)scaled;
+    }
+  }
+  while (sum > RANS_SCALE) {
+    int best = -1;
+    uint16_t best_v = 1U;
+    for (int s = 0; s < 256; ++s) {
+      if (norm[s] > best_v) { best_v = norm[s]; best = s; }
+    }
+    if (best < 0) break;
+    norm[best]--;
+    sum--;
+  }
+  if (sum < RANS_SCALE) {
+    norm[max_sym] = (uint16_t)(norm[max_sym] + (uint16_t)(RANS_SCALE - sum));
+  }
+}
 
-    uint8_t *xbuf = (uint8_t *)malloc(in_len);
-    if (!xbuf) return NULL;
+static size_t nbz_rans0_encode_raw(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t out_cap) {
+  if (in_len == 0U || out_cap < 8U) return 0U;
+  uint32_t cnt[256];
+  memset(cnt, 0, sizeof(cnt));
+  for (size_t i = 0U; i < in_len; ++i) cnt[in_buf[i]]++;
 
-    static const uint32_t k_backends[5] = {
-        NBZ_ALGO_ZSTD_TANS,
-        NBZ_ALGO_LZ4_HC,
-        NBZ_ALGO_DEFLATE,
-        NBZ_ALGO_BROTLI_CTX,
-        NBZ_ALGO_ZPAQ_GPU
-    };
+  uint32_t n_act = 0U;
+  uint8_t single_sym = 0U;
+  for (int s = 0; s < 256; ++s) {
+    if (cnt[s] > 0U) { n_act++; single_sym = (uint8_t)s; }
+  }
+  if (n_act == 1U) {
+    out_buf[0] = 0x01U;
+    out_buf[1] = single_sym;
+    return 2U;
+  }
+  if (in_len < 16U) return 0U;
 
-    uint8_t *best_inner = NULL;
-    size_t   best_inner_len = in_len;
-    uint8_t  best_var = 0U;
-    uint8_t  best_sp  = 0U;
+  uint16_t freq[256], cum[257];
+  nbz_rans_normalize_counts(cnt, in_len, freq);
+  cum[0] = 0U;
+  for (int s = 0; s < 256; ++s) cum[s + 1] = (uint16_t)(cum[s] + freq[s]);
 
-    uint32_t max_vars = (g_enable_overdrive_100 && in_len <= 16384U) ? 2U : 1U;
-    for (uint8_t var = 0U; var < (uint8_t)max_vars; ++var) {
-        nbz_ext_algo_xform_fwd(in_buf, xbuf, in_len, algo_id, var);
-        for (size_t b = 0U; b < 5U; ++b) {
-            uint32_t back_id = k_backends[b];
-            if (back_id == NBZ_ALGO_ZPAQ_GPU && in_len > 32768U) continue;
-            size_t clen = 0U;
-            uint8_t *cbuf = nbz_algo_encode(dict, back_id, xbuf, in_len, &clen, 0);
-            if (cbuf && clen < best_inner_len) {
-                free(best_inner);
-                best_inner = cbuf;
-                best_inner_len = clen;
-                best_var = var;
-                best_sp = 1U;
-            } else {
-                free(cbuf);
+  size_t op = 1U;
+  out_buf[0] = 0x02U;
+  if (op + 32U + n_act * 2U + 32U > out_cap) return 0U;
+  memset(out_buf + op, 0, 32U);
+  for (uint32_t s = 0U; s < 256U; ++s) {
+    if (freq[s] > 0U) out_buf[op + (s >> 3U)] |= (uint8_t)(1U << (s & 7U));
+  }
+  op += 32U;
+  for (int s = 0; s < 256; ++s) {
+    if (freq[s] > 0U) op += put_uvarint(out_buf + op, (uint64_t)(freq[s] - 1U));
+  }
+
+  /* Cap reverse stream buffer to in_len since any expansion >= in_len aborts immediately */
+  size_t rev_cap = in_len;
+  uint8_t *rev = (uint8_t *)malloc(rev_cap);
+  if (!rev) return 0U;
+  size_t rp = 0U;
+
+  uint32_t st[4] = { RANS_BYTE_L, RANS_BYTE_L, RANS_BYTE_L, RANS_BYTE_L };
+  for (size_t idx = in_len; idx > 0U; --idx) {
+    size_t i = idx - 1U;
+    size_t lane = i & 3U;
+    uint8_t sym = in_buf[i];
+    uint32_t f = freq[sym];
+    uint32_t c = cum[sym];
+    uint32_t x = st[lane];
+    uint32_t x_max = ((RANS_BYTE_L >> RANS_SCALE_BITS) << 8U) * f;
+    while (x >= x_max) {
+      if (op + 16U + rp + 1U >= in_len || rp >= rev_cap) { free(rev); return 0U; }
+      rev[rp++] = (uint8_t)(x & 0xFFU);
+      x >>= 8U;
+    }
+    st[lane] = ((x / f) << RANS_SCALE_BITS) + (x % f) + c;
+  }
+
+  if (op + 16U + rp > out_cap || op + 16U + rp >= in_len) {
+    free(rev);
+    return 0U;
+  }
+  for (int lane = 0; lane < 4; ++lane) {
+    write_be32(out_buf + op, st[lane]);
+    op += 4U;
+  }
+  for (size_t k = 0U; k < rp; ++k) {
+    out_buf[op++] = rev[rp - 1U - k];
+  }
+  free(rev);
+  return op;
+}
+
+static size_t nbz_rans_compress(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t out_cap) {
+  if (in_len == 0U || out_cap < 8U) return 0U;
+  size_t best_len = nbz_rans0_encode_raw(in_buf, in_len, out_buf, out_cap);
+
+  size_t zcnt = 0U;
+  size_t step = (in_len > 4096U) ? (in_len / 1024U) : 1U;
+  size_t sampled = 0U;
+  for (size_t i = 0U; i < in_len; i += step) {
+    if (in_buf[i] == 0U) zcnt++;
+    sampled++;
+  }
+  if (in_len >= 16U && zcnt * 8U >= sampled) {
+    /* Only retain RLE0 if it does not expand beyond in_len */
+    size_t rle_cap = in_len + 16U;
+    uint8_t *rle_buf = (uint8_t *)malloc(rle_cap);
+    if (rle_buf) {
+      size_t rle_len = nbz_rle0_encode(in_buf, in_len, rle_buf, rle_cap);
+      if (rle_len > 0U && rle_len <= in_len) {
+        size_t cand_cap = (best_len > 0U && best_len < out_cap) ? best_len : ((in_len < out_cap) ? in_len : out_cap);
+        uint8_t *cand = (uint8_t *)malloc(cand_cap);
+        if (cand) {
+          size_t hdr = 1U;
+          cand[0] = 0x03U;
+          hdr += put_uvarint(cand + hdr, (uint64_t)rle_len);
+          if (hdr + 8U < cand_cap) {
+            size_t c_len = nbz_rans0_encode_raw(rle_buf, rle_len, cand + hdr, cand_cap - hdr);
+            if (c_len > 0U && (hdr + c_len) < in_len && (best_len == 0U || (hdr + c_len) < best_len)) {
+              best_len = hdr + c_len;
+              memcpy(out_buf, cand, best_len);
             }
+          }
+          free(cand);
         }
+      }
+      free(rle_buf);
     }
-
-    if (!best_inner) {
-        if (!allow_expand) {
-            free(xbuf);
-            return NULL;
-        }
-        nbz_ext_algo_xform_fwd(in_buf, xbuf, in_len, algo_id, 0U);
-        size_t pay_len = 3U + in_len;
-        uint8_t *pay = (uint8_t *)malloc(pay_len);
-        if (!pay) { free(xbuf); return NULL; }
-        pay[0] = (uint8_t)algo_id;
-        pay[1] = 0U;
-        pay[2] = 0U;
-        memcpy(pay + 3U, xbuf, in_len);
-        free(xbuf);
-        uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, algo_id, pay, pay_len, out_len_ptr);
-        free(pay);
-        return pkt;
-    }
-
-    free(xbuf);
-    size_t pay_len = 2U + 5U + best_inner_len;
-    if (NBZ_PASS3_HDR_LEN + pay_len >= in_len && !allow_expand) {
-        free(best_inner);
-        return NULL;
-    }
-    uint8_t *pay = (uint8_t *)malloc(pay_len);
-    if (!pay) {
-        free(best_inner);
-        return NULL;
-    }
-    pay[0] = (uint8_t)algo_id;
-    pay[1] = best_var;
-    pay[2] = best_sp;
-    write_be32(pay + 3U, (uint32_t)best_inner_len);
-    memcpy(pay + 7U, best_inner, best_inner_len);
-    free(best_inner);
-
-    uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, algo_id, pay, pay_len, out_len_ptr);
-    free(pay);
-    return pkt;
+  }
+  return (best_len > 0U && best_len < in_len) ? best_len : 0U;
 }
 
-static uint8_t *nbz_decode_ext_algo_pkt_safe(rainbow_dict_t *dict,
-                                             uint32_t algo_id,
-                                             const uint8_t *pay,
-                                             size_t pay_len,
-                                             uint32_t orig_len,
-                                             size_t *out_len_ptr) {
-    if (!pay || pay_len < 3U || orig_len == 0U) return NULL;
-    if (algo_id == NBZ_ALGO_INBAND_SUBHDR_WEAVE || pay[0] == 0xDCU || pay[0] == 0xDBU) {
-        return nbz_decode_sparse_inband_subheaders_pkt_safe(dict, pay, pay_len, orig_len, out_len_ptr);
+static int nbz_rans0_decode_raw_safe(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t orig_len) {
+  if (orig_len == 0U) return (in_len == 0U) ? 1 : 0;
+  if (!in_buf || in_len < 2U || !out_buf) return 0;
+  if (in_buf[0] == 0x01U) {
+    if (in_len != 2U) return 0;
+    memset(out_buf, in_buf[1], orig_len);
+    return 1;
+  }
+  if (in_buf[0] != 0x02U || in_len < 1U + 32U + 16U) return 0;
+
+  size_t ip = 1U;
+  uint8_t bmap[32];
+  memcpy(bmap, in_buf + ip, 32U);
+  ip += 32U;
+
+  uint16_t freq[256], cum[257];
+  memset(freq, 0, sizeof(freq));
+  uint32_t sum = 0U;
+  for (uint32_t s = 0U; s < 256U; ++s) {
+    if (((unsigned int)bmap[s >> 3U] >> (s & 7U)) & 1U) {
+      uint64_t v = 0ULL;
+      if (!get_uvarint(in_buf, in_len, &ip, &v) || v + 1ULL > RANS_SCALE) return 0;
+      freq[s] = (uint16_t)(v + 1ULL);
+      sum += freq[s];
+      if (sum > RANS_SCALE) return 0;
     }
-    if (pay[0] != (uint8_t)algo_id) return NULL;
-    uint8_t var = pay[1];
-    size_t ip = 2U;
-    uint8_t *xbuf = nbz_decompress_substream_prev_algos(dict, pay, pay_len, &ip, orig_len);
-    if (!xbuf || ip != pay_len) {
-        free(xbuf);
-        return NULL;
+  }
+  if (sum != RANS_SCALE || ip + 16U > in_len) return 0;
+
+  uint8_t slot2sym[RANS_SCALE];
+  cum[0] = 0U;
+  for (int s = 0; s < 256; ++s) {
+    cum[s + 1] = (uint16_t)(cum[s] + freq[s]);
+    for (uint16_t j = cum[s]; j < cum[s + 1]; ++j) {
+      slot2sym[j] = (uint8_t)s;
     }
-    uint8_t *out_buf = (uint8_t *)malloc(orig_len);
-    if (!out_buf) {
-        free(xbuf);
-        return NULL;
+  }
+
+  uint32_t st[4];
+  for (int lane = 0; lane < 4; ++lane) {
+    st[lane] = read_be32(in_buf + ip);
+    ip += 4U;
+    if (st[lane] < RANS_BYTE_L) return 0;
+  }
+
+  const uint32_t mask = RANS_SCALE - 1U;
+  for (size_t i = 0U; i < orig_len; ++i) {
+    size_t lane = i & 3U;
+    uint32_t x = st[lane];
+    uint32_t slot = x & mask;
+    uint8_t sym = slot2sym[slot];
+    out_buf[i] = sym;
+    x = (uint32_t)freq[sym] * (x >> RANS_SCALE_BITS) + slot - (uint32_t)cum[sym];
+    while (x < RANS_BYTE_L) {
+      if (ip >= in_len) return 0;
+      x = (x << 8U) | (uint32_t)in_buf[ip++];
     }
-    nbz_ext_algo_xform_inv(xbuf, out_buf, orig_len, algo_id, var);
-    free(xbuf);
-    *out_len_ptr = orig_len;
-    return out_buf;
+    st[lane] = x;
+  }
+  if (ip != in_len) return 0;
+  for (int lane = 0; lane < 4; ++lane) {
+    if (st[lane] != RANS_BYTE_L) return 0;
+  }
+  return 1;
 }
 
-/*
- * unified 64-algorithm encoder (`algo_id = 0..63`)
- */
-static uint8_t *nbz_algo_encode(rainbow_dict_t *dict,
-                                uint32_t algo_id,
-                                const uint8_t *in_buf,
-                                size_t in_len,
-                                size_t *out_len_ptr,
-                                int allow_expand) {
-  if (!in_buf || in_len == 0 || in_len > 0x7FFFFFFFULL) return NULL;
-  algo_id %= NBZ_NUM_ALGOS;
-
-  if (algo_id == NBZ_ALGO_NTH_BIT_YZ) {
-    return nbz_encode_nth_bit_yz(dict, in_buf, in_len, out_len_ptr, allow_expand);
+static int nbz_rans_decompress_safe(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t orig_len) {
+  if (!in_buf || in_len < 2U || !out_buf) return 0;
+  if (in_buf[0] == 0x01U || in_buf[0] == 0x02U) {
+    return nbz_rans0_decode_raw_safe(in_buf, in_len, out_buf, orig_len);
   }
-  if (algo_id >= 18U && algo_id < NBZ_NUM_ALGOS) {
-    return nbz_encode_ext_algo_pkt(dict, algo_id, in_buf, in_len, out_len_ptr, allow_expand);
+  if (in_buf[0] == 0x03U) {
+    size_t ip = 1U;
+    uint64_t rle_len64 = 0ULL;
+    if (!get_uvarint(in_buf, in_len, &ip, &rle_len64)) return 0;
+    if (rle_len64 == 0ULL || rle_len64 > (uint64_t)orig_len * 2ULL + 64ULL) return 0;
+    size_t rle_len = (size_t)rle_len64;
+    uint8_t *rle_buf = (uint8_t *)malloc(rle_len);
+    if (!rle_buf) return 0;
+    if (!nbz_rans0_decode_raw_safe(in_buf + ip, in_len - ip, rle_buf, rle_len)) {
+      free(rle_buf);
+      return 0;
+    }
+    int ok = nbz_rle0_decode_safe(rle_buf, rle_len, out_buf, orig_len);
+    free(rle_buf);
+    return ok;
+  }
+  return 0;
+}
+
+/* In-place sub-plane packer (writes directly into dst + 12B headroom to avoid extra O(plen) malloc!) */
+static size_t nbz_pack_subplane(const uint8_t *plane, size_t plen, uint8_t *dst, size_t dst_cap) {
+  if (plen == 0U) {
+    if (dst_cap < 2U) return 0U;
+    dst[0] = 0U;
+    dst[1] = 0U;
+    return 2U;
+  }
+  if (dst_cap > 16U) {
+    size_t clen = nbz_rans_compress(plane, plen, dst + 12U, dst_cap - 12U);
+    if (clen > 0U && clen < plen) {
+      uint8_t hdr[12];
+      size_t hl = 0U;
+      hdr[hl++] = 1U;
+      hl += put_uvarint(hdr + hl, (uint64_t)clen);
+      memmove(dst + hl, dst + 12U, clen);
+      memcpy(dst, hdr, hl);
+      return hl + clen;
+    }
+  }
+  size_t op = 0U;
+  if (op + 12U + plen > dst_cap) return 0U;
+  dst[op++] = 0U;
+  op += put_uvarint(dst + op, (uint64_t)plen);
+  memcpy(dst + op, plane, plen);
+  return op + plen;
+}
+
+static int nbz_unpack_subplane_safe(const uint8_t *src, size_t src_len, size_t *ip_io,
+                                    uint8_t *plane_out, size_t expected_plen) {
+  size_t ip = *ip_io;
+  if (ip >= src_len) return 0;
+  uint8_t mode = src[ip++];
+  uint64_t clen64 = 0ULL;
+  if (!get_uvarint(src, src_len, &ip, &clen64)) return 0;
+  if (clen64 > (uint64_t)(src_len - ip)) return 0;
+  size_t clen = (size_t)clen64;
+  if (expected_plen == 0U) {
+    if (mode != 0U || clen != 0U) return 0;
+    *ip_io = ip;
+    return 1;
+  }
+  if (mode == 0U) {
+    if (clen != expected_plen) return 0;
+    memcpy(plane_out, src + ip, expected_plen);
+  } else if (mode == 1U) {
+    if (!nbz_rans_decompress_safe(src + ip, clen, plane_out, expected_plen)) return 0;
+  } else {
+    return 0;
+  }
+  *ip_io = ip + clen;
+  return 1;
+}
+
+#define HUFF_MAX_BITS 14U
+#define HUFF_TAB_SIZE (1U << HUFF_MAX_BITS)
+
+typedef struct {
+  int      sym;
+  uint64_t freq;
+} nbz_sym_freq_t;
+
+static int cmp_sym_freq_desc(const void *a, const void *b) {
+  const nbz_sym_freq_t *pa = (const nbz_sym_freq_t *)a;
+  const nbz_sym_freq_t *pb = (const nbz_sym_freq_t *)b;
+  if (pa->freq != pb->freq) return (pb->freq > pa->freq) ? 1 : -1;
+  return pa->sym - pb->sym;
+}
+
+static void nbz_build_bounded_huff_lens(const uint32_t cnt[256], uint8_t code_len[256]) {
+  memset(code_len, 0, 256U);
+  nbz_sym_freq_t sf[256];
+  int n = 0;
+  for (int s = 0; s < 256; ++s) {
+    if (cnt[s] > 0U) {
+      sf[n].sym  = s;
+      sf[n].freq = cnt[s];
+      n++;
+    }
+  }
+  if (n == 0) return;
+  if (n == 1) { code_len[sf[0].sym] = 1U; return; }
+  qsort(sf, (size_t)n, sizeof(nbz_sym_freq_t), cmp_sym_freq_desc);
+
+  uint64_t tot = 0ULL;
+  for (int i = 0; i < n; ++i) tot += sf[i].freq;
+  uint8_t lens[256];
+  uint32_t kraft = 0U;
+  const uint32_t target = HUFF_TAB_SIZE;
+  for (int i = 0; i < n; ++i) {
+    double p = (double)sf[i].freq / (double)tot;
+    int bits = (int)floor(-log2(p) + 0.5);
+    if (bits < 1) bits = 1;
+    if (bits > (int)HUFF_MAX_BITS) bits = (int)HUFF_MAX_BITS;
+    lens[i] = (uint8_t)bits;
+    kraft += (1U << (HUFF_MAX_BITS - (uint32_t)bits));
+  }
+  while (kraft > target) {
+    for (int i = n - 1; i >= 0 && kraft > target; --i) {
+      if (lens[i] < HUFF_MAX_BITS) {
+        uint32_t delta = 1U << (HUFF_MAX_BITS - 1U - lens[i]);
+        lens[i]++;
+        kraft -= delta;
+      }
+    }
+  }
+  int changed = 1;
+  while (changed && kraft < target) {
+    changed = 0;
+    for (int i = 0; i < n; ++i) {
+      if (lens[i] > 1U) {
+        uint32_t add = 1U << (HUFF_MAX_BITS - lens[i]);
+        if (kraft + add <= target) {
+          lens[i]--;
+          kraft += add;
+          changed = 1;
+        }
+      }
+    }
+  }
+  for (int i = 0; i < n; ++i) {
+    code_len[sf[i].sym] = lens[i];
+  }
+}
+
+static size_t nbz_huffman_compress(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t out_cap) {
+  if (in_len < 8U || out_cap < 140U) return 0U;
+  uint32_t cnt[256];
+  memset(cnt, 0, sizeof(cnt));
+  for (size_t i = 0U; i < in_len; ++i) cnt[in_buf[i]]++;
+
+  uint8_t clen[256];
+  nbz_build_bounded_huff_lens(cnt, clen);
+
+  uint32_t bl_count[HUFF_MAX_BITS + 1U];
+  uint32_t next_code[HUFF_MAX_BITS + 1U];
+  uint16_t codes[256];
+  memset(bl_count, 0, sizeof(bl_count));
+  memset(codes, 0, sizeof(codes));
+  for (int s = 0; s < 256; ++s) {
+    if (clen[s] > 0U) bl_count[clen[s]]++;
+  }
+  uint32_t code = 0U;
+  next_code[0] = 0U;
+  for (uint32_t bits = 1U; bits <= HUFF_MAX_BITS; ++bits) {
+    code = (code + bl_count[bits - 1U]) << 1U;
+    next_code[bits] = code;
+  }
+  for (int s = 0; s < 256; ++s) {
+    uint8_t l = clen[s];
+    if (l > 0U) codes[s] = (uint16_t)(next_code[l]++);
   }
 
-  /* core algorithms 00..15 & 17: each applies its algorithm-specific reversible preprocessing
-   * (bf16 plane split, byte-shuffle+xor, loco-qoi delta, bwt/mtf-rank, 16-mode haar/xor lift,
-   * zpaq e8e9+periodicity, or direct lz77) followed by lz77/rle token compression, and supports
-   * `allow_expand == 2` ("bigger" reversible bridge mode for `bigger -> smaller -> bigger -> even smaller`)! */
-  uint8_t *xbuf = (uint8_t *)malloc(in_len);
-  size_t   cap  = in_len + (in_len / 4U) + 128U;
-  uint8_t *cbuf = (uint8_t *)malloc(cap);
-  if (!xbuf || !cbuf) {
-    free(xbuf); free(cbuf);
-    return NULL;
+  for (size_t k = 0U; k < 128U; ++k) {
+    out_buf[k] = (uint8_t)(((unsigned int)clen[2U * k] << 4U) | ((unsigned int)clen[2U * k + 1U] & 0x0FU));
+  }
+  size_t op = 128U;
+  uint64_t acc = 0ULL;
+  unsigned int acc_bits = 0U;
+  for (size_t i = 0U; i < in_len; ++i) {
+    uint8_t s = in_buf[i];
+    uint8_t l = clen[s];
+    acc = (acc << l) | (uint64_t)codes[s];
+    acc_bits += l;
+    while (acc_bits >= 8U) {
+      if (op >= out_cap || op >= in_len) return 0U;
+      acc_bits -= 8U;
+      out_buf[op++] = (uint8_t)((acc >> acc_bits) & 0xFFU);
+    }
+  }
+  if (acc_bits > 0U) {
+    if (op >= out_cap || op >= in_len) return 0U;
+    out_buf[op++] = (uint8_t)((acc << (8U - acc_bits)) & 0xFFU);
+  }
+  return (op < in_len) ? op : 0U;
+}
+
+static int nbz_huffman_decompress_safe(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t orig_len) {
+  if (!in_buf || in_len < 128U || !out_buf || orig_len == 0U) return 0;
+  uint8_t clen[256];
+  uint32_t bl_count[HUFF_MAX_BITS + 1U];
+  uint32_t next_code[HUFF_MAX_BITS + 1U];
+  memset(bl_count, 0, sizeof(bl_count));
+  uint32_t kraft = 0U;
+  int active = 0;
+  for (size_t k = 0U; k < 128U; ++k) {
+    clen[2U * k]      = (uint8_t)((in_buf[k] >> 4U) & 0x0FU);
+    clen[2U * k + 1U] = (uint8_t)(in_buf[k] & 0x0FU);
+  }
+  for (int s = 0; s < 256; ++s) {
+    if (clen[s] > HUFF_MAX_BITS) return 0;
+    if (clen[s] > 0U) {
+      bl_count[clen[s]]++;
+      kraft += (1U << (HUFF_MAX_BITS - clen[s]));
+      active++;
+    }
+  }
+  if (active == 0 || kraft > HUFF_TAB_SIZE) return 0;
+
+  uint32_t code = 0U;
+  next_code[0] = 0U;
+  for (uint32_t bits = 1U; bits <= HUFF_MAX_BITS; ++bits) {
+    code = (code + bl_count[bits - 1U]) << 1U;
+    next_code[bits] = code;
   }
 
-  uint8_t pre_mode = (uint8_t)(algo_id & 0x1FU);
-  switch (algo_id) {
-    case NBZ_ALGO_RAINBOW_RICE:
-    case NBZ_ALGO_SHUFFLE_LZ: {
-      /* 16-bit byte-plane split + xor delta (ideal for bf16/fp16/int16 & structured records) */
-      size_t half = in_len / 2U;
+  uint8_t *tab_sym = (uint8_t *)malloc(HUFF_TAB_SIZE);
+  uint8_t *tab_len = (uint8_t *)calloc(HUFF_TAB_SIZE, 1U);
+  if (!tab_sym || !tab_len) { free(tab_sym); free(tab_len); return 0; }
+
+  for (int s = 0; s < 256; ++s) {
+    uint8_t l = clen[s];
+    if (l > 0U) {
+      uint32_t c = next_code[l]++;
+      uint32_t shift = HUFF_MAX_BITS - l;
+      uint32_t base  = c << shift;
+      uint32_t span  = 1U << shift;
+      if (base + span > HUFF_TAB_SIZE) { free(tab_sym); free(tab_len); return 0; }
+      memset(tab_sym + base, s, span);
+      memset(tab_len + base, l, span);
+    }
+  }
+
+  size_t ip = 128U;
+  uint64_t acc = 0ULL;
+  unsigned int acc_bits = 0U;
+  size_t total_bits_avail = (in_len - 128U) * 8U;
+  size_t bits_used = 0U;
+
+  for (size_t i = 0U; i < orig_len; ++i) {
+    while (acc_bits < HUFF_MAX_BITS && ip < in_len) {
+      acc = (acc << 8U) | (uint64_t)in_buf[ip++];
+      acc_bits += 8U;
+    }
+    uint32_t peek;
+    if (acc_bits >= HUFF_MAX_BITS) {
+      peek = (uint32_t)((acc >> (acc_bits - HUFF_MAX_BITS)) & (HUFF_TAB_SIZE - 1U));
+    } else {
+      peek = (uint32_t)((acc << (HUFF_MAX_BITS - acc_bits)) & (HUFF_TAB_SIZE - 1U));
+    }
+    uint8_t l = tab_len[peek];
+    if (l == 0U || l > acc_bits || bits_used + l > total_bits_avail) {
+      free(tab_sym); free(tab_len);
+      return 0;
+    }
+    out_buf[i] = tab_sym[peek];
+    acc_bits -= l;
+    bits_used += l;
+  }
+  free(tab_sym);
+  free(tab_len);
+  return (((bits_used + 7U) >> 3U) == (in_len - 128U)) ? 1 : 0;
+}
+
+/* ============================================================================
+ * 4. 16 Orthogonal Sequences/Transforms, Lookahead LZ77, & Genuine BWT+MTF
+ * ============================================================================ */
+
+static const uint16_t k_primes16[32] = {
+  2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
+  59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131
+};
+static const uint8_t k_lucas_mod[32] = {
+  2, 1, 3, 4, 7, 11, 18, 29, 47, 76, 123, 199, 66, 9, 75, 84,
+  159, 243, 146, 133, 23, 156, 179, 79, 2, 81, 83, 164, 247, 155, 146, 45
+};
+
+static inline int nbz_is_planar_seq(uint8_t seq_id) {
+  switch (seq_id & 15U) {
+    case 6U: case 9U: case 10U: case 11U: case 12U: case 14U: case 15U:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+/* Zero-malloc forward sequence transform when in_buf != out_buf (saves 64 MiB per worker at -b 64!) */
+static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t *out_buf, size_t len) {
+  if (len == 0U) return;
+  uint8_t *src_copy = NULL;
+  if (in_buf == out_buf && (seq_id & 15U) != 0U && (seq_id & 15U) != 13U) {
+    src_copy = (uint8_t *)malloc(len);
+    if (!src_copy) return;
+    memcpy(src_copy, in_buf, len);
+    in_buf = src_copy;
+  }
+  switch (seq_id & 15U) {
+    case 0U:
+      if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
+      break;
+    case 1U: {
+      for (size_t i = 0U; i < len; ++i) {
+        size_t lag = k_primes16[i & 31U];
+        uint8_t pred = (i >= lag) ? in_buf[i - lag] : ((i > 0U) ? in_buf[i - 1U] : 0U);
+        out_buf[i] = (uint8_t)(in_buf[i] - pred);
+      }
+      break;
+    }
+    case 2U: {
+      for (size_t i = 0U; i < len; ++i) {
+        size_t p1 = k_primes16[i & 15U];
+        size_t p2 = p1 + 2U;
+        uint8_t a = (i >= p1) ? in_buf[i - p1] : 0U;
+        uint8_t b = (i >= p2) ? in_buf[i - p2] : 0U;
+        out_buf[i] = (uint8_t)(in_buf[i] ^ (uint8_t)((a + b) >> 1U));
+      }
+      break;
+    }
+    case 3U: {
+      static const size_t fib_lags[8] = { 1U, 2U, 3U, 5U, 8U, 13U, 21U, 34U };
+      for (size_t i = 0U; i < len; ++i) {
+        size_t lag = fib_lags[i & 7U];
+        uint8_t pred = (i >= lag) ? in_buf[i - lag] : 0U;
+        out_buf[i] = (uint8_t)(in_buf[i] - pred);
+      }
+      break;
+    }
+    case 4U: {
+      uint8_t ctx[256];
+      memset(ctx, 0, sizeof(ctx));
+      uint8_t p1 = 0U;
+      for (size_t i = 0U; i < len; ++i) {
+        uint8_t h = (uint8_t)(p1 ^ k_lucas_mod[i & 31U]);
+        uint8_t v = in_buf[i];
+        out_buf[i] = (uint8_t)(v - ctx[h]);
+        ctx[h] = v;
+        p1 = v;
+      }
+      break;
+    }
+    case 5U: {
+      uint8_t p1 = 0U, p2 = 0U;
+      for (size_t i = 0U; i < len; ++i) {
+        uint8_t v = in_buf[i];
+        uint8_t pred = (uint8_t)(2U * p1 - p2);
+        out_buf[i] = (uint8_t)(v - pred);
+        p2 = p1;
+        p1 = v;
+      }
+      break;
+    }
+    case 6U: { /* Nibble plane split */
+      size_t half = len / 2U;
+      for (size_t i = 0U; i < half; ++i) {
+        uint8_t b0 = in_buf[2U * i], b1 = in_buf[2U * i + 1U];
+        out_buf[i]        = (uint8_t)((b0 & 0xF0U) | (b1 >> 4U));
+        out_buf[half + i] = (uint8_t)(((b0 & 0x0FU) << 4U) | (b1 & 0x0FU));
+      }
+      if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
+      break;
+    }
+    case 7U: { /* Gray-code Walsh butterfly + XOR delta */
+      uint8_t prev = 0U;
+      for (size_t i = 0U; i < len; ++i) {
+        uint8_t g = (uint8_t)(in_buf[i] ^ (in_buf[i] >> 1U));
+        out_buf[i] = (uint8_t)(g ^ prev);
+        prev = g;
+      }
+      break;
+    }
+    case 8U: { /* 1st-order ZigZag byte delta */
+      uint8_t prev = 0U;
+      for (size_t i = 0U; i < len; ++i) {
+        uint8_t v = in_buf[i];
+        int8_t d = (int8_t)(uint8_t)(v - prev);
+        out_buf[i] = (uint8_t)(((uint8_t)d << 1U) ^ (uint8_t)(d >> 7));
+        prev = v;
+      }
+      break;
+    }
+    case 9U: { /* 16-bit Stride-2 Byte-Plane Split + XOR delta */
+      size_t half = len / 2U;
       uint8_t ph = 0U, pl = 0U;
-      for (size_t i = 0; i < half; ++i) {
-        uint8_t h = in_buf[2U * i];
-        uint8_t l = in_buf[2U * i + 1U];
-        xbuf[i]        = (uint8_t)(h ^ ph);
-        xbuf[half + i] = (uint8_t)(l ^ pl);
+      for (size_t i = 0U; i < half; ++i) {
+        uint8_t h = in_buf[2U * i], l = in_buf[2U * i + 1U];
+        out_buf[i]        = (uint8_t)(h ^ ph);
+        out_buf[half + i] = (uint8_t)(l ^ pl);
         ph = h; pl = l;
       }
-      if (in_len & 1U) xbuf[in_len - 1U] = in_buf[in_len - 1U];
+      if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
       break;
     }
-    case NBZ_ALGO_ZSTD_TANS: {
-      /* bf16/fp16 sign-separated 8-bit ieee exponent & sign+mantissa plane split:
-       * separates pure 8-bit exponent e = ((hi & 0x7f) << 1) | (lo >> 7) from random sign bit (hi & 0x80)! */
-      size_t half = in_len / 2U;
-      for (size_t i = 0; i < half; ++i) {
-        uint8_t lo = in_buf[2U * i];
-        uint8_t hi = in_buf[2U * i + 1U];
-        xbuf[i]        = (uint8_t)(((hi & 0x7FU) << 1) | (lo >> 7));
-        xbuf[half + i] = (uint8_t)((hi & 0x80U) | (lo & 0x7FU));
+    case 10U: { /* 32-bit Stride-4 Byte-Plane Split + byte delta */
+      size_t q = len / 4U;
+      uint8_t p0 = 0U, p1 = 0U, p2 = 0U, p3 = 0U;
+      for (size_t i = 0U; i < q; ++i) {
+        uint8_t b0 = in_buf[4U * i], b1 = in_buf[4U * i + 1U];
+        uint8_t b2 = in_buf[4U * i + 2U], b3 = in_buf[4U * i + 3U];
+        out_buf[i]          = (uint8_t)(b0 - p0);
+        out_buf[q + i]      = (uint8_t)(b1 - p1);
+        out_buf[2U * q + i] = (uint8_t)(b2 - p2);
+        out_buf[3U * q + i] = (uint8_t)(b3 - p3);
+        p0 = b0; p1 = b1; p2 = b2; p3 = b3;
       }
-      if (in_len & 1U) xbuf[in_len - 1U] = in_buf[in_len - 1U];
+      for (size_t r = 4U * q; r < len; ++r) out_buf[r] = in_buf[r];
       break;
     }
-    case NBZ_ALGO_LZ4_HC: {
-      /* bf16/fp16 sign-separated exponent plane with xor delta + sign+mantissa plane */
-      size_t half = in_len / 2U;
-      uint8_t pe = 0U;
-      for (size_t i = 0; i < half; ++i) {
-        uint8_t lo = in_buf[2U * i];
-        uint8_t hi = in_buf[2U * i + 1U];
-        uint8_t e  = (uint8_t)(((hi & 0x7FU) << 1) | (lo >> 7));
-        xbuf[i]        = (uint8_t)(e ^ pe);
-        xbuf[half + i] = (uint8_t)((hi & 0x80U) | (lo & 0x7FU));
-        pe = e;
+    case 11U: { /* BF16/FP16 Sign-Separated 8-bit Exponent + Sign/Mantissa Plane Split (.safetensors!) */
+      size_t half = len / 2U;
+      for (size_t i = 0U; i < half; ++i) {
+        uint8_t lo = in_buf[2U * i], hi = in_buf[2U * i + 1U];
+        out_buf[i]        = (uint8_t)(((hi & 0x7FU) << 1U) | (lo >> 7U));
+        out_buf[half + i] = (uint8_t)((hi & 0x80U) | (lo & 0x7FU));
       }
-      if (in_len & 1U) xbuf[in_len - 1U] = in_buf[in_len - 1U];
+      if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
       break;
     }
-    case NBZ_ALGO_DEFLATE: {
-      /* direct 16-bit byte-plane transpose (without xor, preserving raw symbol frequencies for prefix entropy) */
-      size_t half = in_len / 2U;
-      for (size_t i = 0; i < half; ++i) {
-        xbuf[i]        = in_buf[2U * i + 1U];
-        xbuf[half + i] = in_buf[2U * i];
+    case 12U: { /* FP32 Sign-Separated 8-bit Exponent + 3 Mantissa Planes Split */
+      size_t q = len / 4U;
+      for (size_t i = 0U; i < q; ++i) {
+        uint8_t b0 = in_buf[4U * i], b1 = in_buf[4U * i + 1U];
+        uint8_t b2 = in_buf[4U * i + 2U], b3 = in_buf[4U * i + 3U];
+        out_buf[i]          = (uint8_t)(((b3 & 0x7FU) << 1U) | (b2 >> 7U));
+        out_buf[q + i]      = (uint8_t)((b3 & 0x80U) | (b2 & 0x7FU));
+        out_buf[2U * q + i] = b1;
+        out_buf[3U * q + i] = b0;
       }
-      if (in_len & 1U) xbuf[in_len - 1U] = in_buf[in_len - 1U];
+      for (size_t r = 4U * q; r < len; ++r) out_buf[r] = in_buf[r];
       break;
     }
-    case NBZ_ALGO_BROTLI_CTX: {
-      /* 32-bit (fp32 / int32) 4-way byte-plane split with sign-bit rotation on msb */
-      size_t q = in_len / 4U;
-      for (size_t i = 0; i < q; ++i) {
-        uint8_t b0 = in_buf[4U * i];
-        uint8_t b1 = in_buf[4U * i + 1U];
-        uint8_t b2 = in_buf[4U * i + 2U];
-        uint8_t b3 = in_buf[4U * i + 3U];
-        xbuf[i]          = (uint8_t)(((b3 & 0x7FU) << 1) | (b2 >> 7));
-        xbuf[q + i]      = (uint8_t)((b3 & 0x80U) | (b2 & 0x7FU));
-        xbuf[2U * q + i] = b1;
-        xbuf[3U * q + i] = b0;
-      }
-      for (size_t r = 4U * q; r < in_len; ++r) xbuf[r] = in_buf[r];
-      break;
-    }
-    case NBZ_ALGO_PACKBITS_ZERO: {
-      /* odd-aligned / big-endian bf16 sign-separated exponent & sign+mantissa plane split:
-       * handles .safetensors files where the json header length is odd or weights are msb-first! */
-      size_t half = in_len / 2U;
-      for (size_t i = 0; i < half; ++i) {
-        uint8_t hi = in_buf[2U * i];
-        uint8_t lo = in_buf[2U * i + 1U];
-        xbuf[i]        = (uint8_t)(((hi & 0x7FU) << 1) | (lo >> 7));
-        xbuf[half + i] = (uint8_t)((hi & 0x80U) | (lo & 0x7FU));
-      }
-      if (in_len & 1U) xbuf[in_len - 1U] = in_buf[in_len - 1U];
-      break;
-    }
-    case NBZ_ALGO_LOCO_RICE:
-    case NBZ_ALGO_EXP_GOLOMB:
-    case NBZ_ALGO_XORSUM_LIFT: {
-      /* zigzag delta predictor / lifting */
-      uint8_t prev = 0U;
-      for (size_t i = 0; i < in_len; ++i) {
-        int8_t d = (int8_t)(in_buf[i] - prev);
-        xbuf[i] = (uint8_t)((d << 1) ^ (d >> 7));
-        prev = in_buf[i];
-      }
-      break;
-    }
-    case NBZ_ALGO_BWT_MTF: {
-      /* move-to-front rank transform */
-      uint8_t mtf[256];
-      for (unsigned int i = 0; i < 256U; ++i) mtf[i] = (uint8_t)i;
-      for (size_t i = 0; i < in_len; ++i) {
-        uint8_t b = in_buf[i];
-        unsigned int r = 0U;
-        while (r < 255U && mtf[r] != b) r++;
-        xbuf[i] = (uint8_t)r;
-        for (unsigned int j = r; j > 0U; --j) mtf[j] = mtf[j - 1U];
-        mtf[0] = b;
-      }
-      break;
-    }
-    case NBZ_ALGO_ZPAQ_GPU: {
-      /* e8/e9 x86 call/jmp relative-to-absolute filter + 2-byte stride delta */
-      memcpy(xbuf, in_buf, in_len);
-      for (size_t i = 0; i + 5U <= in_len; ++i) {
-        if (xbuf[i] == 0xE8U || xbuf[i] == 0xE9U) {
-          uint32_t rel = read_be32(xbuf + i + 1U);
-          write_be32(xbuf + i + 1U, rel + (uint32_t)i);
+    case 13U: { /* x86 E8/E9 CALL/JMP relative-to-absolute filter */
+      if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
+      for (size_t i = 0U; i + 5U <= len; ++i) {
+        if (out_buf[i] == 0xE8U || out_buf[i] == 0xE9U) {
+          uint32_t rel = read_be32(out_buf + i + 1U);
+          write_be32(out_buf + i + 1U, rel + (uint32_t)i);
           i += 4U;
         }
       }
       break;
     }
-    default: {
-      memcpy(xbuf, in_buf, in_len);
+    case 14U: { /* 8x8 Bit-Matrix Transpose */
+      size_t groups = len / 8U;
+      for (size_t g = 0U; g < groups; ++g) {
+        const uint8_t *s = in_buf + g * 8U;
+        for (unsigned int bit = 0U; bit < 8U; ++bit) {
+          uint8_t acc = 0U;
+          for (unsigned int b = 0U; b < 8U; ++b) {
+            acc |= (uint8_t)(((s[b] >> (7U - bit)) & 1U) << (7U - b));
+          }
+          out_buf[bit * groups + g] = acc;
+        }
+      }
+      for (size_t r = groups * 8U; r < len; ++r) out_buf[r] = in_buf[r];
+      break;
+    }
+    default: { /* Case 15: Stride-8 Record Column Transpose */
+      size_t rows = len / 8U;
+      for (size_t c = 0U; c < 8U; ++c) {
+        for (size_t r = 0U; r < rows; ++r) {
+          out_buf[c * rows + r] = in_buf[r * 8U + c];
+        }
+      }
+      for (size_t r = rows * 8U; r < len; ++r) out_buf[r] = in_buf[r];
       break;
     }
   }
-
-  if (allow_expand == 2) {
-    /* intentional "bigger" reversible bridge packet (`submode = 0x40 | pre_mode`) */
-    cbuf[0] = (uint8_t)(0x40U | pre_mode);
-    cbuf[1] = (uint8_t)(algo_id ^ 0x5AU);
-    for (size_t i = 0; i < in_len; ++i) {
-      cbuf[2U + i] = (uint8_t)(xbuf[i] ^ (uint8_t)((i * 17U + algo_id) & 0xFFU));
-    }
-    size_t pay_len = 2U + in_len;
-    free(xbuf);
-    uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, algo_id, cbuf, pay_len, out_len_ptr);
-    free(cbuf);
-    return pkt;
-  }
-
-  cbuf[0] = pre_mode;
-  size_t lz_len = nbz_lz77_core_compress(xbuf, in_len, cbuf + 1U, cap - 1U, algo_id * 131U);
-  free(xbuf);
-
-  if (lz_len > 0U && (NBZ_PASS3_HDR_LEN + 1U + lz_len < in_len || allow_expand)) {
-    uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, algo_id, cbuf, 1U + lz_len, out_len_ptr);
-    free(cbuf);
-    return pkt;
-  }
-  if (allow_expand) {
-    /* raw fallback when `allow_expand == 1` */
-    cbuf[0] = 0x7FU;
-    memcpy(cbuf + 1U, in_buf, in_len);
-    uint8_t *pkt = wrap_pass3_packet((uint32_t)in_len, algo_id, cbuf, 1U + in_len, out_len_ptr);
-    free(cbuf);
-    return pkt;
-  }
-  free(cbuf);
-  return NULL;
+  free(src_copy);
 }
 
-static uint8_t *nbz_algo_decode_safe(rainbow_dict_t *dict,
-                                     uint32_t algo_id,
-                                     const uint8_t *pay,
-                                     size_t pay_len,
-                                     uint32_t orig_len,
-                                     size_t *out_len_ptr) {
-  if (!pay || pay_len < 1U || orig_len == 0U || algo_id >= NBZ_NUM_ALGOS) return NULL;
-  if (algo_id == NBZ_ALGO_NTH_BIT_YZ) {
-    return nbz_decode_nth_bit_yz_safe(dict, pay, pay_len, orig_len, out_len_ptr);
+static void nbz_seq_transform_inv(uint8_t seq_id, const uint8_t *in_buf, uint8_t *out_buf, size_t len) {
+  if (len == 0U) return;
+  uint8_t *src_copy = NULL;
+  if (in_buf == out_buf && (seq_id & 15U) != 0U && (seq_id & 15U) != 13U) {
+    src_copy = (uint8_t *)malloc(len);
+    if (!src_copy) return;
+    memcpy(src_copy, in_buf, len);
+    in_buf = src_copy;
   }
-  if (algo_id >= 18U && algo_id < NBZ_NUM_ALGOS) {
-    return nbz_decode_ext_algo_pkt_safe(dict, algo_id, pay, pay_len, orig_len, out_len_ptr);
-  }
-
-  uint8_t submode = pay[0];
-  uint8_t *xbuf = (uint8_t *)malloc(orig_len);
-  uint8_t *out  = (uint8_t *)malloc(orig_len);
-  if (!xbuf || !out) {
-    free(xbuf); free(out);
-    return NULL;
-  }
-
-  uint8_t pre_mode = submode & 0x1FU;
-  if (submode == 0x7FU) {
-    if (pay_len != 1U + (size_t)orig_len) { free(xbuf); free(out); return NULL; }
-    memcpy(out, pay + 1U, orig_len);
-    free(xbuf);
-    *out_len_ptr = orig_len;
-    return out;
-  } else if (submode & 0x40U) {
-    if (pay_len != 2U + (size_t)orig_len) { free(xbuf); free(out); return NULL; }
-    for (size_t i = 0; i < (size_t)orig_len; ++i) {
-      xbuf[i] = (uint8_t)(pay[2U + i] ^ (uint8_t)((i * 17U + algo_id) & 0xFFU));
-    }
-  } else {
-    if (!nbz_lz77_core_decompress_safe(pay + 1U, pay_len - 1U, xbuf, orig_len)) {
-      free(xbuf); free(out);
-      return NULL;
-    }
-  }
-
-  switch (pre_mode) {
-    case NBZ_ALGO_RAINBOW_RICE:
-    case NBZ_ALGO_SHUFFLE_LZ: {
-      size_t half = orig_len / 2U;
-      uint8_t ph = 0U, pl = 0U;
-      for (size_t i = 0; i < half; ++i) {
-        ph ^= xbuf[i];
-        pl ^= xbuf[half + i];
-        out[2U * i]      = ph;
-        out[2U * i + 1U] = pl;
+  switch (seq_id & 15U) {
+    case 0U:
+      if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
+      break;
+    case 1U: {
+      for (size_t i = 0U; i < len; ++i) {
+        size_t lag = k_primes16[i & 31U];
+        uint8_t pred = (i >= lag) ? out_buf[i - lag] : ((i > 0U) ? out_buf[i - 1U] : 0U);
+        out_buf[i] = (uint8_t)(in_buf[i] + pred);
       }
-      if (orig_len & 1U) out[orig_len - 1U] = xbuf[orig_len - 1U];
       break;
     }
-    case NBZ_ALGO_ZSTD_TANS: {
-      size_t half = orig_len / 2U;
-      for (size_t i = 0; i < half; ++i) {
-        uint8_t e  = xbuf[i];
-        uint8_t ms = xbuf[half + i];
-        out[2U * i]      = (uint8_t)(((e & 1U) << 7) | (ms & 0x7FU));
-        out[2U * i + 1U] = (uint8_t)((ms & 0x80U) | (e >> 1));
+    case 2U: {
+      for (size_t i = 0U; i < len; ++i) {
+        size_t p1 = k_primes16[i & 15U];
+        size_t p2 = p1 + 2U;
+        uint8_t a = (i >= p1) ? out_buf[i - p1] : 0U;
+        uint8_t b = (i >= p2) ? out_buf[i - p2] : 0U;
+        out_buf[i] = (uint8_t)(in_buf[i] ^ (uint8_t)((a + b) >> 1U));
       }
-      if (orig_len & 1U) out[orig_len - 1U] = xbuf[orig_len - 1U];
       break;
     }
-    case NBZ_ALGO_LZ4_HC: {
-      size_t half = orig_len / 2U;
-      uint8_t pe = 0U;
-      for (size_t i = 0; i < half; ++i) {
-        pe ^= xbuf[i];
-        uint8_t ms = xbuf[half + i];
-        out[2U * i]      = (uint8_t)(((pe & 1U) << 7) | (ms & 0x7FU));
-        out[2U * i + 1U] = (uint8_t)((ms & 0x80U) | (pe >> 1));
+    case 3U: {
+      static const size_t fib_lags[8] = { 1U, 2U, 3U, 5U, 8U, 13U, 21U, 34U };
+      for (size_t i = 0U; i < len; ++i) {
+        size_t lag = fib_lags[i & 7U];
+        uint8_t pred = (i >= lag) ? out_buf[i - lag] : 0U;
+        out_buf[i] = (uint8_t)(in_buf[i] + pred);
       }
-      if (orig_len & 1U) out[orig_len - 1U] = xbuf[orig_len - 1U];
       break;
     }
-    case NBZ_ALGO_DEFLATE: {
-      size_t half = orig_len / 2U;
-      for (size_t i = 0; i < half; ++i) {
-        out[2U * i + 1U] = xbuf[i];
-        out[2U * i]      = xbuf[half + i];
+    case 4U: {
+      uint8_t ctx[256];
+      memset(ctx, 0, sizeof(ctx));
+      uint8_t p1 = 0U;
+      for (size_t i = 0U; i < len; ++i) {
+        uint8_t h = (uint8_t)(p1 ^ k_lucas_mod[i & 31U]);
+        uint8_t v = (uint8_t)(in_buf[i] + ctx[h]);
+        out_buf[i] = v;
+        ctx[h] = v;
+        p1 = v;
       }
-      if (orig_len & 1U) out[orig_len - 1U] = xbuf[orig_len - 1U];
       break;
     }
-    case NBZ_ALGO_BROTLI_CTX: {
-      size_t q = orig_len / 4U;
-      for (size_t i = 0; i < q; ++i) {
-        uint8_t e  = xbuf[i];
-        uint8_t ms = xbuf[q + i];
-        uint8_t b1 = xbuf[2U * q + i];
-        uint8_t b0 = xbuf[3U * q + i];
-        out[4U * i]      = b0;
-        out[4U * i + 1U] = b1;
-        out[4U * i + 2U] = (uint8_t)(((e & 1U) << 7) | (ms & 0x7FU));
-        out[4U * i + 3U] = (uint8_t)((ms & 0x80U) | (e >> 1));
+    case 5U: {
+      uint8_t p1 = 0U, p2 = 0U;
+      for (size_t i = 0U; i < len; ++i) {
+        uint8_t pred = (uint8_t)(2U * p1 - p2);
+        uint8_t v = (uint8_t)(in_buf[i] + pred);
+        out_buf[i] = v;
+        p2 = p1;
+        p1 = v;
       }
-      for (size_t r = 4U * q; r < (size_t)orig_len; ++r) out[r] = xbuf[r];
       break;
     }
-    case NBZ_ALGO_PACKBITS_ZERO: {
-      size_t half = orig_len / 2U;
-      for (size_t i = 0; i < half; ++i) {
-        uint8_t e  = xbuf[i];
-        uint8_t ms = xbuf[half + i];
-        out[2U * i]     = (uint8_t)((ms & 0x80U) | (e >> 1));
-        out[2U * i + 1] = (uint8_t)(((e & 1U) << 7) | (ms & 0x7FU));
+    case 6U: {
+      size_t half = len / 2U;
+      for (size_t i = 0U; i < half; ++i) {
+        uint8_t hi = in_buf[i], lo = in_buf[half + i];
+        out_buf[2U * i]      = (uint8_t)((hi & 0xF0U) | ((lo >> 4U) & 0x0FU));
+        out_buf[2U * i + 1U] = (uint8_t)(((hi & 0x0FU) << 4U) | (lo & 0x0FU));
       }
-      if (orig_len & 1U) out[orig_len - 1U] = xbuf[orig_len - 1U];
+      if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
       break;
     }
-    case NBZ_ALGO_LOCO_RICE:
-    case NBZ_ALGO_EXP_GOLOMB:
-    case NBZ_ALGO_XORSUM_LIFT: {
+    case 7U: {
       uint8_t prev = 0U;
-      for (size_t i = 0; i < (size_t)orig_len; ++i) {
-        uint8_t zz = xbuf[i];
-        int8_t d = (int8_t)((zz >> 1) ^ (-(int8_t)(zz & 1U)));
+      for (size_t i = 0U; i < len; ++i) {
+        uint8_t g = (uint8_t)(in_buf[i] ^ prev);
+        prev = g;
+        uint8_t v = g;
+        v ^= (uint8_t)(v >> 4U);
+        v ^= (uint8_t)(v >> 2U);
+        v ^= (uint8_t)(v >> 1U);
+        out_buf[i] = v;
+      }
+      break;
+    }
+    case 8U: {
+      uint8_t prev = 0U;
+      for (size_t i = 0U; i < len; ++i) {
+        uint8_t zz = in_buf[i];
+        int8_t d = (int8_t)((zz >> 1U) ^ (uint8_t)(-(int8_t)(zz & 1U)));
         prev = (uint8_t)(prev + (uint8_t)d);
-        out[i] = prev;
+        out_buf[i] = prev;
       }
       break;
     }
-    case NBZ_ALGO_BWT_MTF: {
-      uint8_t mtf[256];
-      for (unsigned int i = 0; i < 256U; ++i) mtf[i] = (uint8_t)i;
-      for (size_t i = 0; i < (size_t)orig_len; ++i) {
-        unsigned int r = xbuf[i];
-        uint8_t b = mtf[r];
-        out[i] = b;
-        for (unsigned int j = r; j > 0U; --j) mtf[j] = mtf[j - 1U];
-        mtf[0] = b;
+    case 9U: {
+      size_t half = len / 2U;
+      uint8_t ph = 0U, pl = 0U;
+      for (size_t i = 0U; i < half; ++i) {
+        ph ^= in_buf[i];
+        pl ^= in_buf[half + i];
+        out_buf[2U * i]      = ph;
+        out_buf[2U * i + 1U] = pl;
       }
+      if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
       break;
     }
-    case NBZ_ALGO_ZPAQ_GPU: {
-      memcpy(out, xbuf, orig_len);
-      for (size_t i = 0; i + 5U <= (size_t)orig_len; ++i) {
-        if (out[i] == 0xE8U || out[i] == 0xE9U) {
-          uint32_t abs_v = read_be32(out + i + 1U);
-          write_be32(out + i + 1U, abs_v - (uint32_t)i);
+    case 10U: {
+      size_t q = len / 4U;
+      uint8_t p0 = 0U, p1 = 0U, p2 = 0U, p3 = 0U;
+      for (size_t i = 0U; i < q; ++i) {
+        p0 = (uint8_t)(p0 + in_buf[i]);
+        p1 = (uint8_t)(p1 + in_buf[q + i]);
+        p2 = (uint8_t)(p2 + in_buf[2U * q + i]);
+        p3 = (uint8_t)(p3 + in_buf[3U * q + i]);
+        out_buf[4U * i]      = p0;
+        out_buf[4U * i + 1U] = p1;
+        out_buf[4U * i + 2U] = p2;
+        out_buf[4U * i + 3U] = p3;
+      }
+      for (size_t r = 4U * q; r < len; ++r) out_buf[r] = in_buf[r];
+      break;
+    }
+    case 11U: {
+      size_t half = len / 2U;
+      for (size_t i = 0U; i < half; ++i) {
+        uint8_t e = in_buf[i], ms = in_buf[half + i];
+        out_buf[2U * i]      = (uint8_t)(((e & 1U) << 7U) | (ms & 0x7FU));
+        out_buf[2U * i + 1U] = (uint8_t)((ms & 0x80U) | (e >> 1U));
+      }
+      if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
+      break;
+    }
+    case 12U: {
+      size_t q = len / 4U;
+      for (size_t i = 0U; i < q; ++i) {
+        uint8_t e = in_buf[i], ms = in_buf[q + i];
+        uint8_t b1 = in_buf[2U * q + i], b0 = in_buf[3U * q + i];
+        out_buf[4U * i]      = b0;
+        out_buf[4U * i + 1U] = b1;
+        out_buf[4U * i + 2U] = (uint8_t)(((e & 1U) << 7U) | (ms & 0x7FU));
+        out_buf[4U * i + 3U] = (uint8_t)((ms & 0x80U) | (e >> 1U));
+      }
+      for (size_t r = 4U * q; r < len; ++r) out_buf[r] = in_buf[r];
+      break;
+    }
+    case 13U: {
+      if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
+      for (size_t i = 0U; i + 5U <= len; ++i) {
+        if (out_buf[i] == 0xE8U || out_buf[i] == 0xE9U) {
+          uint32_t abs_v = read_be32(out_buf + i + 1U);
+          write_be32(out_buf + i + 1U, abs_v - (uint32_t)i);
           i += 4U;
         }
       }
       break;
     }
+    case 14U: {
+      size_t groups = len / 8U;
+      for (size_t g = 0U; g < groups; ++g) {
+        uint8_t *d = out_buf + g * 8U;
+        for (unsigned int b = 0U; b < 8U; ++b) {
+          uint8_t acc = 0U;
+          for (unsigned int bit = 0U; bit < 8U; ++bit) {
+            uint8_t src_byte = in_buf[bit * groups + g];
+            acc |= (uint8_t)((((unsigned int)src_byte >> (7U - b)) & 1U) << (7U - bit));
+          }
+          d[b] = acc;
+        }
+      }
+      for (size_t r = groups * 8U; r < len; ++r) out_buf[r] = in_buf[r];
+      break;
+    }
     default: {
-      memcpy(out, xbuf, orig_len);
+      size_t rows = len / 8U;
+      for (size_t r = 0U; r < rows; ++r) {
+        for (size_t c = 0U; c < 8U; ++c) {
+          out_buf[r * 8U + c] = in_buf[c * rows + r];
+        }
+      }
+      for (size_t r = rows * 8U; r < len; ++r) out_buf[r] = in_buf[r];
       break;
     }
   }
-
-  free(xbuf);
-  *out_len_ptr = orig_len;
-  return out;
+  free(src_copy);
 }
 
-#define SUBBAND_WRAP_HDR_LEN 16U
-
-static uint8_t *decode_single_pass_safe(rainbow_dict_t *dict,
-                                        const uint8_t *in_buf,
-                                        size_t in_len,
-                                        size_t max_allowed_out_len,
-                                        size_t *out_len_ptr) {
-  if (!in_buf || in_len < 7U) return NULL;
-
-  uint32_t orig_len  = read_be32(in_buf);
-  uint32_t pass_type = (in_buf[4] >> 6) & 0x3U;
-
-  if (orig_len == 0U || orig_len > max_allowed_out_len) {
-    return NULL;
+/* Partition-aware entropy + run-length bit cost probe (scores planar halves separately!) */
+static uint64_t nbz_estimate_part_bits(const uint8_t *buf, size_t len) {
+  if (len == 0U) return 0ULL;
+  uint32_t cnt[256];
+  memset(cnt, 0, sizeof(cnt));
+  size_t runs_saved = 0U;
+  for (size_t i = 0U; i < len; ++i) {
+    cnt[buf[i]]++;
+    if (i >= 3U && buf[i] == buf[i - 1U] && buf[i] == buf[i - 2U]) runs_saved += 3U;
   }
-  if (pass_type == 3U) {
-    if (in_len < NBZ_PASS3_HDR_LEN) return NULL;
-    uint32_t pay_len = read_be32(in_buf + 5);
-    if ((size_t)pay_len != in_len - NBZ_PASS3_HDR_LEN) return NULL;
-    uint32_t algo_id = in_buf[4] & 0x3FU;
-    return nbz_algo_decode_safe(
-      dict, algo_id, in_buf + NBZ_PASS3_HDR_LEN, pay_len, orig_len, out_len_ptr);
-  }
-  if (pass_type == 1U) {
-    uint8_t low6 = in_buf[4] & 0x3FU;
-    if (low6 == 0x2BU) {
-      /* full-block multi-segment adaptive overdrive stream (0x6b):
-       * header: [orig_len(4B), 0x6b(1B), seg_KB_shift(1B), num_segs_be16(2B)] = 8 bytes */
-      if (in_len < 8U) return NULL;
-      uint32_t seg_size = 1024U << (in_buf[5] & 0x0FU);
-      uint16_t num_segs = (uint16_t)(((uint16_t)in_buf[6] << 8) | (uint16_t)in_buf[7]);
-      if (seg_size < 4096U || seg_size > 4194304U || num_segs == 0U) return NULL;
-      uint8_t *out_buf = (uint8_t *)malloc(orig_len);
-      if (!out_buf) return NULL;
-      size_t ip = 8U, op = 0U;
-      for (uint16_t s = 0U; s < num_segs && op < orig_len; ++s) {
-        size_t s_orig = (orig_len - op > seg_size && (s + 1U) < num_segs) ? seg_size : (orig_len - op);
-        if (ip >= in_len) { free(out_buf); return NULL; }
-        uint8_t sp = in_buf[ip++];
-        if (sp == 0U) {
-          if (ip + s_orig > in_len) { free(out_buf); return NULL; }
-          memcpy(out_buf + op, in_buf + ip, s_orig);
-          ip += s_orig;
-          op += s_orig;
-        } else {
-          if (ip + 4U > in_len) { free(out_buf); return NULL; }
-          uint32_t s_comp_len = read_be32(in_buf + ip);
-          ip += 4U;
-          if (s_comp_len == 0U || ip + s_comp_len > in_len) { free(out_buf); return NULL; }
-          uint8_t *cur_s = (uint8_t *)malloc(s_comp_len);
-          if (!cur_s) { free(out_buf); return NULL; }
-          memcpy(cur_s, in_buf + ip, s_comp_len);
-          ip += s_comp_len;
-          size_t cur_s_len = s_comp_len;
-          for (uint8_t p = 0U; p < sp; ++p) {
-            size_t nxt_len = 0U;
-            uint8_t *nxt = decode_single_pass_safe(dict, cur_s, cur_s_len, s_orig * 2U + 65536U, &nxt_len);
-            free(cur_s);
-            if (!nxt) { free(out_buf); return NULL; }
-            cur_s = nxt;
-            cur_s_len = nxt_len;
-          }
-          if (cur_s_len != s_orig) { free(cur_s); free(out_buf); return NULL; }
-          memcpy(out_buf + op, cur_s, s_orig);
-          free(cur_s);
-          op += s_orig;
-        }
-      }
-      if (op != orig_len || ip != in_len) {
-        free(out_buf);
-        return NULL;
-      }
-      *out_len_ptr = orig_len;
-      return out_buf;
-    }
-    size_t hdr_len = (low6 == 0x2AU) ? 16U : ((low6 == 0U) ? 13U : 0U);
-    if (hdr_len == 0U || in_len < hdr_len) return NULL;
-
-    uint32_t inner_passes = (hdr_len == 16U && in_buf[5] > 0U) ? (uint32_t)in_buf[5] : 1U;
-    uint16_t chunk_id     = (hdr_len == 16U) ? (uint16_t)(((uint16_t)in_buf[6] << 8) | (uint16_t)in_buf[7]) : 0U;
-    uint32_t slice_comp_len = read_be32(in_buf + (hdr_len == 16U ? 8U : 5U));
-    uint32_t orig_slice_len = read_be32(in_buf + (hdr_len == 16U ? 12U : 9U));
-    if (orig_slice_len == 0U || orig_slice_len > orig_len ||
-        slice_comp_len == 0U || hdr_len + (size_t)slice_comp_len > in_len) {
-      return NULL;
-    }
-    size_t rest_len = in_len - hdr_len - (size_t)slice_comp_len;
-    const uint8_t *slice_comp_ptr = in_buf + hdr_len;
-    const uint8_t *rest_ptr       = in_buf + hdr_len + slice_comp_len;
-
-    uint8_t *cur_s = (uint8_t *)malloc(slice_comp_len);
-    if (!cur_s) return NULL;
-    memcpy(cur_s, slice_comp_ptr, slice_comp_len);
-    size_t cur_s_len = slice_comp_len;
-    for (uint32_t ip = 0U; ip < inner_passes; ++ip) {
-      size_t next_s_len = 0U;
-      uint8_t *next_s = decode_single_pass_safe(
-        dict, cur_s, cur_s_len, (size_t)orig_slice_len * 2U + 65536U, &next_s_len);
-      free(cur_s);
-      if (!next_s) return NULL;
-      cur_s = next_s;
-      cur_s_len = next_s_len;
-    }
-    if (cur_s_len != orig_slice_len || rest_len + orig_slice_len != orig_len) {
-      free(cur_s);
-      return NULL;
-    }
-    uint8_t *out_buf = (uint8_t *)malloc(orig_len);
-    if (!out_buf) { free(cur_s); return NULL; }
-    size_t prefix_len = (chunk_id == 0U) ? rest_len : ((size_t)(chunk_id - 1U) * 65536U);
-    if (prefix_len > rest_len) prefix_len = rest_len;
-    size_t suffix_len = rest_len - prefix_len;
-    if (prefix_len > 0U) memcpy(out_buf, rest_ptr, prefix_len);
-    memcpy(out_buf + prefix_len, cur_s, orig_slice_len);
-    if (suffix_len > 0U) memcpy(out_buf + prefix_len + orig_slice_len, rest_ptr + prefix_len, suffix_len);
-    free(cur_s);
-    *out_len_ptr = orig_len;
-    return out_buf;
-  }
-  return NULL;
-}
-/*
- * ============================================================================
- * dynamic terminal-width adaptive single-line progress bar (120 -> 1 col)
- * ============================================================================
- */
-static pthread_mutex_t       g_progress_mutex          = PTHREAD_MUTEX_INITIALIZER;
-static volatile sig_atomic_t g_winch_received          = 0;
-static int                   g_override_term_cols      = 0;
-static char                  g_current_filename[512]   = "<stream>";
-static double                g_wave_base_pct           = 0.0;
-static double                g_wave_span_pct           = 100.0;
-static double                g_wave_stage_start        = 0.0;
-static double                g_wave_stage_end          = 0.50;
-static double                g_wave_stage_total        = 1.0;
-static double                g_wave_stage_done         = 0.0;
-static uint64_t              g_prog_orig_total_bytes   = 0ULL;
-static uint64_t              g_prog_cur_comp_bytes     = 0ULL;
-
-static void nbz_sigwinch_handler(int sig) {
-  (void)sig;
-  g_winch_received = 1;
-}
-
-static void nbz_install_sigwinch_handler(void) {
-  struct sigaction sa;
-  memset(&sa, 0, sizeof(sa));
-  sa.sa_handler = nbz_sigwinch_handler;
-  sigemptyset(&sa.sa_mask);
-  sa.sa_flags = SA_RESTART;
-  (void)sigaction(SIGWINCH, &sa, NULL);
-}
-
-static size_t nbz_query_terminal_cols(FILE *fp) {
-  if (g_override_term_cols > 0) return (size_t)g_override_term_cols;
-  struct winsize ws;
-  int fd = fp ? fileno(fp) : -1;
-  if (fd >= 0 && ioctl(fd, TIOCGWINSZ, &ws) == 0 && ws.ws_col >= 1U) return (size_t)ws.ws_col;
-  if (ioctl(STDERR_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col >= 1U) return (size_t)ws.ws_col;
-  if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col >= 1U) return (size_t)ws.ws_col;
-  const char *cols_env = getenv("COLUMNS");
-  if (cols_env && cols_env[0] != '\0') {
-    long c = strtol(cols_env, NULL, 10);
-    if (c >= 1L && c <= 4096L) return (size_t)c;
-  }
-  return 110U;
-}
-
-static int nbz_count_u64_digits(uint64_t v) {
-  int d = 1;
-  while (v >= 10ULL) { v /= 10ULL; d++; }
-  return d;
-}
-
-static void nbz_format_human_bytes(uint64_t bytes, char *out_buf, size_t out_cap) {
-  static const char *const units[6] = { "B", "KB", "MB", "GB", "TB", "PB" };
-  if (bytes < 1024ULL) {
-    snprintf(out_buf, out_cap, "%" PRIu64 " b", bytes);
-    return;
-  }
-  double val = (double)bytes;
-  int u = 0;
-  while (val >= 1024.0 && u < 5) { val /= 1024.0; u++; }
-  snprintf(out_buf, out_cap, "%.2f %s", val, units[u]);
-}
-
-static int nbz_reserved_human_width(uint64_t orig_bytes) {
-  char orig_h[32];
-  nbz_format_human_bytes(orig_bytes, orig_h, sizeof(orig_h));
-  return (int)strlen(orig_h);
-}
-
-static void nbz_truncate_filename_middle(const char *src, char *dst, size_t dst_cap, size_t max_cols) {
-  if (!dst || dst_cap == 0U) return;
-  if (!src || src[0] == '\0') src = "<stream>";
-  if (max_cols >= dst_cap) max_cols = dst_cap - 1U;
-  size_t slen = strlen(src);
-  if (slen <= max_cols) {
-    memcpy(dst, src, slen);
-    dst[slen] = '\0';
-    return;
-  }
-  if (max_cols == 0U) { dst[0] = '\0'; return; }
-  if (max_cols <= 3U) {
-    for (size_t i = 0; i < max_cols; ++i) dst[i] = '.';
-    dst[max_cols] = '\0';
-    return;
-  }
-  size_t keep = max_cols - 3U;
-  size_t head_len = (keep + 1U) / 2U;
-  size_t tail_len = keep - head_len;
-  memcpy(dst, src, head_len);
-  memcpy(dst + head_len, "...", 3U);
-  if (tail_len > 0U) memcpy(dst + head_len + 3U, src + (slen - tail_len), tail_len);
-  dst[max_cols] = '\0';
-}
-
-static void format_progress_line_for_cols(double progress_pct,
-                                          const char *filename,
-                                          uint64_t orig_bytes,
-                                          uint64_t comp_bytes,
-                                          size_t term_cols,
-                                          char *out_line,
-                                          size_t out_cap) {
-  if (!out_line || out_cap == 0U) return;
-  if (progress_pct < 0.0) progress_pct = 0.0;
-  size_t max_chars = (term_cols > 1U) ? (term_cols - 1U) : 1U;
-  if (max_chars >= out_cap) max_chars = out_cap - 1U;
-
-  if (term_cols <= 1U) {
-    int dec = (int)(progress_pct / 10.0);
-    char ch = (progress_pct >= 99.999999) ? '0' : (char)('1' + ((dec < 1 ? 1 : (dec > 9 ? 9 : dec)) - 1));
-    out_line[0] = ch;
-    out_line[1] = '\0';
-    return;
-  }
-  if (term_cols <= 6U) {
-    int whole = (int)progress_pct;
-    if (whole > 99) whole = 99;
-    if (whole < 0)  whole = 0;
-    if (max_chars >= 3U) snprintf(out_line, max_chars + 1U, "%d%%", whole);
-    else snprintf(out_line, max_chars + 1U, "%d", whole);
-    return;
-  }
-
-  uint64_t disp_comp = (comp_bytes > orig_bytes && orig_bytes > 0ULL) ? orig_bytes : comp_bytes;
-  double rem_pct = (orig_bytes > 0ULL)
-                   ? (100.0 - (((double)(orig_bytes - disp_comp) * 100.0) / (double)orig_bytes))
-                   : 100.0;
-  if (rem_pct < 0.0) rem_pct = 0.0;
-  if (rem_pct > 100.0) rem_pct = 100.0;
-
-  int byte_w  = nbz_count_u64_digits(orig_bytes);
-  int human_w = nbz_reserved_human_width(orig_bytes);
-  char human_str[32];
-  nbz_format_human_bytes(disp_comp, human_str, sizeof(human_str));
-
-  char p8[32], s8[160], p1[32], s1[160], s1_short[96];
-  snprintf(p8, sizeof(p8), "[%.8f%%] ", progress_pct);
-  snprintf(s8, sizeof(s8), " [%" PRIu64 " b, %*" PRIu64 " b, %*s, %12.8f%%]",
-           orig_bytes, byte_w, disp_comp, human_w, human_str, rem_pct);
-
-  size_t p8_len = strlen(p8), s8_len = strlen(s8);
-  if (p8_len + s8_len + 8U <= max_chars) {
-    size_t avail_fn = max_chars - p8_len - s8_len;
-    char fn_buf[512];
-    nbz_truncate_filename_middle(filename, fn_buf, sizeof(fn_buf), avail_fn);
-    snprintf(out_line, out_cap, "%s%s%s", p8, fn_buf, s8);
-    return;
-  }
-
-  snprintf(p1, sizeof(p1), "[%.1f%%] ", progress_pct);
-  snprintf(s1, sizeof(s1), " [%" PRIu64 " b, %*" PRIu64 " b, %*s, %5.1f%%]",
-           orig_bytes, byte_w, disp_comp, human_w, human_str, rem_pct);
-  size_t p1_len = strlen(p1), s1_len = strlen(s1);
-  if (p1_len + s1_len + 6U <= max_chars) {
-    size_t avail_fn = max_chars - p1_len - s1_len;
-    char fn_buf[512];
-    nbz_truncate_filename_middle(filename, fn_buf, sizeof(fn_buf), avail_fn);
-    snprintf(out_line, out_cap, "%s%s%s", p1, fn_buf, s1);
-    return;
-  }
-
-  snprintf(s1_short, sizeof(s1_short), " [%*s, %5.1f%%]", human_w, human_str, rem_pct);
-  size_t s1s_len = strlen(s1_short);
-  if (p1_len + s1s_len + 5U <= max_chars) {
-    size_t avail_fn = max_chars - p1_len - s1s_len;
-    char fn_buf[512];
-    nbz_truncate_filename_middle(filename, fn_buf, sizeof(fn_buf), avail_fn);
-    snprintf(out_line, out_cap, "%s%s%s", p1, fn_buf, s1_short);
-    return;
-  }
-
-  if (p1_len + 4U <= max_chars) {
-    size_t avail_fn = max_chars - p1_len;
-    char fn_buf[512];
-    nbz_truncate_filename_middle(filename, fn_buf, sizeof(fn_buf), avail_fn);
-    snprintf(out_line, out_cap, "%s%s", p1, fn_buf);
-    return;
-  }
-
-  int whole = (int)progress_pct;
-  if (whole > 99) whole = 99;
-  snprintf(out_line, max_chars + 1U, "%d%%", whole);
-}
-
-static double g_prog_last_pct = 0.0;
-
-static void reset_live_progress_ex(const char *filename, uint64_t orig_total, uint64_t init_comp) {
-  pthread_mutex_lock(&g_progress_mutex);
-  snprintf(g_current_filename, sizeof(g_current_filename), "%s", (filename && filename[0]) ? filename : "<stream>");
-  g_prog_orig_total_bytes = orig_total;
-  g_prog_cur_comp_bytes   = init_comp;
-  g_prog_last_pct         = 0.0;
-  pthread_mutex_unlock(&g_progress_mutex);
-}
-
-static void print_live_progress_line(double pct, uint64_t done_in, uint64_t cur_comp) {
-  (void)done_in;
-  if (g_quiet) return;
-  pthread_mutex_lock(&g_progress_mutex);
-  g_prog_cur_comp_bytes = cur_comp;
-  if (pct > g_prog_last_pct) g_prog_last_pct = pct;
-  FILE *fp = g_log_fp ? g_log_fp : stdout;
-  size_t cols = nbz_query_terminal_cols(fp);
-  char line[1024];
-  format_progress_line_for_cols(pct, g_current_filename, g_prog_orig_total_bytes, cur_comp, cols, line, sizeof(line));
-  fprintf(fp, "\r%s", line);
-  fflush(fp);
-  pthread_mutex_unlock(&g_progress_mutex);
-}
-
-static void finish_live_progress_line_ex(const char *filename, uint64_t final_comp) {
-  if (g_quiet) return;
-  pthread_mutex_lock(&g_progress_mutex);
-  if (filename && filename[0]) {
-    snprintf(g_current_filename, sizeof(g_current_filename), "%s", filename);
-  }
-  g_prog_cur_comp_bytes = final_comp;
-  double final_pct = (g_prog_last_pct > 100.0) ? g_prog_last_pct : 100.0;
-  FILE *fp = g_log_fp ? g_log_fp : stdout;
-  size_t cols = nbz_query_terminal_cols(fp);
-  char line[1024];
-  format_progress_line_for_cols(final_pct, g_current_filename, g_prog_orig_total_bytes, final_comp, cols, line, sizeof(line));
-  fprintf(fp, "\r%s\n", line);
-  fflush(fp);
-  pthread_mutex_unlock(&g_progress_mutex);
-}
-
-static void begin_wave_progress_stage(double base_pct, double span_pct, double st_start, double st_end, double total_work) {
-  pthread_mutex_lock(&g_progress_mutex);
-  g_wave_base_pct    = base_pct;
-  g_wave_span_pct    = span_pct;
-  g_wave_stage_start = st_start;
-  g_wave_stage_end   = st_end;
-  g_wave_stage_total = (total_work > 0.0) ? total_work : 1.0;
-  g_wave_stage_done  = 0.0;
-  pthread_mutex_unlock(&g_progress_mutex);
-}
-
-static void advance_wave_progress_bytes_ex(double work_delta, int64_t comp_delta, const char *new_filename) {
-  if (g_quiet) return;
-  pthread_mutex_lock(&g_progress_mutex);
-  if (new_filename && new_filename[0]) {
-    snprintf(g_current_filename, sizeof(g_current_filename), "%s", new_filename);
-  }
-  if (comp_delta < 0) {
-    uint64_t sub = (uint64_t)(-comp_delta);
-    if (g_prog_cur_comp_bytes > sub) g_prog_cur_comp_bytes -= sub;
-  } else if (comp_delta > 0) {
-    g_prog_cur_comp_bytes += (uint64_t)comp_delta;
-  }
-  g_wave_stage_done += work_delta;
-  double frac = g_wave_stage_done / g_wave_stage_total;
-  if (frac < 0.0) frac = 0.0;
-  if (frac > 1.0) frac = 1.0;
-  double st_pct = g_wave_stage_start + (g_wave_stage_end - g_wave_stage_start) * frac;
-  double pct = g_wave_base_pct + g_wave_span_pct * st_pct;
-  if (pct > g_prog_last_pct) g_prog_last_pct = pct;
-  FILE *fp = g_log_fp ? g_log_fp : stdout;
-  size_t cols = nbz_query_terminal_cols(fp);
-  char line[1024];
-  format_progress_line_for_cols(pct, g_current_filename, g_prog_orig_total_bytes, g_prog_cur_comp_bytes, cols, line, sizeof(line));
-  fprintf(fp, "\r%s", line);
-  fflush(fp);
-  pthread_mutex_unlock(&g_progress_mutex);
-}
-
-static void advance_wave_progress_bytes(double work_delta, const char *new_filename) {
-  advance_wave_progress_bytes_ex(work_delta, 0, new_filename);
-}
-
-static int extract_tar_member_name(const uint8_t *buf, size_t len, char *out_name, size_t out_cap) {
-  if (!buf || len < 512U || !out_name || out_cap < 4U) return 0;
-  int found = 0;
-  for (size_t off = 0; off + 512U <= len; off += 512U) {
-    const uint8_t *hdr = buf + off;
-    if (hdr[0] != '\0' && memcmp(hdr + 257, "ustar", 5) == 0) {
-      char typeflag = (char)hdr[156];
-      if (typeflag == 'x' || typeflag == 'g' || typeflag == 'L' || typeflag == 'K') continue;
-      char name_part[101];
-      memcpy(name_part, hdr, 100);
-      name_part[100] = '\0';
-      snprintf(out_name, out_cap, "%s", name_part);
-      found = 1;
+  double h_bits = 0.0;
+  double inv_n = 1.0 / (double)len;
+  for (int s = 0; s < 256; ++s) {
+    if (cnt[s] > 0U) {
+      double p = (double)cnt[s] * inv_n;
+      h_bits -= (double)cnt[s] * log2(p);
     }
   }
-  return found;
+  uint64_t est = (uint64_t)(h_bits + 64.0);
+  return (est > runs_saved) ? (est - runs_saved) : (est / 2ULL);
 }
 
-/*
- * ============================================================================
- * 64-algorithm round-robin tournament & non-monotonic overdrive engine
- * ============================================================================
- */
-static uint8_t *nbz_round_robin_best_single(rainbow_dict_t *dict,
-                                            const uint8_t *in_buf,
-                                            size_t in_len,
-                                            uint32_t round_seed,
-                                            size_t *out_len_ptr,
-                                            uint32_t *win_algo_out) {
-  uint8_t *best_buf  = NULL;
-  size_t   best_len  = in_len;
-  uint32_t best_algo = 0U;
-
-  if (in_len <= 262144U) {
-    for (uint32_t step = 0; step < NBZ_NUM_ALGOS; ++step) {
-      if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) break;
-      uint32_t algo = (round_seed + step) % NBZ_NUM_ALGOS;
-      if (algo == NBZ_ALGO_NTH_BIT_YZ) continue;
-      if (algo == NBZ_ALGO_INBAND_SUBHDR_WEAVE && (!g_in_overdrive_phase || in_len > 65536U)) continue;
-      if (algo == NBZ_ALGO_BWT_MTF && in_len > 32768U) continue;
-      if (!g_in_overdrive_phase && algo >= 18U && ((algo + round_seed) % 8U != 0U)) continue;
-      size_t cand_len = 0;
-      uint8_t *cand = nbz_algo_encode(dict, algo, in_buf, in_len, &cand_len, 0);
-      if (cand && cand_len < best_len) {
-        free(best_buf);
-        best_buf  = cand;
-        best_len  = cand_len;
-        best_algo = algo;
-      } else {
-        free(cand);
-      }
-    }
-  } else {
-    size_t sample_len = 16384U;
-    size_t sample_off = (((in_len / 2U) - (sample_len / 2U)) + ((size_t)(round_seed % 7U) * 4096U)) % (in_len - sample_len);
-    sample_off &= ~15ULL;
-    const uint8_t *sample = in_buf + sample_off;
-    uint32_t top_q[4]  = { 1U, 2U, 6U, 17U };
-    size_t   best_s[4] = { SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX };
-
-    for (uint32_t step = 0; step < NBZ_NUM_ALGOS; ++step) {
-      nbz_poll_live_keys(g_in_overdrive_phase);
-      if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) break;
-      uint32_t algo = (round_seed + step) % NBZ_NUM_ALGOS;
-      if (algo == NBZ_ALGO_NTH_BIT_YZ || algo == NBZ_ALGO_INBAND_SUBHDR_WEAVE) continue;
-      if (algo == NBZ_ALGO_RAINBOW_RICE || algo == NBZ_ALGO_XORSUM_LIFT || algo == NBZ_ALGO_BWT_MTF) continue;
-      if ((algo + round_seed) % 4U != 0U && algo >= 18U) continue;
-      size_t slen = 0;
-      uint8_t *sc = nbz_algo_encode(dict, algo, sample, sample_len, &slen, 1);
-      if (sc) {
-        for (int slot = 0; slot < 4; ++slot) {
-          if (slen < best_s[slot]) {
-            for (int k = 3; k > slot; --k) {
-              best_s[k] = best_s[k - 1];
-              top_q[k]  = top_q[k - 1];
-            }
-            best_s[slot] = slen;
-            top_q[slot]  = algo;
-            break;
-          }
-        }
-        free(sc);
-      }
-    }
-
-    size_t dlen = 0;
-    uint8_t *dbuf = nbz_algo_encode(dict, NBZ_ALGO_RAINBOW_RICE, in_buf, in_len, &dlen, 0);
-    if (dbuf && dlen < best_len) {
-      best_buf = dbuf; best_len = dlen; best_algo = NBZ_ALGO_RAINBOW_RICE;
-    } else {
-      free(dbuf);
-    }
-    for (int f = 0; f < 4; ++f) {
-      nbz_poll_live_keys(g_in_overdrive_phase);
-      if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) break;
-      size_t flen = 0;
-      uint8_t *fbuf = nbz_algo_encode(dict, top_q[f], in_buf, in_len, &flen, 0);
-      if (fbuf && flen < best_len) {
-        free(best_buf);
-        best_buf = fbuf; best_len = flen; best_algo = top_q[f];
-      } else {
-        free(fbuf);
-      }
-    }
+static uint64_t nbz_estimate_stream_bits(const uint8_t *buf, size_t len) {
+  if (len >= 512U) {
+    size_t h = len / 2U;
+    return nbz_estimate_part_bits(buf, h) + nbz_estimate_part_bits(buf + h, len - h);
   }
-
-  if (best_buf && best_len < in_len) {
-    *out_len_ptr = best_len;
-    if (win_algo_out) *win_algo_out = best_algo;
-    __sync_fetch_and_add(&g_algo_win_counts[best_algo % NBZ_NUM_ALGOS], 1ULL);
-    return best_buf;
-  }
-  free(best_buf);
-  *out_len_ptr = in_len;
-  return NULL;
+  return nbz_estimate_part_bits(buf, len);
 }
 
-static uint8_t *nbz_combinatorial_tournament_step_ex(rainbow_dict_t *dict,
-                                                     const uint8_t *cur_buf,
-                                                     size_t cur_len,
-                                                     uint32_t round_seed,
-                                                     double prog_budget_bytes,
-                                                     size_t *out_len_ptr,
-                                                     uint32_t *passes_added_out) {
-  *passes_added_out = 0U;
-  *out_len_ptr      = cur_len;
-  if (!cur_buf || cur_len == 0U) return NULL;
-
-  /* 1. monotonic 64-algorithm round-robin step */
-  size_t mono_len = 0;
-  uint8_t *best_buf = nbz_round_robin_best_single(dict, cur_buf, cur_len, round_seed, &mono_len, NULL);
-  size_t best_len = best_buf ? mono_len : cur_len;
-  uint32_t best_passes = best_buf ? 1U : 0U;
-  if (prog_budget_bytes > 0.0) advance_wave_progress_bytes(0.50 * prog_budget_bytes, NULL);
-
-  /* 2. non-monotonic `bigger -> even smaller` bridge search */
-  if (cur_len <= 65536U && !g_ctrl_c_skip_current_file && !g_user_skip_f_requested && !g_user_stop_s_requested) {
-    static const uint32_t bridges[4] = {
-      NBZ_ALGO_SHUFFLE_LZ, NBZ_ALGO_LOCO_RICE, NBZ_ALGO_XORSUM_LIFT, NBZ_ALGO_RAINBOW_RICE
-    };
-    for (int bi = 0; bi < 4; ++bi) {
-      size_t blen = 0;
-      uint8_t *bbuf = nbz_algo_encode(dict, bridges[bi], cur_buf, cur_len, &blen, 2);
-      if (bbuf) {
-        size_t clen = 0;
-        uint8_t *cbuf = nbz_round_robin_best_single(dict, bbuf, blen, round_seed + (uint32_t)bi, &clen, NULL);
-        if (cbuf && clen < best_len) {
-          free(best_buf);
-          best_buf    = cbuf;
-          best_len    = clen;
-          best_passes = 2U;
-          __sync_fetch_and_add(&g_combinatorial_bridge_wins, 1ULL);
-        } else {
-          free(cbuf);
-        }
-        free(bbuf);
-      }
-    }
-  }
-  if (prog_budget_bytes > 0.0) advance_wave_progress_bytes(0.50 * prog_budget_bytes, NULL);
-
-  if (best_buf && best_len < cur_len && best_passes > 0U) {
-    *out_len_ptr      = best_len;
-    *passes_added_out = best_passes;
-    return best_buf;
-  }
-  free(best_buf);
-  return NULL;
+static inline uint32_t nbz_hash4(const uint8_t *p, unsigned int hbits) {
+  uint32_t v = read_be32(p);
+  return (v * 2654435761U) >> (32U - hbits);
 }
 
-static uint8_t *nbz_overdrive_deep_step(rainbow_dict_t *dict,
-                                        const uint8_t *cur_buf,
-                                        size_t cur_len,
-                                        uint32_t block_idx,
-                                        uint32_t cur_passes,
-                                        uint32_t overdrive_round,
-                                        double prog_budget_bytes,
-                                        size_t *out_len_ptr,
-                                        uint32_t *passes_added_out) {
-  *passes_added_out = 0U;
-  *out_len_ptr      = cur_len;
-  if (!cur_buf || cur_len < 32U) return NULL;
-  g_tls_overdrive_round = overdrive_round;
-  uint32_t seed = block_idx * 31U + cur_passes * 17U + overdrive_round * 13U;
-
-  uint8_t *best_buf    = NULL;
-  size_t   best_len    = cur_len;
-  uint32_t best_passes = 0U;
-
-  /* stage 1 (40%): 48-sequence & prime-variant (+p_a - p_b) remainder-of-bits + 3-layer subheaders (up to 64 MB!) */
-  if (prog_budget_bytes > 0.0) advance_wave_progress_bytes(0.10 * prog_budget_bytes, NULL);
-  if (cur_len <= NBZ_MAX_PRIME_64MB && !g_ctrl_c_skip_current_file && !g_user_skip_f_requested && !g_user_stop_s_requested) {
-    size_t sq_len = 0;
-    uint8_t *sq_buf = nbz_algo_encode(dict, NBZ_ALGO_NTH_BIT_YZ, cur_buf, cur_len, &sq_len, 0);
-    if (sq_buf && sq_len < best_len) {
-      free(best_buf);
-      best_buf    = sq_buf;
-      best_len    = sq_len;
-      best_passes = 1U;
-    } else {
-      free(sq_buf);
-    }
-
-    if (cur_len <= 65536U && ((overdrive_round % 2U) == 1U)) {
-      size_t yz_bridge_len = 0;
-      uint8_t *yz_bridge_buf = nbz_algo_encode(dict, NBZ_ALGO_NTH_BIT_YZ, cur_buf, cur_len, &yz_bridge_len, 2);
-      if (yz_bridge_buf) {
-        size_t all_algo_len = 0;
-        uint8_t *all_algo_buf = nbz_round_robin_best_single(dict, yz_bridge_buf, yz_bridge_len, seed + 3U, &all_algo_len, NULL);
-        if (all_algo_buf) {
-          if (all_algo_len < best_len) {
-            uint8_t *nb = (uint8_t *)malloc(all_algo_len);
-            if (nb) {
-              free(best_buf);
-              best_buf = nb;
-              memcpy(best_buf, all_algo_buf, all_algo_len);
-              best_len    = all_algo_len;
-              best_passes = 2U;
-              __sync_fetch_and_add(&g_combinatorial_bridge_wins, 1ULL);
-            }
-          }
-          free(all_algo_buf);
-        }
-        free(yz_bridge_buf);
-      }
+/* Fast detector for high-entropy incompressible noise / float mantissa sub-blocks */
+static int nbz_is_incompressible_noise(const uint8_t *buf, size_t len) {
+  if (len < 16384U) return 0;
+  uint32_t cnt[256];
+  memset(cnt, 0, sizeof(cnt));
+  size_t step = (len > 32768U) ? (len / 16384U) : 1U;
+  size_t n_samp = 0U;
+  for (size_t i = 0U; i < len; i += step) {
+    cnt[buf[i]]++;
+    n_samp++;
+  }
+  double h = 0.0;
+  double inv = 1.0 / (double)n_samp;
+  for (int s = 0; s < 256; ++s) {
+    if (cnt[s] > 0U) {
+      double p = (double)cnt[s] * inv;
+      h -= p * log2(p);
     }
   }
-  if (prog_budget_bytes > 0.0) advance_wave_progress_bytes(0.30 * prog_budget_bytes, NULL);
-
-  /* stage 2 (30%): 2-bridge deep non-monotonic search (`smaller -> bigger_1 -> bigger_2 -> even smaller`) */
-  if (cur_len <= 262144U && !g_ctrl_c_skip_current_file && !g_user_skip_f_requested && !g_user_stop_s_requested) {
-    static const uint32_t od_bridges1[6] = {
-      NBZ_ALGO_ZPAQ_GPU, NBZ_ALGO_SHUFFLE_LZ, NBZ_ALGO_XORSUM_LIFT,
-      NBZ_ALGO_LOCO_RICE, NBZ_ALGO_HILBERT_CURVE_2D, NBZ_ALGO_RAINBOW_RICE
-    };
-    static const uint32_t od_bridges2[6] = {
-      NBZ_ALGO_SHUFFLE_LZ, NBZ_ALGO_ZSTD_TANS, NBZ_ALGO_RAINBOW_RICE,
-      NBZ_ALGO_ZPAQ_GPU, NBZ_ALGO_XORSUM_LIFT, NBZ_ALGO_WALSH_HADAMARD_GF2
-    };
-    for (int pair_i = 0; pair_i < 2; ++pair_i) {
-      uint32_t a_b1 = od_bridges1[(seed + (uint32_t)pair_i) % 6U];
-      uint32_t a_b2 = od_bridges2[(seed + (uint32_t)pair_i + 1U) % 6U];
-      if (a_b1 == a_b2) continue;
-      size_t b1_len = 0, b2_len = 0;
-      uint8_t *b1_buf = nbz_algo_encode(dict, a_b1, cur_buf, cur_len, &b1_len, 2);
-      uint8_t *b2_buf = b1_buf ? nbz_algo_encode(dict, a_b2, b1_buf, b1_len, &b2_len, 2) : NULL;
-      if (b2_buf) {
-        size_t c_len = 0;
-        uint8_t *c_buf = nbz_round_robin_best_single(dict, b2_buf, b2_len, seed + 7U, &c_len, NULL);
-        if (c_buf && c_len < best_len) {
-          free(best_buf);
-          best_buf    = c_buf;
-          best_len    = c_len;
-          best_passes = 3U;
-          __sync_fetch_and_add(&g_oscillating_4layer_wins, 1ULL);
-        } else {
-          free(c_buf);
-        }
-      }
-      free(b1_buf);
-      free(b2_buf);
-    }
+  if (h < 7.975) return 0;
+  /* Also verify negligible 4-byte LZ repeats */
+  int32_t htab[1024];
+  for (int i = 0; i < 1024; ++i) htab[i] = -1;
+  size_t hits = 0U, probes = 0U;
+  size_t pstep = (len > 32768U) ? 8U : 4U;
+  for (size_t i = 0U; i + 4U <= len && probes < 2048U; i += pstep, probes++) {
+    uint32_t hv = nbz_hash4(buf + i, 10U);
+    int32_t prev = htab[hv];
+    htab[hv] = (int32_t)i;
+    if (prev >= 0 && memcmp(buf + (size_t)prev, buf + i, 4U) == 0) hits++;
   }
-  if (prog_budget_bytes > 0.0) advance_wave_progress_bytes(0.30 * prog_budget_bytes, NULL);
-
-  /* stage 3 (15%): full 64-algorithm round-robin re-sweep with rotated seed (thread-safe, no global mutation) */
-  if (!g_ctrl_c_skip_current_file && !g_user_skip_f_requested && !g_user_stop_s_requested) {
-    size_t rr_len = 0;
-    uint8_t *rr_buf = nbz_round_robin_best_single(dict, cur_buf, cur_len, seed + 11U, &rr_len, NULL);
-    if (rr_buf && rr_len < best_len) {
-      free(best_buf);
-      best_buf    = rr_buf;
-      best_len    = rr_len;
-      best_passes = 1U;
-    } else {
-      free(rr_buf);
-    }
-  }
-  if (prog_budget_bytes > 0.0) advance_wave_progress_bytes(0.15 * prog_budget_bytes, NULL);
-
-  /* stage 4 (15%): full-block multi-segment adaptive overdrive (`pass_type == 1u`, `0x6b`) for blocks > 64 KB:
-   * sweeps 256 KB (or 64 KB) segments across the entire block in a single pass, testing bf16 sign-separated
-   * exponent splits, 3-codebook prefix entropy, 48-sequence bit-sieve, and rotating 64-algorithm / non-monotonic
-   * bridges on every segment so all compressible sub-segments shrink simultaneously in a single overdrive round! */
-  if (best_buf == NULL && cur_len > 65536U && !g_ctrl_c_skip_current_file && !g_user_skip_f_requested && !g_user_stop_s_requested) {
-    uint8_t seg_kb_shift = (cur_len >= 1048576U) ? 8U : 6U; /* 8 -> 256 KB segments; 6 -> 64 KB segments */
-    size_t seg_size = (size_t)1024U << seg_kb_shift;
-    size_t num_segs = (cur_len + seg_size - 1U) / seg_size;
-    if (num_segs >= 2U && num_segs <= 65535U) {
-      size_t out_cap = 8U + cur_len + num_segs * 8U;
-      uint8_t *m_pkt = (uint8_t *)malloc(out_cap);
-      if (m_pkt) {
-        write_be32(m_pkt, (uint32_t)cur_len);
-        m_pkt[4] = (uint8_t)((1U << 6) | 0x2BU);
-        m_pkt[5] = seg_kb_shift;
-        m_pkt[6] = (uint8_t)((num_segs >> 8) & 0xFFU);
-        m_pkt[7] = (uint8_t)(num_segs & 0xFFU);
-        size_t mop = 8U;
-        size_t segs_shrank = 0U;
-
-        for (size_t s = 0U; s < num_segs; ++s) {
-          if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) {
-            segs_shrank = 0U;
-            break;
-          }
-          size_t s_off = s * seg_size;
-          size_t s_len = (cur_len - s_off > seg_size && (s + 1U) < num_segs) ? seg_size : (cur_len - s_off);
-          const uint8_t *s_ptr = cur_buf + s_off;
-
-          uint8_t *best_s_buf = NULL;
-          size_t   best_s_len = s_len;
-          uint8_t  best_s_sp  = 0U;
-
-          /* candidate 1: fast rotating 2-algorithm subset (including bf16/prefix-entropy algos 1,2,3,4,5,9) */
-          static const uint32_t k_fast_seg_algos[8] = {
-            NBZ_ALGO_ZSTD_TANS, NBZ_ALGO_LZ4_HC, NBZ_ALGO_DEFLATE, NBZ_ALGO_PACKBITS_ZERO,
-            NBZ_ALGO_RAINBOW_RICE, NBZ_ALGO_BROTLI_CTX, NBZ_ALGO_SHUFFLE_LZ, NBZ_ALGO_XORSUM_LIFT
-          };
-          for (uint32_t k = 0U; k < 2U; ++k) {
-            uint32_t a = k_fast_seg_algos[(overdrive_round * 2U + (uint32_t)s + k) & 7U];
-            size_t cl = 0U;
-            uint8_t *cb = nbz_algo_encode(dict, a, s_ptr, s_len, &cl, 0);
-            if (cb && cl < best_s_len) {
-              free(best_s_buf);
-              best_s_buf = cb; best_s_len = cl; best_s_sp = 1U;
-            } else {
-              free(cb);
-            }
-          }
-
-          /* candidate 2: rotating extended algorithm (18..62) on every 2nd segment */
-          if (((s + overdrive_round) & 1U) == 0U) {
-            uint32_t ext_a = 18U + ((seed + (uint32_t)s * 13U + overdrive_round * 7U) % (NBZ_NUM_ALGOS - 19U));
-            if (ext_a != NBZ_ALGO_NTH_BIT_YZ) {
-              size_t cl = 0U;
-              uint8_t *cb = nbz_algo_encode(dict, ext_a, s_ptr, s_len, &cl, 0);
-              if (cb && cl < best_s_len) {
-                free(best_s_buf);
-                best_s_buf = cb; best_s_len = cl; best_s_sp = 1U;
-              } else {
-                free(cb);
-              }
-            }
-          }
-
-          if (best_s_buf && (best_s_len + 5U < s_len) && best_s_sp >= 1U) {
-            m_pkt[mop++] = best_s_sp;
-            write_be32(m_pkt + mop, (uint32_t)best_s_len);
-            mop += 4U;
-            memcpy(m_pkt + mop, best_s_buf, best_s_len);
-            mop += best_s_len;
-            segs_shrank++;
-          } else {
-            m_pkt[mop++] = 0U;
-            memcpy(m_pkt + mop, s_ptr, s_len);
-            mop += s_len;
-          }
-          free(best_s_buf);
-        }
-
-        if (segs_shrank > 0U && mop < best_len) {
-          best_buf    = m_pkt;
-          best_len    = mop;
-          best_passes = 1U;
-        } else {
-          free(m_pkt);
-        }
-      }
-    }
-  }
-  if (prog_budget_bytes > 0.0) advance_wave_progress_bytes(0.15 * prog_budget_bytes, NULL);
-
-  if (best_buf && best_len < cur_len && best_passes > 0U) {
-    *out_len_ptr      = best_len;
-    *passes_added_out = best_passes;
-    return best_buf;
-  }
-  free(best_buf);
-  return NULL;
+  return (hits * 100U < probes) ? 1 : 0;
 }
 
 typedef struct {
-  rainbow_dict_t *dict;
-  int             cpu_core;
-  int             in_fd;
-  uint64_t        file_offset;
-  uint32_t        block_idx;
-  uint32_t        overdrive_round;
-  size_t          orig_len;
-  uint8_t       **blk_bufs;
-  size_t         *blk_lens;
-  uint32_t       *blk_passes;
-  uint8_t        *blk_active;
-  int             spawned;
-  int             shrank;
-  size_t          bytes_saved;
-} full_block_pass_task_t;
+  uint8_t *cmd; size_t cmd_len; size_t cmd_cap;
+  uint8_t *off; size_t off_len; size_t off_cap;
+  uint8_t *lit; size_t lit_len;
+  size_t   matches_found;
+} nbz_lz_planes_t;
 
-static void *full_block_pass1_worker(void *arg) {
-  full_block_pass_task_t *ft = (full_block_pass_task_t *)arg;
-  pin_thread_to_core(ft->cpu_core);
-  ft->shrank      = 0;
-  ft->bytes_saved = 0;
-
-  uint32_t b = ft->block_idx;
-  size_t olen = ft->orig_len;
-  if (olen == 0) {
-    ft->blk_bufs[b]   = NULL;
-    ft->blk_lens[b]   = 0;
-    ft->blk_passes[b] = 0;
-    ft->blk_active[b] = 0;
-    return NULL;
-  }
-
-  uint8_t *raw_buf = (uint8_t *)malloc(olen);
-  if (!raw_buf) {
-    ft->blk_bufs[b]   = NULL;
-    ft->blk_lens[b]   = 0;
-    ft->blk_passes[b] = 0;
-    ft->blk_active[b] = 0;
-    return NULL;
-  }
-  size_t got = pread_full(ft->in_fd, raw_buf, olen, ft->file_offset);
-
-  char tar_member[260];
-  const char *member_ptr = NULL;
-  if (extract_tar_member_name(raw_buf, got, tar_member, sizeof(tar_member))) {
-    member_ptr = tar_member;
-    if (b > 0U && (g_ctrl_c_skip_current_file || g_user_skip_f_requested)) {
-      g_ctrl_c_skip_current_file = 0;
-      g_user_skip_f_requested    = 0;
-    }
-  }
-  advance_wave_progress_bytes(0.15 * (double)olen, member_ptr);
-
-  size_t clen = 0;
-  uint32_t passes_added = 0;
-  uint8_t *cbuf = NULL;
-  if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) {
-    advance_wave_progress_bytes(0.70 * (double)olen, NULL);
-  } else if (got <= 262144U) {
-    cbuf = nbz_combinatorial_tournament_step_ex(
-      ft->dict, raw_buf, got, b, 0.70 * (double)olen, &clen, &passes_added);
-  } else {
-    cbuf = nbz_round_robin_best_single(ft->dict, raw_buf, got, b, &clen, NULL);
-    passes_added = 1U;
-    advance_wave_progress_bytes(0.70 * (double)olen, NULL);
-  }
-
-  if (cbuf && clen < got && passes_added >= 1U) {
-    free(raw_buf);
-    ft->blk_bufs[b]   = cbuf;
-    ft->blk_lens[b]   = clen;
-    ft->blk_passes[b] = passes_added;
-    ft->blk_active[b] = 1U;
-    size_t hdr_cost   = 12U + ((b == 0U) ? 20U : 0U);
-    ft->bytes_saved   = (got > clen + hdr_cost) ? (got - clen - hdr_cost) : 0U;
-    ft->shrank        = 1;
-    advance_wave_progress_bytes_ex(0.15 * (double)olen, -(int64_t)ft->bytes_saved, NULL);
-  } else {
-    free(cbuf);
-    ft->blk_bufs[b]   = raw_buf;
-    ft->blk_lens[b]   = got;
-    ft->blk_passes[b] = 0U;
-    ft->blk_active[b] = 0U;
-    advance_wave_progress_bytes(0.15 * (double)olen, NULL);
-  }
-  return NULL;
+static void nbz_free_lz_planes(nbz_lz_planes_t *p) {
+  if (!p) return;
+  free(p->cmd); p->cmd = NULL;
+  free(p->off); p->off = NULL;
+  free(p->lit); p->lit = NULL;
 }
 
-static void *full_block_next_pass_worker(void *arg) {
-  full_block_pass_task_t *ft = (full_block_pass_task_t *)arg;
-  pin_thread_to_core(ft->cpu_core);
-  ft->shrank      = 0;
-  ft->bytes_saved = 0;
+static int nbz_lz_extract_lookahead(const uint8_t *in_buf, size_t in_len, int level, nbz_lz_planes_t *out) {
+  memset(out, 0, sizeof(*out));
+  if (in_len < 16U) return 0;
 
-  uint32_t b = ft->block_idx;
-  if (!ft->blk_active[b]) return NULL;
+  unsigned int hbits = (level <= 2) ? 13U : ((level <= 5) ? 14U : 15U);
+  uint32_t h_size = 1U << hbits;
+  uint32_t max_chain = (level <= 2) ? 2U : ((level <= 5) ? 8U : ((level <= 7) ? 20U : 48U));
+  int use_lazy = (level >= 4) ? 1 : 0;
+  const size_t max_dist = 131071U;
 
-  uint8_t *cur_buf = ft->blk_bufs[b];
-  size_t   cur_len = ft->blk_lens[b];
-  if (!cur_buf || cur_len < 32U) {
-    ft->blk_active[b] = 0;
-    advance_wave_progress_bytes((double)ft->orig_len, NULL);
-    return NULL;
-  }
-
-  size_t next_len = 0;
-  uint32_t passes_added = 0;
-  uint8_t *next_buf = NULL;
-  if (ft->overdrive_round == 0U) {
-    next_buf = nbz_combinatorial_tournament_step_ex(
-      ft->dict, cur_buf, cur_len, b + ft->blk_passes[b], 0.90 * (double)ft->orig_len, &next_len, &passes_added);
-  } else {
-    /* on overdrive round 1 of a 1-pass block, first check if re-encoding the raw block with overdrive's
-     * unlocked gaussian 3x2-bit codebook 4 / 1-bit codebook 1 beats the pass-1 buffer! */
-    if (ft->overdrive_round == 1U && ft->blk_passes[b] == 1U && cur_len >= 64U) {
-      size_t raw_len = 0U;
-      uint8_t *raw_blk = decode_single_pass_safe(ft->dict, cur_buf, cur_len, ft->orig_len + 65536U, &raw_len);
-      if (raw_blk && raw_len == ft->orig_len) {
-        size_t re_len = 0U;
-        uint8_t *re_buf = nbz_round_robin_best_single(ft->dict, raw_blk, raw_len, b, &re_len, NULL);
-        free(raw_blk);
-        if (re_buf && re_len < cur_len) {
-          size_t saved = cur_len - re_len;
-          free(cur_buf);
-          ft->blk_bufs[b]   = re_buf;
-          ft->blk_lens[b]   = re_len;
-          ft->blk_passes[b] = 1U;
-          ft->blk_active[b] = 1U;
-          ft->shrank        = 1;
-          ft->bytes_saved   = saved;
-          advance_wave_progress_bytes_ex(1.00 * (double)ft->orig_len, -(int64_t)saved, NULL);
-          return NULL;
-        }
-        free(re_buf);
-      } else {
-        free(raw_blk);
-      }
-    }
-    next_buf = nbz_overdrive_deep_step(
-      ft->dict, cur_buf, cur_len, b, ft->blk_passes[b], ft->overdrive_round, 0.90 * (double)ft->orig_len, &next_len, &passes_added);
-  }
-  size_t min_gain = (ft->overdrive_round == 0U)
-                    ? ((cur_len > 524288U && ft->blk_passes[b] >= 20U) ? 512U : 1U)
-                    : 1U;
-  if (next_buf && next_len + min_gain <= cur_len && passes_added >= 1U) {
-    ft->bytes_saved    = cur_len - next_len;
-    free(cur_buf);
-    ft->blk_bufs[b]    = next_buf;
-    ft->blk_lens[b]    = next_len;
-    ft->blk_passes[b] += passes_added;
-    ft->blk_active[b]  = 1U;
-    ft->shrank         = 1;
-    advance_wave_progress_bytes_ex(0.10 * (double)ft->orig_len, -(int64_t)ft->bytes_saved, NULL);
-    return NULL;
-  }
-  free(next_buf);
-  if (ft->overdrive_round == 0U) {
-    ft->blk_active[b] = 0;
-  }
-  advance_wave_progress_bytes(0.10 * (double)ft->orig_len, NULL);
-  return NULL;
-}
-
-/*
- * ============================================================================
- * stage-overwritten archive checkpointing, two-stage ctrl+c & live 's'/'f' keys,
- * and automatic slow-rate detection (KB per 10 minutes)
- * ============================================================================
- */
-static struct termios g_nbz_orig_termios;
-static int g_nbz_termios_active = 0;
-
-static void nbz_restore_tty_mode(void) {
-  if (g_nbz_termios_active) {
-    tcsetattr(STDIN_FILENO, TCSANOW, &g_nbz_orig_termios);
-    g_nbz_termios_active = 0;
-  }
-}
-
-static void nbz_trigger_ctrl_c_action(void) {
-  sig_atomic_t cnt = ++g_sigint_count;
-  if (cnt == 1) {
-    g_ctrl_c_skip_current_file = 1;
-    g_user_skip_f_requested    = 1;
-    static const char k_ctrlc_msg[] =
-      "\r\033[2K[ctrl+c] stopped compressing current file (kept in archive); "
-      "press [f] to skip to next file, [s] to stop & save archive, or ctrl+c again to force-halt (may corrupt archive).\n";
-    ssize_t w = write(STDERR_FILENO, k_ctrlc_msg, sizeof(k_ctrlc_msg) - 1U);
-    (void)w;
-  } else {
-    if (g_nbz_termios_active) {
-      tcsetattr(STDIN_FILENO, TCSANOW, &g_nbz_orig_termios);
-      g_nbz_termios_active = 0;
-    }
-    static const char k_halt_msg[] =
-      "\r\033[2K[ctrl+c x2] force-halting immediately (archive may be corrupted).\n";
-    ssize_t w = write(STDERR_FILENO, k_halt_msg, sizeof(k_halt_msg) - 1U);
-    (void)w;
-    _exit(130);
-  }
-}
-
-static void nbz_sigint_handler(int sig) {
-  (void)sig;
-  nbz_trigger_ctrl_c_action();
-}
-
-static void nbz_install_sigint_handler(void) {
-  struct sigaction sa;
-  memset(&sa, 0, sizeof(sa));
-  sa.sa_handler = nbz_sigint_handler;
-  sigemptyset(&sa.sa_mask);
-  sa.sa_flags = SA_RESTART;
-  (void)sigaction(SIGINT, &sa, NULL);
-}
-
-static void nbz_enable_tty_keypress(void) {
-  if (g_nbz_termios_active || !isatty(STDIN_FILENO)) return;
-  if (tcgetattr(STDIN_FILENO, &g_nbz_orig_termios) == 0) {
-    struct termios raw = g_nbz_orig_termios;
-    raw.c_lflag &= (tcflag_t)~(ICANON | ECHO);
-    raw.c_cc[VMIN] = 0;
-    raw.c_cc[VTIME] = 0;
-    if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) == 0) {
-      g_nbz_termios_active = 1;
-      atexit(nbz_restore_tty_mode);
-    }
-  }
-}
-
-static pthread_mutex_t g_tty_poll_mutex = PTHREAD_MUTEX_INITIALIZER;
-
-static void nbz_poll_live_keys(int at_or_past_100_pct) {
-  (void)at_or_past_100_pct;
-  if (!g_nbz_termios_active) return;
-  if (pthread_mutex_trylock(&g_tty_poll_mutex) != 0) return;
-  unsigned char ch = 0U;
-  while (read(STDIN_FILENO, &ch, 1U) == 1) {
-    if (ch == 0x03U) {
-      nbz_trigger_ctrl_c_action();
-    } else if (ch == 's' || ch == 'S') {
-      g_user_stop_s_requested = 1;
-      static const char k_stop_msg[] =
-        "\r\033[2K[s] stopping compression and saving valid archive thus far...\n";
-      ssize_t w = write(STDERR_FILENO, k_stop_msg, sizeof(k_stop_msg) - 1U);
-      (void)w;
-    } else if (ch == 'f' || ch == 'F') {
-      g_user_skip_f_requested    = 1;
-      g_ctrl_c_skip_current_file = 1;
-      static const char k_skip_msg[] =
-        "\r\033[2K[f] skipping current file (kept in archive) and advancing to next file...\n";
-      ssize_t w = write(STDERR_FILENO, k_skip_msg, sizeof(k_skip_msg) - 1U);
-      (void)w;
-    }
-  }
-  pthread_mutex_unlock(&g_tty_poll_mutex);
-}
-
-static double nbz_monotonic_sec(void) {
-  struct timespec ts;
-  if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
-    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
-  }
-  return 0.0;
-}
-
-static int nbz_check_slow_rate_auto_skip(double *win_start_sec,
-                                         uint64_t *win_start_out_bytes,
-                                         uint64_t cur_out_bytes,
-                                         int is_tar_stream) {
-  if (!g_slow_rate_auto_skip || g_overdrive_max_mode) return 0;
-  double now = nbz_monotonic_sec();
-  if (*win_start_sec <= 0.0) {
-    *win_start_sec = now;
-    *win_start_out_bytes = cur_out_bytes;
+  int32_t *head  = (int32_t *)malloc((size_t)h_size * sizeof(int32_t));
+  size_t chain_mask = 131071U;
+  int32_t *chain = (int32_t *)malloc((chain_mask + 1U) * sizeof(int32_t));
+  /* Each match covers >= 3 bytes, so cmd/off need at most ~in_len/2 + 256 bytes */
+  out->cmd_cap = (in_len / 2U) + 256U;
+  out->off_cap = (in_len / 2U) + 256U;
+  out->cmd = (uint8_t *)malloc(out->cmd_cap);
+  out->off = (uint8_t *)malloc(out->off_cap);
+  out->lit = (uint8_t *)malloc(in_len + 16U);
+  if (!head || !chain || !out->cmd || !out->off || !out->lit) {
+    free(head); free(chain); nbz_free_lz_planes(out);
     return 0;
   }
-  double dt = now - *win_start_sec;
-  if (dt < 12.0) return 0;
+  for (uint32_t i = 0U; i < h_size; ++i) head[i] = -1;
+  for (size_t i = 0U; i <= chain_mask; ++i) chain[i] = -1;
 
-  uint64_t saved = (*win_start_out_bytes > cur_out_bytes)
-                   ? (*win_start_out_bytes - cur_out_bytes)
-                   : 0ULL;
-  double kb_per_10m = ((double)saved / 1024.0) * (600.0 / dt);
-  if (kb_per_10m <= g_slow_rate_max_kb_10m) {
-    if (is_tar_stream) {
-      g_user_skip_f_requested = 1;
-    } else {
-      g_user_stop_s_requested = 1;
+  size_t rep[3] = { 1U, 4U, 8U };
+  size_t ip = 0U, anchor = 0U;
+
+  while (ip + 4U <= in_len) {
+    size_t best_len = 3U;
+    size_t best_dist = 0U;
+    int    best_rep_idx = -1;
+
+    for (int r = 0; r < 3; ++r) {
+      size_t d = rep[r];
+      if (d <= ip && memcmp(in_buf + ip - d, in_buf + ip, 3U) == 0) {
+        size_t ml = 3U;
+        while (ip + ml < in_len && in_buf[ip - d + ml] == in_buf[ip + ml] && ml < 65535U) ml++;
+        if (ml > best_len) {
+          best_len = ml;
+          best_dist = d;
+          best_rep_idx = r;
+        }
+      }
     }
-    *win_start_sec = now;
-    *win_start_out_bytes = cur_out_bytes;
-    return 1;
+
+    uint32_t h = nbz_hash4(in_buf + ip, hbits);
+    int32_t cand = head[h];
+    chain[ip & chain_mask] = cand;
+    head[h] = (int32_t)ip;
+
+    uint32_t steps = 0U;
+    while (cand >= 0 && steps < max_chain) {
+      size_t dist = ip - (size_t)cand;
+      if (dist == 0U || dist > max_dist) break;
+      if (in_buf[(size_t)cand + best_len - 1U] == in_buf[ip + best_len - 1U] &&
+          memcmp(in_buf + (size_t)cand, in_buf + ip, 4U) == 0) {
+        size_t ml = 4U;
+        while (ip + ml < in_len && in_buf[(size_t)cand + ml] == in_buf[ip + ml] && ml < 65535U) ml++;
+        if (ml > best_len + ((best_rep_idx >= 0) ? 1U : 0U)) {
+          best_len = ml;
+          best_dist = dist;
+          best_rep_idx = -1;
+          if (ml >= 256U) break;
+        }
+      }
+      cand = chain[(size_t)cand & chain_mask];
+      steps++;
+    }
+
+    if (use_lazy && best_len >= 4U && best_len < 64U && ip + 5U <= in_len) {
+      uint32_t h2 = nbz_hash4(in_buf + ip + 1U, hbits);
+      int32_t c2 = head[h2];
+      if (c2 >= 0 && (ip + 1U - (size_t)c2) <= max_dist &&
+          memcmp(in_buf + (size_t)c2, in_buf + ip + 1U, 4U) == 0) {
+        size_t ml2 = 4U;
+        while (ip + 1U + ml2 < in_len && in_buf[(size_t)c2 + ml2] == in_buf[ip + 1U + ml2] && ml2 < 128U) ml2++;
+        if (ml2 >= best_len + 2U) {
+          ip++;
+          continue;
+        }
+      }
+    }
+
+    if ((best_rep_idx >= 0 && best_len >= 3U) || (best_rep_idx < 0 && best_len >= 4U)) {
+      if (out->cmd_len + 32U > out->cmd_cap) {
+        size_t nc = out->cmd_cap * 2U;
+        uint8_t *nb = (uint8_t *)realloc(out->cmd, nc);
+        if (!nb) { free(head); free(chain); nbz_free_lz_planes(out); return 0; }
+        out->cmd = nb; out->cmd_cap = nc;
+      }
+      if (out->off_len + 16U > out->off_cap) {
+        size_t nc = out->off_cap * 2U;
+        uint8_t *nb = (uint8_t *)realloc(out->off, nc);
+        if (!nb) { free(head); free(chain); nbz_free_lz_planes(out); return 0; }
+        out->off = nb; out->off_cap = nc;
+      }
+
+      size_t lit_len = ip - anchor;
+      if (lit_len > 0U) {
+        memcpy(out->lit + out->lit_len, in_buf + anchor, lit_len);
+        out->lit_len += lit_len;
+      }
+      size_t m_adj = best_len - 3U;
+      uint8_t l_tok = (lit_len >= 15U) ? 15U : (uint8_t)lit_len;
+      uint8_t m_tok = (m_adj >= 15U) ? 15U : (uint8_t)m_adj;
+      out->cmd[out->cmd_len++] = (uint8_t)((l_tok << 4U) | m_tok);
+      if (lit_len >= 15U) out->cmd_len += put_uvarint(out->cmd + out->cmd_len, (uint64_t)(lit_len - 15U));
+      if (m_adj >= 15U)   out->cmd_len += put_uvarint(out->cmd + out->cmd_len, (uint64_t)(m_adj - 15U));
+
+      if (best_rep_idx >= 0) {
+        out->off[out->off_len++] = (uint8_t)best_rep_idx;
+        size_t d = rep[best_rep_idx];
+        for (int r = best_rep_idx; r > 0; --r) rep[r] = rep[r - 1];
+        rep[0] = d;
+      } else {
+        out->off_len += put_uvarint(out->off + out->off_len, (uint64_t)(best_dist + 2U));
+        rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = best_dist;
+      }
+      out->matches_found++;
+
+      size_t end_ip = ip + best_len;
+      ip++;
+      size_t step_u = (best_len > 64U) ? 4U : 1U;
+      for (; ip + 4U <= in_len && ip < end_ip; ip += step_u) {
+        uint32_t hu = nbz_hash4(in_buf + ip, hbits);
+        chain[ip & chain_mask] = head[hu];
+        head[hu] = (int32_t)ip;
+      }
+      ip = end_ip;
+      anchor = ip;
+      continue;
+    }
+    ip += (level <= 1 && (ip - anchor) > 64U) ? 2U : 1U;
   }
-  if (dt >= 30.0) {
-    *win_start_sec = now;
-    *win_start_out_bytes = cur_out_bytes;
+
+  if (anchor < in_len) {
+    size_t tail = in_len - anchor;
+    memcpy(out->lit + out->lit_len, in_buf + anchor, tail);
+    out->lit_len += tail;
   }
-  return 0;
+  free(head);
+  free(chain);
+  if (out->matches_found == 0U) {
+    nbz_free_lz_planes(out);
+    return 0;
+  }
+  return 1;
 }
 
-static int nbz_write_wave_checkpoint(FILE *out_fp,
-                                     int out_is_stdout,
-                                     off_t wave_file_offset,
-                                     uint32_t wave_cnt,
-                                     uint8_t **blk_bufs,
-                                     const size_t *blk_olens,
-                                     const size_t *blk_lens,
-                                     const uint32_t *blk_passes,
-                                     uint32_t in_half,
-                                     uint32_t in_half_full,
-                                     uint32_t hash_half,
-                                     uint32_t *max_passes_inout,
-                                     uint64_t *wave_disk_bytes_out) {
-  if (out_is_stdout || !out_fp || wave_file_offset < 0) return 0;
-  if (fseeko(out_fp, wave_file_offset, SEEK_SET) != 0) return 0;
+static int nbz_lz_reconstruct_safe(const uint8_t *cmd, size_t cmd_len,
+                                   const uint8_t *off, size_t off_len,
+                                   const uint8_t *lit, size_t lit_len,
+                                   uint8_t *out_buf, size_t orig_len) {
+  size_t c_ip = 0U, o_ip = 0U, l_ip = 0U, op = 0U;
+  size_t rep[3] = { 1U, 4U, 8U };
 
-  uint64_t written = 0ULL;
-  uint32_t max_p = *max_passes_inout;
-  for (uint32_t w = 0U; w < wave_cnt; ++w) {
-    uint32_t p32    = blk_passes[w];
-    uint32_t orig_l = (uint32_t)blk_olens[w];
-    uint32_t comp_l = (uint32_t)blk_lens[w];
-    if (p32 > max_p) max_p = p32;
-    uint8_t bhdr[12];
-    memcpy(bhdr,     &p32,    4);
-    memcpy(bhdr + 4, &orig_l, 4);
-    memcpy(bhdr + 8, &comp_l, 4);
-    if (!fwrite_full(bhdr, 12, out_fp) || !fwrite_full(blk_bufs[w], comp_l, out_fp)) {
+  while (c_ip < cmd_len) {
+    uint8_t tok = cmd[c_ip++];
+    size_t l_cnt = (size_t)(tok >> 4U);
+    size_t m_cnt = (size_t)(tok & 0x0FU);
+    if (l_cnt == 15U) {
+      uint64_t ex = 0ULL;
+      if (!get_uvarint(cmd, cmd_len, &c_ip, &ex) || ex > orig_len) return 0;
+      l_cnt += (size_t)ex;
+    }
+    if (m_cnt == 15U) {
+      uint64_t ex = 0ULL;
+      if (!get_uvarint(cmd, cmd_len, &c_ip, &ex) || ex > orig_len) return 0;
+      m_cnt += (size_t)ex;
+    }
+    m_cnt += 3U;
+
+    if (l_cnt > lit_len - l_ip || l_cnt > orig_len - op) return 0;
+    if (l_cnt > 0U) {
+      memcpy(out_buf + op, lit + l_ip, l_cnt);
+      l_ip += l_cnt;
+      op   += l_cnt;
+    }
+
+    uint64_t raw_off = 0ULL;
+    if (!get_uvarint(off, off_len, &o_ip, &raw_off)) return 0;
+    size_t dist = 0U;
+    if (raw_off <= 2ULL) {
+      int r_idx = (int)raw_off;
+      dist = rep[r_idx];
+      for (int r = r_idx; r > 0; --r) rep[r] = rep[r - 1];
+      rep[0] = dist;
+    } else {
+      dist = (size_t)(raw_off - 2ULL);
+      rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = dist;
+    }
+
+    if (dist == 0U || dist > op || m_cnt > orig_len - op) return 0;
+    if (raw_off > 2ULL && m_cnt < 4U) return 0;
+    size_t ref = op - dist;
+    for (size_t k = 0U; k < m_cnt; ++k) {
+      out_buf[op + k] = out_buf[ref + k];
+    }
+    op += m_cnt;
+  }
+
+  size_t rem_lit = lit_len - l_ip;
+  if (o_ip != off_len || rem_lit != orig_len - op) return 0;
+  if (rem_lit > 0U) {
+    memcpy(out_buf + op, lit + l_ip, rem_lit);
+    op += rem_lit;
+  }
+  return (op == orig_len) ? 1 : 0;
+}
+
+typedef struct {
+  uint64_t pair;
+  uint32_t idx;
+} nbz_bwt_rot_t;
+
+static int cmp_bwt_rot(const void *a, const void *b) {
+  const nbz_bwt_rot_t *ra = (const nbz_bwt_rot_t *)a;
+  const nbz_bwt_rot_t *rb = (const nbz_bwt_rot_t *)b;
+  if (ra->pair != rb->pair) return (ra->pair < rb->pair) ? -1 : 1;
+  return (ra->idx < rb->idx) ? -1 : ((ra->idx > rb->idx) ? 1 : 0);
+}
+
+#define BWT_CHUNK_MAX 65536U
+
+static size_t nbz_bwt_mtf_rans_compress(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t out_cap) {
+  if (in_len < 32U || out_cap < in_len + 64U) return 0U;
+  size_t n_chunks = (in_len + BWT_CHUNK_MAX - 1U) / BWT_CHUNK_MAX;
+  if (n_chunks > 1024U) return 0U;
+
+  size_t max_c = (in_len < BWT_CHUNK_MAX) ? in_len : BWT_CHUNK_MAX;
+  uint8_t *mtf_all = (uint8_t *)malloc(in_len);
+  uint32_t *prim_idxs = (uint32_t *)malloc(n_chunks * sizeof(uint32_t));
+  nbz_bwt_rot_t *rots = (nbz_bwt_rot_t *)malloc(max_c * sizeof(nbz_bwt_rot_t));
+  uint32_t *rank = (uint32_t *)malloc(max_c * sizeof(uint32_t));
+  uint32_t *tmp_rank = (uint32_t *)malloc(max_c * sizeof(uint32_t));
+  if (!mtf_all || !prim_idxs || !rots || !rank || !tmp_rank) {
+    free(mtf_all); free(prim_idxs); free(rots); free(rank); free(tmp_rank);
+    return 0U;
+  }
+
+  uint8_t mtf[256];
+  for (int i = 0; i < 256; ++i) mtf[i] = (uint8_t)i;
+
+  for (size_t c = 0U; c < n_chunks; ++c) {
+    size_t off = c * BWT_CHUNK_MAX;
+    size_t clen = (in_len - off > BWT_CHUNK_MAX) ? BWT_CHUNK_MAX : (in_len - off);
+    const uint8_t *s = in_buf + off;
+    for (size_t i = 0U; i < clen; ++i) {
+      uint32_t k4 = ((uint32_t)s[i] << 24U) | ((uint32_t)s[(i + 1U) % clen] << 16U) |
+                    ((uint32_t)s[(i + 2U) % clen] << 8U) | (uint32_t)s[(i + 3U) % clen];
+      rots[i].pair = (uint64_t)k4;
+      rots[i].idx  = (uint32_t)i;
+    }
+    qsort(rots, clen, sizeof(nbz_bwt_rot_t), cmp_bwt_rot);
+    uint32_t max_r = 0U;
+    rank[rots[0].idx] = 0U;
+    for (size_t i = 1U; i < clen; ++i) {
+      if (rots[i].pair != rots[i - 1U].pair) max_r++;
+      rank[rots[i].idx] = max_r;
+    }
+    for (size_t step = 4U; step < clen && max_r + 1U < (uint32_t)clen; step <<= 1U) {
+      for (size_t i = 0U; i < clen; ++i) {
+        rots[i].pair = ((uint64_t)rank[i] << 32U) | (uint64_t)rank[(i + step) % clen];
+        rots[i].idx  = (uint32_t)i;
+      }
+      qsort(rots, clen, sizeof(nbz_bwt_rot_t), cmp_bwt_rot);
+      max_r = 0U;
+      tmp_rank[rots[0].idx] = 0U;
+      for (size_t i = 1U; i < clen; ++i) {
+        if (rots[i].pair != rots[i - 1U].pair) max_r++;
+        tmp_rank[rots[i].idx] = max_r;
+      }
+      memcpy(rank, tmp_rank, clen * sizeof(uint32_t));
+    }
+    if (max_r + 1U < (uint32_t)clen) {
+      for (size_t i = 0U; i < clen; ++i) {
+        rots[i].pair = (uint64_t)rank[i];
+        rots[i].idx  = (uint32_t)i;
+      }
+      qsort(rots, clen, sizeof(nbz_bwt_rot_t), cmp_bwt_rot);
+    }
+
+    prim_idxs[c] = 0U;
+    for (size_t i = 0U; i < clen; ++i) {
+      if (rots[i].idx == 0U) prim_idxs[c] = (uint32_t)i;
+      uint8_t last_ch = s[(rots[i].idx + clen - 1U) % clen];
+      unsigned int rk = 0U;
+      while (rk < 255U && mtf[rk] != last_ch) rk++;
+      mtf_all[off + i] = (uint8_t)rk;
+      if (rk > 0U) {
+        memmove(mtf + 1U, mtf, rk);
+        mtf[0] = last_ch;
+      }
+    }
+  }
+  free(rots);
+  free(rank);
+  free(tmp_rank);
+
+  size_t op = 0U;
+  op += put_uvarint(out_buf + op, (uint64_t)n_chunks);
+  for (size_t c = 0U; c < n_chunks; ++c) {
+    if (op + 8U > out_cap) { free(mtf_all); free(prim_idxs); return 0U; }
+    op += put_uvarint(out_buf + op, (uint64_t)prim_idxs[c]);
+  }
+  free(prim_idxs);
+
+  size_t payload_len = nbz_pack_subplane(mtf_all, in_len, out_buf + op, out_cap - op);
+  free(mtf_all);
+  if (payload_len == 0U || op + payload_len >= in_len) return 0U;
+  return op + payload_len;
+}
+
+static int nbz_bwt_mtf_rans_decompress_safe(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t orig_len) {
+  if (!in_buf || in_len < 4U || !out_buf || orig_len == 0U) return 0;
+  size_t ip = 0U;
+  uint64_t n_chunks64 = 0ULL;
+  if (!get_uvarint(in_buf, in_len, &ip, &n_chunks64)) return 0;
+  size_t expected_chunks = (orig_len + BWT_CHUNK_MAX - 1U) / BWT_CHUNK_MAX;
+  if (n_chunks64 != expected_chunks || expected_chunks == 0U) return 0;
+
+  uint32_t *prim_idxs = (uint32_t *)malloc(expected_chunks * sizeof(uint32_t));
+  uint8_t  *mtf_all   = (uint8_t *)malloc(orig_len);
+  uint32_t *lf_next   = (uint32_t *)malloc(((orig_len < BWT_CHUNK_MAX) ? orig_len : BWT_CHUNK_MAX) * sizeof(uint32_t));
+  if (!prim_idxs || !mtf_all || !lf_next) {
+    free(prim_idxs); free(mtf_all); free(lf_next);
+    return 0;
+  }
+
+  for (size_t c = 0U; c < expected_chunks; ++c) {
+    uint64_t pidx = 0ULL;
+    if (!get_uvarint(in_buf, in_len, &ip, &pidx)) {
+      free(prim_idxs); free(mtf_all); free(lf_next);
       return 0;
     }
-    written += 12ULL + (uint64_t)comp_l;
+    prim_idxs[c] = (uint32_t)pidx;
   }
-  fflush(out_fp);
-  off_t end_pos = ftello(out_fp);
-  if (end_pos > 0) {
-    (void)ftruncate(fileno(out_fp), end_pos);
+  if (!nbz_unpack_subplane_safe(in_buf, in_len, &ip, mtf_all, orig_len) || ip != in_len) {
+    free(prim_idxs); free(mtf_all); free(lf_next);
+    return 0;
   }
-  if (fseeko(out_fp, 16, SEEK_SET) == 0) {
-    uint32_t final_p32 = (in_half == 1U)
-      ? ((max_p & 0xFFU) | (((in_half_full >> 10) & 0xFFU) << 8) | (in_half << 16) | (hash_half << 24))
-      : ((max_p & 0xFFFFU) | (in_half << 16) | (hash_half << 24));
-    (void)fwrite_full(&final_p32, 4, out_fp);
-    fflush(out_fp);
+
+  uint8_t mtf[256];
+  for (int i = 0; i < 256; ++i) mtf[i] = (uint8_t)i;
+
+  for (size_t c = 0U; c < expected_chunks; ++c) {
+    size_t off = c * BWT_CHUNK_MAX;
+    size_t clen = (orig_len - off > BWT_CHUNK_MAX) ? BWT_CHUNK_MAX : (orig_len - off);
+    if (prim_idxs[c] >= clen) {
+      free(prim_idxs); free(mtf_all); free(lf_next);
+      return 0;
+    }
+    uint8_t *L = mtf_all + off;
+    uint32_t cnt[256];
+    memset(cnt, 0, sizeof(cnt));
+    for (size_t i = 0U; i < clen; ++i) {
+      uint8_t rk = L[i];
+      uint8_t ch = mtf[rk];
+      if (rk > 0U) {
+        memmove(mtf + 1U, mtf, rk);
+        mtf[0] = ch;
+      }
+      L[i] = ch;
+      cnt[ch]++;
+    }
+    uint32_t cum[256];
+    uint32_t sum = 0U;
+    for (int s = 0; s < 256; ++s) {
+      cum[s] = sum;
+      sum += cnt[s];
+    }
+    for (size_t i = 0U; i < clen; ++i) {
+      lf_next[cum[L[i]]++] = (uint32_t)i;
+    }
+    uint32_t p = prim_idxs[c];
+    for (size_t i = 0U; i < clen; ++i) {
+      p = lf_next[p];
+      out_buf[off + i] = L[p];
+    }
   }
-  if (end_pos > 0) {
-    (void)fseeko(out_fp, end_pos, SEEK_SET);
-  }
-  *max_passes_inout = max_p;
-  *wave_disk_bytes_out = written;
+  free(prim_idxs);
+  free(mtf_all);
+  free(lf_next);
   return 1;
 }
 
-static uint32_t expected_max_passes_for_size(uint64_t total_in_bytes) {
-  if (total_in_bytes == 0ULL) return 1U;
-  uint32_t p = 68U;
-  while (total_in_bytes > (1ULL << 20) && p < 256U) {
-    total_in_bytes >>= 1U;
-    p += 8U;
-  }
-  return p;
+/* ============================================================================
+ * 5. Audited SHA-256 Multi-Round Engine (Default) & 8-Algo Ultra Tournament (-u)
+ * ============================================================================ */
+
+typedef enum {
+  NBZ_CODEC_SHA256_RAINBOW = 0,
+  NBZ_CODEC_LZ77_FAST      = 1,
+  NBZ_CODEC_LZ_HUFFMAN     = 2,
+  NBZ_CODEC_BWT_MTF_RANS   = 3,
+  NBZ_CODEC_LZ_RANS_PLANAR = 4,
+  NBZ_CODEC_SHUFFLE_DELTA  = 5,
+  NBZ_CODEC_ORDER1_RANS    = 6,
+  NBZ_CODEC_BITTUPLE_SIEVE = 7,
+  NBZ_CODEC_SUBBLOCK_SPLIT = 8
+} nbz_codec_id_t;
+
+static const char *nbz_codec_name(uint8_t id) {
+  static const char *const names[9] = {
+    "sha256-multiround", "lz77-fast",      "lz-huffman",     "bwt-mtf-rans",
+    "lz-rans-planar",    "shuffle-delta",  "order1-rans",    "bittuple-sieve",
+    "subblock-split"
+  };
+  return (id < 9U) ? names[id] : "raw-stored";
 }
 
-static int nbz_add_streaming_fd(rainbow_dict_t *dict,
-                                int in_fd,
-                                uint64_t total_in_bytes,
-                                const char *in_display_name,
-                                const char *out_path,
-                                int num_threads,
-                                size_t block_size,
-                                uint32_t custom_passes) {
-  int out_is_stdout = (strcmp(out_path, "-") == 0);
-  if (out_is_stdout) {
-    g_log_fp = stderr;
-  } else if (!g_log_fp) {
-    g_log_fp = stdout;
+typedef struct {
+  uint16_t word;
+  uint32_t count;
+} nbz_word16_freq_t;
+
+static int cmp_word16_freq_desc(const void *a, const void *b) {
+  const nbz_word16_freq_t *wa = (const nbz_word16_freq_t *)a;
+  const nbz_word16_freq_t *wb = (const nbz_word16_freq_t *)b;
+  if (wa->count != wb->count) return (wb->count > wa->count) ? 1 : -1;
+  return (int)wa->word - (int)wb->word;
+}
+
+static void nbz_build_singleton_alignment_perm(const uint16_t *top_words, uint8_t k_cnt,
+                                               const nbz_sha256_dict_t *dict,
+                                               uint16_t fwd_perm[65536],
+                                               uint16_t inv_perm[65536]) {
+  for (uint32_t w = 0U; w < 65536U; ++w) {
+    fwd_perm[w] = (uint16_t)w;
+    inv_perm[w] = (uint16_t)w;
+  }
+  for (uint8_t k = 0U; k < k_cnt; ++k) {
+    uint16_t w_freq = top_words[k];
+    uint16_t w_sing = dict->singleton_words[k];
+    uint16_t cur_target = fwd_perm[w_freq];
+    uint16_t cur_owner  = inv_perm[w_sing];
+    fwd_perm[w_freq]     = w_sing;
+    fwd_perm[cur_owner]  = cur_target;
+    inv_perm[w_sing]     = w_freq;
+    inv_perm[cur_target] = cur_owner;
+  }
+}
+
+static size_t nbz_sha256_rainbow_core_encode(const uint8_t *in_buf, size_t in_len,
+                                             uint8_t *out_buf, size_t out_cap) {
+  if (in_len < 8U || out_cap < 64U) return 0U;
+  const nbz_sha256_dict_t *dict = nbz_get_sha256_dict();
+  size_t n_words = in_len / 2U;
+
+  uint32_t *freq16 = (uint32_t *)calloc(65536U, sizeof(uint32_t));
+  if (!freq16) return 0U;
+  for (size_t i = 0U; i < n_words; ++i) {
+    uint16_t w = read_be16(in_buf + 2U * i);
+    freq16[w]++;
   }
 
-  FILE *out_fp = out_is_stdout ? stdout : fopen(out_path, "wb");
-  if (!out_fp) {
-    perror("fopen output");
-    return 0;
+  nbz_word16_freq_t top[64];
+  uint8_t k_cnt = 0U;
+  for (uint32_t w = 0U; w < 65536U; ++w) {
+    uint32_t c = freq16[w];
+    if (c < 3U) continue;
+    if (k_cnt < 64U) {
+      top[k_cnt].word  = (uint16_t)w;
+      top[k_cnt].count = c;
+      k_cnt++;
+      if (k_cnt == 64U) qsort(top, 64U, sizeof(nbz_word16_freq_t), cmp_word16_freq_desc);
+    } else if (c > top[63].count) {
+      top[63].word  = (uint16_t)w;
+      top[63].count = c;
+      for (int j = 63; j > 0 && top[j].count > top[j - 1].count; --j) {
+        nbz_word16_freq_t tmp = top[j];
+        top[j] = top[j - 1];
+        top[j - 1] = tmp;
+      }
+    }
+  }
+  free(freq16);
+  if (k_cnt > 1U && k_cnt < 64U) {
+    qsort(top, k_cnt, sizeof(nbz_word16_freq_t), cmp_word16_freq_desc);
   }
 
-  uint32_t expected_passes = custom_passes ? custom_passes : expected_max_passes_for_size(total_in_bytes);
-  if (expected_passes < 1U) expected_passes = 1U;
+  uint16_t top_words[64];
+  for (uint8_t k = 0U; k < k_cnt; ++k) top_words[k] = top[k].word;
 
-  uint32_t total_blocks = (total_in_bytes > 0)
-             ? (uint32_t)((total_in_bytes + (uint64_t)block_size - 1ULL) / (uint64_t)block_size)
-             : 1U;
-
-  uint8_t ghdr[20];
-  memcpy(ghdr, "NBZ3", 4);
-  memcpy(ghdr + 4, &total_in_bytes, 8);
-  uint32_t hot_log2 = ((dict->hot_set_size & (dict->hot_set_size - 1U)) == 0U && dict->hot_set_size > 0U)
-            ? (uint32_t)__builtin_ctz(dict->hot_set_size)
-            : 0U;
-  uint32_t in_half_full = dict->db_bits / 2U;
-  uint32_t hash_half    = (dict->hash_bits / 2U) & 0xFFU;
-  uint32_t bsz32        = ((uint32_t)block_size & 0x03FFFFFFU) | ((hot_log2 & 0x1FU) << 26) |
-                          (((uint32_t)(dict->skewed_ord_mode & 1)) << 31);
-  uint32_t in_half      = in_half_full & 0xFFU;
-  uint32_t hdr_p32      = (expected_passes & 0xFFFFU) | (in_half << 16) | (hash_half << 24);
-  memcpy(ghdr + 12, &bsz32, 4);
-  memcpy(ghdr + 16, &hdr_p32, 4);
-  if (!fwrite_full(ghdr, 20, out_fp)) {
-    if (out_is_stdout && errno == EPIPE) return 1;
-    if (!out_is_stdout) { fclose(out_fp); unlink(out_path); }
-    return 0;
+  uint16_t *fwd_perm = (uint16_t *)malloc(65536U * sizeof(uint16_t));
+  uint16_t *inv_perm = (uint16_t *)malloc(65536U * sizeof(uint16_t));
+  uint8_t  *rank_hi  = (uint8_t *)malloc(n_words);
+  uint8_t  *rank_lo  = (uint8_t *)malloc(n_words);
+  size_t    ord_cap  = (n_words * 5U) / 8U + 64U;
+  uint8_t  *ord_buf  = (uint8_t *)calloc(ord_cap, 1U);
+  if (!fwd_perm || !inv_perm || !rank_hi || !rank_lo || !ord_buf) {
+    free(fwd_perm); free(inv_perm); free(rank_hi); free(rank_lo); free(ord_buf);
+    return 0U;
   }
 
-  int num_cores = (int)sysconf(_SC_NPROCESSORS_ONLN);
-  if (num_cores < 1) num_cores = 4;
+  nbz_build_singleton_alignment_perm(top_words, k_cnt, dict, fwd_perm, inv_perm);
+  free(inv_perm);
 
-  reset_live_progress_ex(in_display_name, total_in_bytes, total_in_bytes);
+  uint64_t acc = 0ULL;
+  unsigned int acc_bits = 0U;
+  size_t ord_len = 0U;
 
-  if (total_in_bytes == 0ULL) {
-    uint32_t zero32 = 0;
-    uint8_t bhdr[12] = {0};
-    memcpy(bhdr, &zero32, 4);
-    memcpy(bhdr + 4, &zero32, 4);
-    memcpy(bhdr + 8, &zero32, 4);
-    fwrite_full(bhdr, 12, out_fp);
-    finish_live_progress_line_ex(in_display_name, 32ULL);
-    if (out_is_stdout) fflush(out_fp);
-    else fclose(out_fp);
-    return 1;
-  }
+  for (size_t i = 0U; i < n_words; ++i) {
+    uint16_t w_orig = read_be16(in_buf + 2U * i);
+    uint16_t u      = fwd_perm[w_orig];
+    uint16_t r      = dict->input_to_rank[u];
+    uint16_t b      = dict->input_to_bucket[u];
+    uint8_t  c      = dict->bucket_count[b];
+    uint8_t  ord    = dict->input_to_ord[u];
 
-  /* automatic safe ram budgeting: read /proc/meminfo memavailable so multi-GB files (e.g. 5.34 GB .safetensors)
-   * process in compact waves (default <= 256 MB = 4 blocks of 64 MB at a time) and never trigger the linux oom killer! */
-  uint64_t safe_wave_ram = g_max_ram_bytes;
-  if (safe_wave_ram == 0ULL) {
-    uint64_t avail_ram = 2ULL * 1024ULL * 1024ULL * 1024ULL;
-    FILE *mi = fopen("/proc/meminfo", "r");
-    if (mi) {
-      char mline[256];
-      while (fgets(mline, sizeof(mline), mi)) {
-        unsigned long long kb = 0ULL;
-        if (sscanf(mline, "MemAvailable: %llu kB", &kb) == 1 && kb > 0ULL) {
-          avail_ram = (uint64_t)kb * 1024ULL;
-          break;
-        }
-      }
-      fclose(mi);
-    }
-    safe_wave_ram = avail_ram / 6ULL;
-    if (safe_wave_ram > 256ULL * 1024ULL * 1024ULL) safe_wave_ram = 256ULL * 1024ULL * 1024ULL;
-    if (safe_wave_ram < 64ULL * 1024ULL * 1024ULL)  safe_wave_ram = 64ULL * 1024ULL * 1024ULL;
-  }
+    rank_hi[i] = (uint8_t)((r >> 8U) & 0xFFU);
+    rank_lo[i] = (uint8_t)(r & 0xFFU);
 
-  uint32_t max_wave_blocks = (uint32_t)(safe_wave_ram / ((block_size > 0U) ? (uint64_t)block_size : 1ULL));
-  if (max_wave_blocks < 1U) max_wave_blocks = 1U;
-  if (max_wave_blocks > total_blocks) max_wave_blocks = total_blocks;
-
-  /* cap concurrent worker threads on large blocks (>= 16 MB) so thread scratch buffers never spike rss */
-  int batch_threads = num_threads;
-  if (block_size >= 32U * 1024U * 1024U && batch_threads > 2) batch_threads = 2;
-  else if (block_size >= 16U * 1024U * 1024U && batch_threads > 4) batch_threads = 4;
-  if ((uint32_t)batch_threads > max_wave_blocks) batch_threads = (int)max_wave_blocks;
-  if (batch_threads < 1) batch_threads = 1;
-
-  uint8_t  **blk_bufs    = (uint8_t **)calloc(max_wave_blocks, sizeof(uint8_t *));
-  size_t    *blk_lens    = (size_t *)calloc(max_wave_blocks, sizeof(size_t));
-  size_t    *blk_olens   = (size_t *)calloc(max_wave_blocks, sizeof(size_t));
-  uint32_t  *blk_passes  = (uint32_t *)calloc(max_wave_blocks, sizeof(uint32_t));
-  uint8_t   *blk_active  = (uint8_t *)calloc(max_wave_blocks, sizeof(uint8_t));
-  pthread_t *threads     = (pthread_t *)calloc((size_t)num_threads, sizeof(pthread_t));
-  full_block_pass_task_t *ftasks = (full_block_pass_task_t *)calloc((size_t)num_threads, sizeof(full_block_pass_task_t));
-
-  uint64_t total_out_bytes          = 20ULL;
-  uint64_t completed_waves_in_bytes = 0ULL;
-  double   cum_progress_pct         = 0.0;
-  uint32_t max_passes_applied       = 1U;
-  int      io_error                 = 0;
-  int      broken_pipe_ok           = 0;
-
-  nbz_enable_tty_keypress();
-  for (uint32_t wave_start = 0; wave_start < total_blocks && !io_error && !broken_pipe_ok; wave_start += max_wave_blocks) {
-    uint32_t wave_cnt = (wave_start + max_wave_blocks <= total_blocks)
-             ? max_wave_blocks
-             : (total_blocks - wave_start);
-
-    uint64_t wave_in_bytes = 0;
-    for (uint32_t w = 0; w < wave_cnt; ++w) {
-      uint32_t b = wave_start + w;
-      uint64_t b_start = (uint64_t)b * (uint64_t)block_size;
-      uint64_t b_rem   = (total_in_bytes > b_start) ? (total_in_bytes - b_start) : 0ULL;
-      size_t   b_len   = (b_rem > (uint64_t)block_size) ? block_size : (size_t)b_rem;
-      blk_olens[w]  = b_len;
-      blk_lens[w]   = b_len;
-      blk_passes[w] = 0;
-      blk_active[w] = 1;
-      blk_bufs[w]   = NULL;
-      wave_in_bytes += (uint64_t)b_len;
-    }
-
-    uint64_t rem_future_waves_bytes = (total_in_bytes > completed_waves_in_bytes + wave_in_bytes)
-                                      ? (total_in_bytes - completed_waves_in_bytes - wave_in_bytes)
-                                      : 0ULL;
-
-    double wave_base_pct = cum_progress_pct;
-    double wave_span_pct = (total_in_bytes > 0ULL)
-                 ? (((double)wave_in_bytes * 100.0) / (double)total_in_bytes)
-                 : 100.0;
-
-    begin_wave_progress_stage(wave_base_pct, wave_span_pct, 0.00, 0.50, (double)wave_in_bytes);
-    uint64_t pass1_done   = 0ULL;
-    uint64_t wave_cur_out = wave_in_bytes;
-    for (uint32_t w_base = 0; w_base < wave_cnt; w_base += (uint32_t)batch_threads) {
-      nbz_poll_live_keys(0);
-      int active = 0;
-      for (int t = 0; t < batch_threads && (w_base + (uint32_t)t) < wave_cnt; ++t) {
-        uint32_t w = w_base + (uint32_t)t;
-        uint32_t b = wave_start + w;
-        ftasks[t].dict        = dict;
-        ftasks[t].cpu_core    = t % num_cores;
-        ftasks[t].in_fd       = in_fd;
-        ftasks[t].file_offset = (uint64_t)b * (uint64_t)block_size;
-        ftasks[t].block_idx   = w;
-        ftasks[t].orig_len    = blk_olens[w];
-        ftasks[t].blk_bufs    = blk_bufs;
-        ftasks[t].blk_lens    = blk_lens;
-        ftasks[t].blk_passes  = blk_passes;
-        ftasks[t].blk_active  = blk_active;
-        pthread_create(&threads[t], NULL, full_block_pass1_worker, &ftasks[t]);
-        active++;
-      }
-
-      for (int t = 0; t < active; ++t) {
-        pthread_join(threads[t], NULL);
-        uint32_t w = w_base + (uint32_t)t;
-        pass1_done += (uint64_t)blk_olens[w];
-      }
-      uint64_t cur_w_sum = 0ULL;
-      for (uint32_t k = 0; k < wave_cnt; ++k) {
-        cur_w_sum += (k < w_base + (uint32_t)active) ? (12ULL + (uint64_t)blk_lens[k]) : (uint64_t)blk_olens[k];
-      }
-      wave_cur_out = cur_w_sum;
-      double p1_frac   = (wave_in_bytes > 0ULL) ? ((double)pass1_done / (double)wave_in_bytes) : 1.0;
-      double total_pct = wave_base_pct + wave_span_pct * (0.50 * p1_frac);
-      print_live_progress_line(
-        total_pct,
-        completed_waves_in_bytes + pass1_done,
-        total_out_bytes + wave_cur_out + rem_future_waves_bytes);
-    }
-
-    int file_skip_active_for_wave = 0;
-    if (g_ctrl_c_skip_current_file || g_user_skip_f_requested || g_user_stop_s_requested) {
-      for (uint32_t w = 0; w < wave_cnt; ++w) {
-        blk_active[w] = 0U;
-      }
-      file_skip_active_for_wave = 1;
-      if (wave_start + wave_cnt >= total_blocks) {
-        g_ctrl_c_skip_current_file = 0;
-        g_user_skip_f_requested    = 0;
-      }
-    }
-
-    for (uint32_t p = 2U; !g_user_stop_s_requested; ++p) {
-      nbz_poll_live_keys(0);
-      if (g_user_stop_s_requested) break;
-      if (g_ctrl_c_skip_current_file || g_user_skip_f_requested) {
-        int skipped_one = 0;
-        for (uint32_t w = 0; w < wave_cnt; ++w) {
-          if (blk_active[w]) {
-            blk_active[w] = 0U;
-            skipped_one = 1;
-            break;
-          }
-        }
-        g_ctrl_c_skip_current_file = 0;
-        g_user_skip_f_requested    = 0;
-        if (!skipped_one) break;
-      }
-      if (custom_passes > 0U && p > custom_passes) break;
-
-      uint64_t active_pass_bytes = 0ULL;
-      for (uint32_t w = 0; w < wave_cnt; ++w) {
-        if (blk_active[w]) active_pass_bytes += (uint64_t)blk_olens[w];
-      }
-      if (active_pass_bytes == 0ULL) break;
-
-      int any_shrank = 0;
-      uint32_t shift_prev = (p - 2U < 20U) ? (p - 2U) : 20U;
-      uint32_t shift_curr = (p - 1U < 20U) ? (p - 1U) : 20U;
-      double stage_start = 0.98 - (0.48 / (double)(1ULL << shift_prev));
-      double stage_end   = 0.98 - (0.48 / (double)(1ULL << shift_curr));
-      if (p > 20U) {
-        stage_start = 0.98 + (double)(p - 21U) * 0.001;
-        stage_end   = 0.98 + (double)(p - 20U) * 0.001;
-        if (stage_start > 0.999) stage_start = 0.999;
-        if (stage_end   > 0.9995) stage_end  = 0.9995;
-      }
-      begin_wave_progress_stage(wave_base_pct, wave_span_pct, stage_start, stage_end, (double)active_pass_bytes);
-
-      for (uint32_t w_base = 0; w_base < wave_cnt; w_base += (uint32_t)batch_threads) {
-        int active = 0;
-        for (int t = 0; t < batch_threads && (w_base + (uint32_t)t) < wave_cnt; ++t) {
-          uint32_t w = w_base + (uint32_t)t;
-          ftasks[t].dict            = dict;
-          ftasks[t].cpu_core        = t % num_cores;
-          ftasks[t].block_idx       = w;
-          ftasks[t].orig_len        = blk_olens[w];
-          ftasks[t].blk_bufs        = blk_bufs;
-          ftasks[t].blk_lens        = blk_lens;
-          ftasks[t].overdrive_round = 0U;
-          ftasks[t].blk_passes      = blk_passes;
-          ftasks[t].blk_active      = blk_active;
-          ftasks[t].shrank          = 0;
-          ftasks[t].bytes_saved     = 0;
-          ftasks[t].spawned = 0;
-          if (blk_active[w]) {
-            if (pthread_create(&threads[t], NULL, full_block_next_pass_worker, &ftasks[t]) == 0) {
-              ftasks[t].spawned = 1;
-            }
-          }
-          active++;
-        }
-
-        for (int t = 0; t < active; ++t) {
-          if (ftasks[t].spawned) {
-            pthread_join(threads[t], NULL);
-            if (ftasks[t].shrank && ftasks[t].bytes_saved > 0) {
-              if (wave_cur_out > (uint64_t)ftasks[t].bytes_saved) {
-                wave_cur_out -= (uint64_t)ftasks[t].bytes_saved;
-              }
-              any_shrank = 1;
-            }
-          }
-        }
-      }
-      double total_pct = wave_base_pct + wave_span_pct * stage_end;
-      print_live_progress_line(
-        total_pct,
-        completed_waves_in_bytes + wave_in_bytes,
-        total_out_bytes + wave_cur_out + rem_future_waves_bytes);
-
-      if (!any_shrank) break;
-    }
-
-    cum_progress_pct = wave_base_pct + wave_span_pct;
-    if (cum_progress_pct < 100.0 && (wave_start + wave_cnt >= total_blocks)) {
-      cum_progress_pct = 100.0;
-    }
-
-    off_t wave_file_offset = (!out_is_stdout && out_fp) ? ftello(out_fp) : -1;
-    uint64_t wave_disk_bytes = 0ULL;
-    int wave_checkpointed = 0;
-    if (!out_is_stdout && wave_file_offset >= 0 && (wave_start + wave_cnt >= total_blocks)) {
-      wave_checkpointed = nbz_write_wave_checkpoint(
-        out_fp, out_is_stdout, wave_file_offset, wave_cnt,
-        blk_bufs, blk_olens, blk_lens, blk_passes,
-        in_half, in_half_full, hash_half, &max_passes_applied, &wave_disk_bytes);
-    }
-
-    if (g_enable_overdrive_100 && total_blocks <= max_wave_blocks && custom_passes == 0U && !g_user_stop_s_requested && !file_skip_active_for_wave) {
-      g_in_overdrive_phase = 1;
-      nbz_enable_tty_keypress();
-      double slow_win_start_sec = nbz_monotonic_sec();
-      uint64_t slow_win_start_out = wave_cur_out;
-
-      print_live_progress_line(
-        cum_progress_pct,
-        completed_waves_in_bytes + wave_in_bytes,
-        total_out_bytes + wave_cur_out + rem_future_waves_bytes);
-
-      uint8_t *blk_od_stale = (uint8_t *)calloc(wave_cnt, sizeof(uint8_t));
-      uint32_t stale_sweeps = 0U;
-      const uint32_t od_stale_lim = NBZ_OD_STALE_LIMIT;
-      const double od_step_pct = 92.5;
-      for (uint32_t od_round = 1U;
-           stale_sweeps < od_stale_lim && !g_user_stop_s_requested;
-           ++od_round) {
-        nbz_poll_live_keys(1);
-        if (g_user_stop_s_requested) break;
-        if (g_ctrl_c_skip_current_file || g_user_skip_f_requested) {
-          int skipped_blk = 0;
-          for (uint32_t w = 0; w < wave_cnt; ++w) {
-            if (blk_od_stale[w] < od_stale_lim) {
-              blk_od_stale[w] = (uint8_t)od_stale_lim;
-              blk_active[w]   = 0U;
-              skipped_blk     = 1;
-              break;
-            }
-          }
-          g_ctrl_c_skip_current_file = 0;
-          g_user_skip_f_requested    = 0;
-          if (!skipped_blk) break;
-        }
-        if (nbz_check_slow_rate_auto_skip(&slow_win_start_sec, &slow_win_start_out,
-                                          wave_cur_out, (wave_cnt > 1U) ? 1 : 0)) {
-          break;
-        }
-
-        int od_any_shrank = 0;
-        uint64_t active_od_bytes = 0ULL;
-        for (uint32_t w = 0; w < wave_cnt; ++w) {
-          if (blk_lens[w] < 32U) {
-            blk_od_stale[w] = (uint8_t)od_stale_lim;
-          }
-          if (blk_od_stale[w] < od_stale_lim) {
-            blk_active[w] = 1U;
-            active_od_bytes += (uint64_t)blk_olens[w];
-          } else {
-            blk_active[w] = 0U;
-          }
-        }
-        if (active_od_bytes == 0ULL) break;
-
-        double round_base_pct = cum_progress_pct;
-        begin_wave_progress_stage(round_base_pct, 1.0, 0.0, od_step_pct, (double)active_od_bytes);
-
-        for (uint32_t w_base = 0; w_base < wave_cnt; w_base += (uint32_t)batch_threads) {
-          nbz_poll_live_keys(1);
-          if (g_user_stop_s_requested || g_ctrl_c_skip_current_file || g_user_skip_f_requested) break;
-
-          int active = 0;
-          for (int t = 0; t < batch_threads && (w_base + (uint32_t)t) < wave_cnt; ++t) {
-            uint32_t w = w_base + (uint32_t)t;
-            ftasks[t].dict            = dict;
-            ftasks[t].cpu_core        = t % num_cores;
-            ftasks[t].block_idx       = w;
-            ftasks[t].overdrive_round = od_round;
-            ftasks[t].orig_len        = blk_olens[w];
-            ftasks[t].blk_bufs        = blk_bufs;
-            ftasks[t].blk_lens        = blk_lens;
-            ftasks[t].blk_passes      = blk_passes;
-            ftasks[t].blk_active      = blk_active;
-            ftasks[t].shrank          = 0;
-            ftasks[t].bytes_saved     = 0;
-            ftasks[t].spawned = 0;
-            if (blk_active[w]) {
-              if (pthread_create(&threads[t], NULL, full_block_next_pass_worker, &ftasks[t]) == 0) {
-                ftasks[t].spawned = 1;
-              }
-            }
-            active++;
-          }
-
-          for (int t = 0; t < active; ++t) {
-            uint32_t w = w_base + (uint32_t)t;
-            if (ftasks[t].spawned) {
-              pthread_join(threads[t], NULL);
-              if (ftasks[t].shrank && ftasks[t].bytes_saved > 0) {
-                if (wave_cur_out > (uint64_t)ftasks[t].bytes_saved) {
-                  wave_cur_out -= (uint64_t)ftasks[t].bytes_saved;
-                }
-                blk_od_stale[w] = 0U;
-                od_any_shrank = 1;
-              } else {
-                blk_od_stale[w]++;
-              }
-            }
-          }
-        }
-
-        cum_progress_pct = round_base_pct + od_step_pct;
-        print_live_progress_line(
-          cum_progress_pct,
-          completed_waves_in_bytes + wave_in_bytes,
-          total_out_bytes + wave_cur_out + rem_future_waves_bytes);
-
-        if (od_any_shrank) {
-          stale_sweeps = 0U;
-          if (!out_is_stdout && wave_file_offset >= 0 && (wave_start + wave_cnt >= total_blocks)) {
-            wave_checkpointed = nbz_write_wave_checkpoint(
-              out_fp, out_is_stdout, wave_file_offset, wave_cnt,
-              blk_bufs, blk_olens, blk_lens, blk_passes,
-              in_half, in_half_full, hash_half, &max_passes_applied, &wave_disk_bytes);
-          }
-        } else {
-          stale_sweeps++;
-        }
-      }
-      free(blk_od_stale);
-      g_in_overdrive_phase = 0;
-      if (g_user_skip_f_requested) g_user_skip_f_requested = 0;
-    }
-
-    uint64_t flushed_wave_in = 0ULL;
-    if (wave_checkpointed) {
-      for (uint32_t w = 0; w < wave_cnt; ++w) {
-        flushed_wave_in += (uint64_t)blk_olens[w];
-        free(blk_bufs[w]);
-        blk_bufs[w] = NULL;
-      }
-      total_out_bytes += wave_disk_bytes;
-    } else {
-      for (uint32_t w = 0; w < wave_cnt; ++w) {
-        uint32_t p32    = blk_passes[w];
-        uint32_t orig_l = (uint32_t)blk_olens[w];
-        uint32_t comp_l = (uint32_t)blk_lens[w];
-        if (p32 > max_passes_applied) max_passes_applied = p32;
-        uint8_t bhdr[12];
-        memcpy(bhdr,     &p32,    4);
-        memcpy(bhdr + 4, &orig_l, 4);
-        memcpy(bhdr + 8, &comp_l, 4);
-        if (!fwrite_full(bhdr, 12, out_fp) || !fwrite_full(blk_bufs[w], comp_l, out_fp)) {
-          if (out_is_stdout && errno == EPIPE) {
-            broken_pipe_ok = 1;
-            free(blk_bufs[w]); blk_bufs[w] = NULL;
-            break;
-          }
-          free(blk_bufs[w]); blk_bufs[w] = NULL;
-          io_error = 1;
-          break;
-        }
-        total_out_bytes += 12ULL + (uint64_t)comp_l;
-        flushed_wave_in += (uint64_t)orig_l;
-        free(blk_bufs[w]);
-        blk_bufs[w] = NULL;
-      }
-      if (!out_is_stdout && !io_error && !broken_pipe_ok && out_fp) {
-        fflush(out_fp);
-      }
-    }
-    completed_waves_in_bytes += flushed_wave_in;
-  }
-
-  /* multi-wave disk-backed streaming overdrive (>= 100%):
-   * when a large file (e.g. 5.34 GB .safetensors) spans multiple waves (`total_blocks > max_wave_blocks`),
-   * all waves have now reached 100.00000000% and are safely flushed on disk in `out_fp`!
-   * we now stream overdrive rounds across `out_path` in bounded `max_wave_blocks` chunks (<= 256 MB ram)
-   * using a staging file `<out_path>.od.tmp` that atomically updates `out_path` after each round or interrupt! */
-  if (g_enable_overdrive_100 && total_blocks > max_wave_blocks && custom_passes == 0U &&
-      !out_is_stdout && !io_error && !broken_pipe_ok && !g_user_stop_s_requested && !g_ctrl_c_skip_current_file) {
-    if (fseeko(out_fp, 16, SEEK_SET) == 0) {
-      uint32_t init_p32 = (in_half == 1U)
-        ? ((max_passes_applied & 0xFFU) | (((in_half_full >> 10) & 0xFFU) << 8) | (in_half << 16) | (hash_half << 24))
-        : ((max_passes_applied & 0xFFFFU) | (in_half << 16) | (hash_half << 24));
-      (void)fwrite_full(&init_p32, 4, out_fp);
-      fflush(out_fp);
-    }
-    fclose(out_fp);
-    out_fp = NULL;
-
-    g_in_overdrive_phase = 1;
-    nbz_enable_tty_keypress();
-    double slow_win_start_sec = nbz_monotonic_sec();
-    uint64_t slow_win_start_out = total_out_bytes;
-
-    print_live_progress_line(100.0, total_in_bytes, total_out_bytes);
-
-    uint8_t *all_od_stale = (uint8_t *)calloc(total_blocks, sizeof(uint8_t));
-    uint32_t stale_sweeps = 0U;
-    const uint32_t od_stale_lim = NBZ_OD_STALE_LIMIT;
-    const double od_step_pct = 92.5;
-    size_t tmp_path_cap = strlen(out_path) + 32U;
-    char *tmp_od_path = (char *)malloc(tmp_path_cap);
-
-    for (uint32_t od_round = 1U;
-         all_od_stale && tmp_od_path && stale_sweeps < od_stale_lim && !g_user_stop_s_requested;
-         ++od_round) {
-      nbz_poll_live_keys(1);
-      if (g_user_stop_s_requested || g_ctrl_c_skip_current_file || g_user_skip_f_requested) break;
-      if (nbz_check_slow_rate_auto_skip(&slow_win_start_sec, &slow_win_start_out, total_out_bytes, 0)) break;
-
-      uint64_t active_od_bytes = 0ULL;
-      for (uint32_t b = 0U; b < total_blocks; ++b) {
-        if (all_od_stale[b] < od_stale_lim) {
-          uint64_t b_start = (uint64_t)b * (uint64_t)block_size;
-          uint64_t b_rem   = (total_in_bytes > b_start) ? (total_in_bytes - b_start) : 0ULL;
-          active_od_bytes += (b_rem > (uint64_t)block_size) ? (uint64_t)block_size : b_rem;
-        }
-      }
-      if (active_od_bytes == 0ULL) break;
-
-      FILE *src_fp = fopen(out_path, "rb");
-      if (!src_fp) break;
-      snprintf(tmp_od_path, tmp_path_cap, "%s.od.tmp", out_path);
-      FILE *dst_fp = fopen(tmp_od_path, "wb");
-      if (!dst_fp) { fclose(src_fp); break; }
-
-      uint8_t cur_ghdr[20];
-      if (fread_full(cur_ghdr, 20, src_fp) != 20U || !fwrite_full(cur_ghdr, 20, dst_fp)) {
-        fclose(src_fp); fclose(dst_fp); unlink(tmp_od_path); break;
-      }
-
-      double round_base_pct = cum_progress_pct;
-      begin_wave_progress_stage(round_base_pct, 1.0, 0.0, od_step_pct, (double)active_od_bytes);
-
-      int round_shrank = 0;
-      int round_io_err = 0;
-      uint64_t new_total_out = 20ULL;
-
-      for (uint32_t b_start_idx = 0U; b_start_idx < total_blocks && !round_io_err; b_start_idx += max_wave_blocks) {
-        uint32_t w_cnt = (b_start_idx + max_wave_blocks <= total_blocks)
-                         ? max_wave_blocks
-                         : (total_blocks - b_start_idx);
-
-        /* read w_cnt compressed blocks from src_fp into ram */
-        for (uint32_t w = 0U; w < w_cnt; ++w) {
-          uint8_t bhdr[12];
-          if (fread_full(bhdr, 12, src_fp) != 12U) { round_io_err = 1; break; }
-          uint32_t p32 = 0, orig_l = 0, comp_l = 0;
-          memcpy(&p32,    bhdr,     4);
-          memcpy(&orig_l, bhdr + 4, 4);
-          memcpy(&comp_l, bhdr + 8, 4);
-          blk_passes[w] = p32;
-          blk_olens[w]  = orig_l;
-          blk_lens[w]   = comp_l;
-          blk_bufs[w]   = (uint8_t *)malloc(comp_l > 0U ? comp_l : 1U);
-          if (!blk_bufs[w] || (comp_l > 0U && fread_full(blk_bufs[w], comp_l, src_fp) != comp_l)) {
-            round_io_err = 1;
-            break;
-          }
-          uint32_t abs_b = b_start_idx + w;
-          if (comp_l < 32U) all_od_stale[abs_b] = (uint8_t)od_stale_lim;
-          blk_active[w] = (!g_user_stop_s_requested && !g_ctrl_c_skip_current_file &&
-                           !g_user_skip_f_requested && all_od_stale[abs_b] < od_stale_lim) ? 1U : 0U;
-        }
-
-        if (!round_io_err) {
-          for (uint32_t w_base = 0U; w_base < w_cnt; w_base += (uint32_t)batch_threads) {
-            nbz_poll_live_keys(1);
-            if (g_user_stop_s_requested || g_ctrl_c_skip_current_file || g_user_skip_f_requested) break;
-            int active = 0;
-            for (int t = 0; t < batch_threads && (w_base + (uint32_t)t) < w_cnt; ++t) {
-              uint32_t w = w_base + (uint32_t)t;
-              ftasks[t].dict            = dict;
-              ftasks[t].cpu_core        = t % num_cores;
-              ftasks[t].block_idx       = w;
-              ftasks[t].overdrive_round = od_round;
-              ftasks[t].orig_len        = blk_olens[w];
-              ftasks[t].blk_bufs        = blk_bufs;
-              ftasks[t].blk_lens        = blk_lens;
-              ftasks[t].blk_passes      = blk_passes;
-              ftasks[t].blk_active      = blk_active;
-              ftasks[t].shrank          = 0;
-              ftasks[t].bytes_saved     = 0;
-              ftasks[t].spawned = 0;
-              if (blk_active[w]) {
-                if (pthread_create(&threads[t], NULL, full_block_next_pass_worker, &ftasks[t]) == 0) {
-                  ftasks[t].spawned = 1;
-                }
-              }
-              active++;
-            }
-            for (int t = 0; t < active; ++t) {
-              uint32_t w = w_base + (uint32_t)t;
-              uint32_t abs_b = b_start_idx + w;
-              if (ftasks[t].spawned) {
-                pthread_join(threads[t], NULL);
-                if (ftasks[t].shrank && ftasks[t].bytes_saved > 0U) {
-                  all_od_stale[abs_b] = 0U;
-                  round_shrank = 1;
-                } else {
-                  all_od_stale[abs_b]++;
-                }
-              }
-            }
-          }
-
-          /* write w_cnt blocks to dst_fp and immediately free ram! */
-          for (uint32_t w = 0U; w < w_cnt; ++w) {
-            uint32_t p32    = blk_passes[w];
-            uint32_t orig_l = (uint32_t)blk_olens[w];
-            uint32_t comp_l = (uint32_t)blk_lens[w];
-            if (p32 > max_passes_applied) max_passes_applied = p32;
-            uint8_t bhdr[12];
-            memcpy(bhdr,     &p32,    4);
-            memcpy(bhdr + 4, &orig_l, 4);
-            memcpy(bhdr + 8, &comp_l, 4);
-            if (!fwrite_full(bhdr, 12, dst_fp) || !fwrite_full(blk_bufs[w], comp_l, dst_fp)) {
-              round_io_err = 1;
-            }
-            new_total_out += 12ULL + (uint64_t)comp_l;
-            free(blk_bufs[w]);
-            blk_bufs[w] = NULL;
-          }
-        } else {
-          for (uint32_t w = 0U; w < w_cnt; ++w) { free(blk_bufs[w]); blk_bufs[w] = NULL; }
-        }
-      }
-
-      if (!round_io_err && fseeko(dst_fp, 16, SEEK_SET) == 0) {
-        uint32_t final_p32 = (in_half == 1U)
-          ? ((max_passes_applied & 0xFFU) | (((in_half_full >> 10) & 0xFFU) << 8) | (in_half << 16) | (hash_half << 24))
-          : ((max_passes_applied & 0xFFFFU) | (in_half << 16) | (hash_half << 24));
-        (void)fwrite_full(&final_p32, 4, dst_fp);
-      }
-      fflush(dst_fp);
-      fclose(dst_fp);
-      fclose(src_fp);
-
-      if (!round_io_err && round_shrank && new_total_out < total_out_bytes) {
-        if (rename(tmp_od_path, out_path) == 0) {
-          total_out_bytes = new_total_out;
-        } else {
-          unlink(tmp_od_path);
-        }
-        stale_sweeps = 0U;
+    if (c == 2U) {
+      acc = (acc << 1U) | (uint64_t)(ord & 1U);
+      acc_bits += 1U;
+    } else if (c >= 3U) {
+      unsigned int lg = 31U - (unsigned int)__builtin_clz((unsigned int)c);
+      uint32_t max_p = (1U << (lg + 1U)) - (uint32_t)c;
+      if ((uint32_t)ord < max_p) {
+        acc = (acc << lg) | (uint64_t)ord;
+        acc_bits += lg;
       } else {
-        unlink(tmp_od_path);
-        stale_sweeps++;
+        acc = (acc << (lg + 1U)) | (uint64_t)((uint32_t)ord + max_p);
+        acc_bits += lg + 1U;
       }
-      if (g_user_stop_s_requested || g_ctrl_c_skip_current_file || g_user_skip_f_requested) {
-        break;
-      }
-
-      cum_progress_pct = round_base_pct + od_step_pct;
-      print_live_progress_line(cum_progress_pct, total_in_bytes, total_out_bytes);
     }
-
-    free(tmp_od_path);
-    free(all_od_stale);
-    g_in_overdrive_phase = 0;
-    if (g_user_skip_f_requested) g_user_skip_f_requested = 0;
+    while (acc_bits >= 8U) {
+      acc_bits -= 8U;
+      ord_buf[ord_len++] = (uint8_t)((acc >> acc_bits) & 0xFFU);
+    }
   }
+  if (acc_bits > 0U) {
+    ord_buf[ord_len++] = (uint8_t)((acc << (8U - acc_bits)) & 0xFFU);
+  }
+  free(fwd_perm);
 
-  for (uint32_t w = 0; w < max_wave_blocks; ++w) free(blk_bufs[w]);
-  free(blk_bufs); free(blk_lens); free(blk_olens); free(blk_passes); free(blk_active);
-  free(ftasks); free(threads);
+  size_t op = 0U;
+  if (op + 4U + (size_t)k_cnt * 2U + 16U > out_cap) {
+    free(rank_hi); free(rank_lo); free(ord_buf);
+    return 0U;
+  }
+  out_buf[op++] = k_cnt;
+  for (uint8_t k = 0U; k < k_cnt; ++k) {
+    write_be16(out_buf + op, top_words[k]);
+    op += 2U;
+  }
+  if (in_len & 1U) {
+    out_buf[op++] = in_buf[in_len - 1U];
+  }
+  op += put_uvarint(out_buf + op, (uint64_t)ord_len);
 
-  if (io_error) {
-    if (!out_is_stdout) { fclose(out_fp); unlink(out_path); }
+  size_t s1 = nbz_pack_subplane(rank_hi, n_words, out_buf + op, out_cap - op);
+  free(rank_hi);
+  if (s1 == 0U || op + s1 >= in_len) { free(rank_lo); free(ord_buf); return 0U; }
+  op += s1;
+
+  size_t s2 = nbz_pack_subplane(rank_lo, n_words, out_buf + op, out_cap - op);
+  free(rank_lo);
+  if (s2 == 0U || op + s2 >= in_len) { free(ord_buf); return 0U; }
+  op += s2;
+
+  size_t s3 = nbz_pack_subplane(ord_buf, ord_len, out_buf + op, out_cap - op);
+  free(ord_buf);
+  if (s3 == 0U || op + s3 >= in_len) return 0U;
+  op += s3;
+
+  return (op < in_len) ? op : 0U;
+}
+
+static int nbz_sha256_rainbow_core_decode_safe(const uint8_t *in_buf, size_t in_len,
+                                               uint8_t *out_buf, size_t orig_len) {
+  if (!in_buf || in_len < 4U || !out_buf || orig_len < 8U) return 0;
+  const nbz_sha256_dict_t *dict = nbz_get_sha256_dict();
+  size_t n_words = orig_len / 2U;
+
+  size_t ip = 0U;
+  uint8_t k_cnt = in_buf[ip++];
+  if (k_cnt > 64U || ip + (size_t)k_cnt * 2U + (orig_len & 1U) > in_len) return 0;
+
+  uint16_t top_words[64];
+  for (uint8_t k = 0U; k < k_cnt; ++k) {
+    top_words[k] = read_be16(in_buf + ip);
+    ip += 2U;
+    for (uint8_t j = 0U; j < k; ++j) {
+      if (top_words[j] == top_words[k]) return 0;
+    }
+  }
+  uint8_t tail_byte = 0U;
+  if (orig_len & 1U) {
+    tail_byte = in_buf[ip++];
+  }
+  uint64_t ord_len64 = 0ULL;
+  if (!get_uvarint(in_buf, in_len, &ip, &ord_len64) || ord_len64 > n_words + 64U) return 0;
+  size_t ord_len = (size_t)ord_len64;
+
+  uint8_t  *rank_hi  = (uint8_t *)malloc(n_words);
+  uint8_t  *rank_lo  = (uint8_t *)malloc(n_words);
+  uint8_t  *ord_buf  = (uint8_t *)malloc(ord_len > 0U ? ord_len : 1U);
+  uint16_t *fwd_perm = (uint16_t *)malloc(65536U * sizeof(uint16_t));
+  uint16_t *inv_perm = (uint16_t *)malloc(65536U * sizeof(uint16_t));
+  if (!rank_hi || !rank_lo || !ord_buf || !fwd_perm || !inv_perm) {
+    free(rank_hi); free(rank_lo); free(ord_buf); free(fwd_perm); free(inv_perm);
     return 0;
   }
 
-  if (!out_is_stdout && !broken_pipe_ok && out_fp != NULL) {
-    if (fseeko(out_fp, 16, SEEK_SET) == 0) {
-      uint32_t final_p32 = (in_half == 1U)
-        ? ((max_passes_applied & 0xFFU) | (((in_half_full >> 10) & 0xFFU) << 8) | (in_half << 16) | (hash_half << 24))
-        : ((max_passes_applied & 0xFFFFU) | (in_half << 16) | (hash_half << 24));
-      fwrite_full(&final_p32, 4, out_fp);
-      fseeko(out_fp, 0, SEEK_END);
-    }
-    fclose(out_fp);
-  } else {
-    fflush(out_fp);
+  if (!nbz_unpack_subplane_safe(in_buf, in_len, &ip, rank_hi, n_words) ||
+      !nbz_unpack_subplane_safe(in_buf, in_len, &ip, rank_lo, n_words) ||
+      !nbz_unpack_subplane_safe(in_buf, in_len, &ip, ord_buf, ord_len) ||
+      ip != in_len) {
+    free(rank_hi); free(rank_lo); free(ord_buf); free(fwd_perm); free(inv_perm);
+    return 0;
   }
 
-  g_user_stop_s_requested    = 0;
-  g_user_skip_f_requested    = 0;
-  g_ctrl_c_skip_current_file = 0;
-  finish_live_progress_line_ex(in_display_name, total_out_bytes);
+  nbz_build_singleton_alignment_perm(top_words, k_cnt, dict, fwd_perm, inv_perm);
+  free(fwd_perm);
+
+  size_t o_ip = 0U;
+  uint64_t acc = 0ULL;
+  unsigned int acc_bits = 0U;
+
+  for (size_t i = 0U; i < n_words; ++i) {
+    uint32_t r = ((uint32_t)rank_hi[i] << 8U) | (uint32_t)rank_lo[i];
+    if (r >= dict->occupied_buckets) {
+      free(rank_hi); free(rank_lo); free(ord_buf); free(inv_perm);
+      return 0;
+    }
+    uint16_t b = dict->rank_to_bucket[r];
+    uint8_t  c = dict->bucket_count[b];
+    uint32_t ord = 0U;
+
+    if (c == 2U) {
+      while (acc_bits < 1U && o_ip < ord_len) {
+        acc = (acc << 8U) | (uint64_t)ord_buf[o_ip++];
+        acc_bits += 8U;
+      }
+      if (acc_bits < 1U) {
+        free(rank_hi); free(rank_lo); free(ord_buf); free(inv_perm);
+        return 0;
+      }
+      acc_bits -= 1U;
+      ord = (uint32_t)((acc >> acc_bits) & 1U);
+    } else if (c >= 3U) {
+      unsigned int lg = 31U - (unsigned int)__builtin_clz((unsigned int)c);
+      uint32_t max_p = (1U << (lg + 1U)) - (uint32_t)c;
+      while (acc_bits < lg + 1U && o_ip < ord_len) {
+        acc = (acc << 8U) | (uint64_t)ord_buf[o_ip++];
+        acc_bits += 8U;
+      }
+      if (acc_bits < lg) {
+        free(rank_hi); free(rank_lo); free(ord_buf); free(inv_perm);
+        return 0;
+      }
+      acc_bits -= lg;
+      uint32_t v = (uint32_t)((acc >> acc_bits) & ((1U << lg) - 1U));
+      if (v < max_p) {
+        ord = v;
+      } else {
+        if (acc_bits < 1U) {
+          free(rank_hi); free(rank_lo); free(ord_buf); free(inv_perm);
+          return 0;
+        }
+        acc_bits -= 1U;
+        uint32_t nb = (uint32_t)((acc >> acc_bits) & 1U);
+        ord = ((v << 1U) | nb) - max_p;
+      }
+    }
+    if (ord >= (uint32_t)c) {
+      free(rank_hi); free(rank_lo); free(ord_buf); free(inv_perm);
+      return 0;
+    }
+    uint16_t u = dict->colliding_inputs[dict->bucket_head[b] + ord];
+    uint16_t w_orig = inv_perm[u];
+    write_be16(out_buf + 2U * i, w_orig);
+  }
+  if (o_ip != ord_len) {
+    free(rank_hi); free(rank_lo); free(ord_buf); free(inv_perm);
+    return 0;
+  }
+  if (orig_len & 1U) {
+    out_buf[orig_len - 1U] = tail_byte;
+  }
+  free(rank_hi);
+  free(rank_lo);
+  free(ord_buf);
+  free(inv_perm);
   return 1;
 }
-static int is_dir_path(const char *path) {
-  if (!path || path[0] == '\0') return 0;
-  struct stat st;
-  return (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) ? 1 : 0;
+
+/* Memory-lean Lookahead LZ77 + SHA-256 Rainbow / Huffman / rANS encoder */
+static size_t nbz_encode_lz_plus_sha256(const uint8_t *seq_buf, size_t len, int level,
+                                        int allow_sha_lit, int use_huffman,
+                                        uint8_t *out_buf, size_t out_cap) {
+  nbz_lz_planes_t lzp;
+  if (!nbz_lz_extract_lookahead(seq_buf, len, level, &lzp)) return 0U;
+
+  size_t op = 0U;
+  if (op + 32U > out_cap) { nbz_free_lz_planes(&lzp); return 0U; }
+  uint8_t lit_mode = 0U;
+  size_t hdr_mode_pos = op++;
+  op += put_uvarint(out_buf + op, (uint64_t)lzp.cmd_len);
+  op += put_uvarint(out_buf + op, (uint64_t)lzp.off_len);
+  op += put_uvarint(out_buf + op, (uint64_t)lzp.lit_len);
+
+  size_t c1 = nbz_pack_subplane(lzp.cmd, lzp.cmd_len, out_buf + op, out_cap - op);
+  free(lzp.cmd); lzp.cmd = NULL;
+  if (c1 == 0U || op + c1 >= len) { nbz_free_lz_planes(&lzp); return 0U; }
+  op += c1;
+
+  size_t c2 = nbz_pack_subplane(lzp.off, lzp.off_len, out_buf + op, out_cap - op);
+  free(lzp.off); lzp.off = NULL;
+  if (c2 == 0U || op + c2 >= len) { nbz_free_lz_planes(&lzp); return 0U; }
+  op += c2;
+
+  if (use_huffman && lzp.cmd_len >= 16U) {
+    uint8_t *h_lit = (uint8_t *)malloc(lzp.lit_len + 256U);
+    size_t h_len = h_lit ? nbz_huffman_compress(lzp.lit, lzp.lit_len, h_lit, lzp.lit_len + 256U) : 0U;
+    if (h_len > 0U && h_len < lzp.lit_len && op + 12U + h_len <= out_cap) {
+      lit_mode = 2U;
+      op += put_uvarint(out_buf + op, (uint64_t)h_len);
+      memcpy(out_buf + op, h_lit, h_len);
+      op += h_len;
+      free(h_lit);
+    } else {
+      free(h_lit);
+      size_t c3 = nbz_pack_subplane(lzp.lit, lzp.lit_len, out_buf + op, out_cap - op);
+      if (c3 == 0U) { nbz_free_lz_planes(&lzp); return 0U; }
+      op += c3;
+    }
+    out_buf[hdr_mode_pos] = lit_mode;
+    nbz_free_lz_planes(&lzp);
+    return (op < len) ? op : 0U;
+  }
+
+  /* Pack direct rANS subplane into out_buf + op first (zero extra buffer!) */
+  size_t rans_lit_len = nbz_pack_subplane(lzp.lit, lzp.lit_len, out_buf + op, out_cap - op);
+  if (allow_sha_lit && lzp.lit_len >= 16U) {
+    size_t cap_s = lzp.lit_len + 128U;
+    uint8_t *sha_lit = (uint8_t *)malloc(cap_s);
+    if (sha_lit) {
+      size_t sha_lit_len = nbz_sha256_rainbow_core_encode(lzp.lit, lzp.lit_len, sha_lit, cap_s);
+      uint8_t vbuf[12];
+      size_t vlen = put_uvarint(vbuf, (uint64_t)sha_lit_len);
+      if (sha_lit_len > 0U && op + vlen + sha_lit_len <= out_cap &&
+          (rans_lit_len == 0U || vlen + sha_lit_len < rans_lit_len)) {
+        lit_mode = 1U;
+        memcpy(out_buf + op, vbuf, vlen);
+        memcpy(out_buf + op + vlen, sha_lit, sha_lit_len);
+        op += vlen + sha_lit_len;
+        free(sha_lit);
+        nbz_free_lz_planes(&lzp);
+        out_buf[hdr_mode_pos] = lit_mode;
+        return (op < len) ? op : 0U;
+      }
+      free(sha_lit);
+    }
+  }
+  nbz_free_lz_planes(&lzp);
+  if (rans_lit_len == 0U) return 0U;
+  op += rans_lit_len;
+  out_buf[hdr_mode_pos] = 0U;
+  return (op < len) ? op : 0U;
 }
 
-static int same_file_check(const char *p1, const char *p2) {
-  if (!p1 || !p2 || strcmp(p1, "-") == 0 || strcmp(p2, "-") == 0) return 0;
-  struct stat s1, s2;
-  if (stat(p1, &s1) == 0 && stat(p2, &s2) == 0) {
-    return (s1.st_dev == s2.st_dev && s1.st_ino == s2.st_ino) ? 1 : 0;
-  }
-  return 0;
-}
-
-static int buffer_stream_to_temp_fd(int src_fd, const uint8_t *peek_buf, size_t peek_len,
-                                    const char *hint_path, uint64_t *total_bytes_out) {
-  (void)hint_path;
-  char tmp_path[] = "/tmp/neobyter_stream.XXXXXX";
-  int fd = mkstemp(tmp_path);
-  if (fd < 0) return -1;
-  unlink(tmp_path);
-
-  uint64_t total = 0ULL;
-  if (peek_buf && peek_len > 0U) {
-    if (write(fd, peek_buf, peek_len) != (ssize_t)peek_len) { close(fd); return -1; }
-    total += peek_len;
-  }
-  uint8_t buf[65536];
-  for (;;) {
-    ssize_t r = read(src_fd, buf, sizeof(buf));
-    if (r < 0) {
-      if (errno == EINTR) continue;
-      close(fd);
-      return -1;
-    }
-    if (r == 0) break;
-    ssize_t off = 0;
-    while (off < r) {
-      ssize_t w = write(fd, buf + off, (size_t)(r - off));
-      if (w <= 0) { close(fd); return -1; }
-      off += w;
-    }
-    total += (uint64_t)r;
-  }
-  lseek(fd, 0, SEEK_SET);
-  *total_bytes_out = total;
-  return fd;
-}
-
-static int create_tar_to_temp_fd(const char *const *in_list, int n_inputs,
-                                 const char *chdir_path, int verbose,
-                                 const char *out_hint, uint64_t *total_bytes_out) {
-  (void)out_hint;
-  char tmp_path[] = "/tmp/neobyter_tar.XXXXXX";
-  int fd = mkstemp(tmp_path);
-  if (fd < 0) return -1;
-
-  pid_t pid = fork();
-  if (pid < 0) {
-    close(fd); unlink(tmp_path);
-    return -1;
-  }
-  if (pid == 0) {
-    if (!verbose) {
-      int null_fd = open("/dev/null", O_WRONLY);
-      if (null_fd >= 0) { (void)dup2(null_fd, STDERR_FILENO); close(null_fd); }
-    }
-    const char **targv = (const char **)calloc((size_t)n_inputs + 10U, sizeof(char *));
-    int k = 0;
-    targv[k++] = "tar";
-    targv[k++] = verbose ? "-cvf" : "-cf";
-    targv[k++] = tmp_path;
-    if (chdir_path && chdir_path[0] != '\0') {
-      targv[k++] = "-C";
-      targv[k++] = chdir_path;
-    }
-    for (int i = 0; i < n_inputs; ++i) targv[k++] = in_list[i];
-    targv[k] = NULL;
-    execvp("tar", (char *const *)targv);
-    _exit(127);
-  }
-  unlink(tmp_path);
-  int st = 0;
-  while (waitpid(pid, &st, 0) < 0) {
-    if (errno != EINTR) break;
-  }
-  if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) {
-    close(fd);
-    return -1;
-  }
-  struct stat st_buf;
-  if (fstat(fd, &st_buf) != 0) { close(fd); return -1; }
-  *total_bytes_out = (uint64_t)st_buf.st_size;
-  lseek(fd, 0, SEEK_SET);
-  return fd;
-}
-
-static int nbz_add_streaming(rainbow_dict_t *dict,
-                             const char *in_path,
-                             const char *out_path,
-                             int num_threads,
-                             size_t block_size,
-                             uint32_t custom_passes) {
-  if (same_file_check(in_path, out_path)) {
-    fprintf(stderr, "[error] input and output paths refer to the same file (`%s`).\n", in_path);
+static int nbz_decode_lz_plus_sha256_safe(const uint8_t *in_buf, size_t in_len,
+                                          uint8_t *out_buf, size_t orig_len) {
+  if (!in_buf || in_len < 6U || !out_buf || orig_len == 0U) return 0;
+  size_t ip = 0U;
+  uint8_t lit_mode = in_buf[ip++];
+  uint64_t cmd_l64 = 0ULL, off_l64 = 0ULL, lit_l64 = 0ULL;
+  if (!get_uvarint(in_buf, in_len, &ip, &cmd_l64) ||
+      !get_uvarint(in_buf, in_len, &ip, &off_l64) ||
+      !get_uvarint(in_buf, in_len, &ip, &lit_l64)) {
     return 0;
   }
-  if (strcmp(in_path, "-") == 0) {
-    uint64_t total_in_bytes = 0;
-    int tmp_fd = buffer_stream_to_temp_fd(STDIN_FILENO, NULL, 0, out_path, &total_in_bytes);
-    if (tmp_fd < 0) return 0;
-    int ok = nbz_add_streaming_fd(dict, tmp_fd, total_in_bytes, "<stdin>", out_path, num_threads, block_size, custom_passes);
-    close(tmp_fd);
-    return ok;
+  if (cmd_l64 > orig_len + 64ULL || off_l64 > orig_len + 64ULL || lit_l64 > orig_len) return 0;
+  size_t cmd_len = (size_t)cmd_l64, off_len = (size_t)off_l64, lit_len = (size_t)lit_l64;
+
+  uint8_t *cmd = (uint8_t *)malloc(cmd_len > 0U ? cmd_len : 1U);
+  uint8_t *off = (uint8_t *)malloc(off_len > 0U ? off_len : 1U);
+  uint8_t *lit = (uint8_t *)malloc(lit_len > 0U ? lit_len : 1U);
+  if (!cmd || !off || !lit) {
+    free(cmd); free(off); free(lit);
+    return 0;
   }
-  if (is_dir_path(in_path)) {
-    uint64_t total_in_bytes = 0;
-    const char *paths[1] = { in_path };
-    int tmp_fd = create_tar_to_temp_fd(paths, 1, NULL, 0, out_path, &total_in_bytes);
-    if (tmp_fd < 0) return 0;
-    int ok = nbz_add_streaming_fd(dict, tmp_fd, total_in_bytes, in_path, out_path, num_threads, block_size, custom_passes);
-    close(tmp_fd);
-    return ok;
+  if (!nbz_unpack_subplane_safe(in_buf, in_len, &ip, cmd, cmd_len) ||
+      !nbz_unpack_subplane_safe(in_buf, in_len, &ip, off, off_len)) {
+    free(cmd); free(off); free(lit);
+    return 0;
   }
-  int in_fd = open(in_path, O_RDONLY);
-  if (in_fd < 0) { perror("open input"); return 0; }
-  struct stat st;
-  if (fstat(in_fd, &st) != 0 || !S_ISREG(st.st_mode)) {
-    uint64_t total_in_bytes = 0;
-    int tmp_fd = buffer_stream_to_temp_fd(in_fd, NULL, 0, out_path, &total_in_bytes);
-    close(in_fd);
-    if (tmp_fd < 0) return 0;
-    int ok = nbz_add_streaming_fd(dict, tmp_fd, total_in_bytes, in_path, out_path, num_threads, block_size, custom_passes);
-    close(tmp_fd);
-    return ok;
+
+  int lit_ok = 0;
+  if (lit_mode == 0U) {
+    lit_ok = nbz_unpack_subplane_safe(in_buf, in_len, &ip, lit, lit_len) && (ip == in_len);
+  } else if (lit_mode == 1U) {
+    uint64_t slen64 = 0ULL;
+    if (get_uvarint(in_buf, in_len, &ip, &slen64) && slen64 == (uint64_t)(in_len - ip)) {
+      lit_ok = nbz_sha256_rainbow_core_decode_safe(in_buf + ip, (size_t)slen64, lit, lit_len);
+      ip += (size_t)slen64;
+    }
+  } else if (lit_mode == 2U) {
+    uint64_t hlen64 = 0ULL;
+    if (get_uvarint(in_buf, in_len, &ip, &hlen64) && hlen64 == (uint64_t)(in_len - ip)) {
+      lit_ok = nbz_huffman_decompress_safe(in_buf + ip, (size_t)hlen64, lit, lit_len);
+      ip += (size_t)hlen64;
+    }
   }
-  uint64_t total_in_bytes = (uint64_t)st.st_size;
-  int ok = nbz_add_streaming_fd(dict, in_fd, total_in_bytes, in_path, out_path, num_threads, block_size, custom_passes);
-  close(in_fd);
+  if (!lit_ok || ip != in_len) {
+    free(cmd); free(off); free(lit);
+    return 0;
+  }
+  int ok = nbz_lz_reconstruct_safe(cmd, cmd_len, off, off_len, lit, lit_len, out_buf, orig_len);
+  free(cmd); free(off); free(lit);
   return ok;
 }
 
-static int nbz_identify_file(const char *path) {
-  if (!path || path[0] == '\0') return 0;
-  char desc_buf[160];
-  FILE *fp = (strcmp(path, "-") == 0) ? stdin : fopen(path, "rb");
-  if (!fp) { perror("fopen identify"); return 0; }
-
-  uint64_t fsize = 0;
-  struct stat st;
-  if (fp != stdin && fstat(fileno(fp), &st) == 0 && S_ISREG(st.st_mode)) {
-    fsize = (uint64_t)st.st_size;
+/* Multi-window lookahead sequence ranker (samples 4 spread windows on large blocks so headers don't bias tensors!) */
+static void nbz_rank_sequences_lookahead(const uint8_t *in_buf, size_t in_len,
+                                         uint8_t top_seqs[5], uint64_t top_costs[5], size_t n_try,
+                                         uint64_t *id_cost_out) {
+  for (size_t i = 0U; i < 5U; ++i) {
+    top_seqs[i]  = 0U;
+    top_costs[i] = UINT64_MAX;
   }
-  uint8_t peek[20] = {0};
-  size_t got = fread_full(peek, 20, fp);
-  if (fp != stdin) fclose(fp);
+  size_t win_len = (in_len > 8192U) ? 2048U : in_len;
+  size_t n_wins  = (in_len > 16384U) ? 4U : 1U;
+  uint8_t *pbuf = (uint8_t *)malloc(win_len);
+  if (!pbuf) {
+    if (id_cost_out) *id_cost_out = UINT64_MAX;
+    return;
+  }
 
-  if (got < 20 || memcmp(peek, "nbz3", 4) != 0) {
-    fprintf(stderr, "[error] `%s` is not a valid `.nbz` archive.\n", path);
+  uint64_t id_cost = 0ULL;
+  for (size_t w = 0U; w < n_wins; ++w) {
+    size_t off = ((in_len - win_len) * w) / (n_wins > 1U ? (n_wins - 1U) : 1U);
+    off &= ~7ULL; /* Maintain 8-byte alignment for float16/float32/stride8 probes! */
+    id_cost += nbz_estimate_stream_bits(in_buf + off, win_len);
+  }
+  if (id_cost_out) *id_cost_out = id_cost;
+  top_seqs[0]  = 0U;
+  top_costs[0] = id_cost;
+
+  for (uint8_t s = 1U; s < NBZ_NUM_SEQS; ++s) {
+    uint64_t c = 0ULL;
+    for (size_t w = 0U; w < n_wins; ++w) {
+      size_t off = ((in_len - win_len) * w) / (n_wins > 1U ? (n_wins - 1U) : 1U);
+      off &= ~7ULL;
+      nbz_seq_transform_fwd(s, in_buf + off, pbuf, win_len);
+      c += nbz_estimate_stream_bits(pbuf, win_len);
+    }
+    for (size_t pos = 1U; pos < n_try; ++pos) {
+      if (c < top_costs[pos]) {
+        for (size_t j = n_try - 1U; j > pos; --j) {
+          top_costs[j] = top_costs[j - 1U];
+          top_seqs[j]  = top_seqs[j - 1U];
+        }
+        top_costs[pos] = c;
+        top_seqs[pos]  = s;
+        break;
+      }
+    }
+  }
+  free(pbuf);
+}
+
+static uint8_t *nbz_sha256_single_round_encode(const uint8_t *in_buf, size_t in_len, int level, size_t *out_len) {
+  *out_len = 0U;
+  if (!in_buf || in_len < 8U) return NULL;
+  if (nbz_is_incompressible_noise(in_buf, in_len)) return NULL;
+
+  uint8_t cand_seqs[5];
+  uint64_t cand_costs[5];
+  size_t n_try = (level <= 2) ? 2U : ((level <= 6) ? 3U : 4U);
+  nbz_rank_sequences_lookahead(in_buf, in_len, cand_seqs, cand_costs, n_try, NULL);
+
+  size_t cap = in_len + 256U;
+  uint8_t *seq_buf  = (uint8_t *)malloc(in_len);
+  uint8_t *work_buf = (uint8_t *)malloc(cap);
+  uint8_t *best_pkt = NULL;
+  size_t   best_len = in_len;
+  if (!seq_buf || !work_buf) {
+    free(seq_buf); free(work_buf);
+    return NULL;
+  }
+
+  for (size_t ci = 0U; ci < n_try; ++ci) {
+    if (ci > 0U && cand_costs[ci] == UINT64_MAX) break;
+    uint8_t seq_id = cand_seqs[ci];
+    const uint8_t *s_in = in_buf;
+    if (seq_id != 0U) {
+      nbz_seq_transform_fwd(seq_id, in_buf, seq_buf, in_len);
+      s_in = seq_buf;
+    }
+
+    size_t slen = nbz_sha256_rainbow_core_encode(s_in, in_len, work_buf + 2U, cap - 2U);
+    if (slen > 0U && (2U + slen) < best_len) {
+      uint8_t *nb = (uint8_t *)malloc(2U + slen);
+      if (nb) {
+        nb[0] = (uint8_t)NBZ_CODEC_SHA256_RAINBOW;
+        nb[1] = (uint8_t)(seq_id & 0x0FU);
+        memcpy(nb + 2U, work_buf + 2U, slen);
+        free(best_pkt);
+        best_pkt = nb;
+        best_len = 2U + slen;
+      }
+    }
+
+    if (in_len >= 16U) {
+      size_t lz_slen = nbz_encode_lz_plus_sha256(s_in, in_len, level, 1, 0, work_buf + 2U, cap - 2U);
+      if (lz_slen > 0U && (2U + lz_slen) < best_len) {
+        uint8_t *nb = (uint8_t *)malloc(2U + lz_slen);
+        if (nb) {
+          nb[0] = (uint8_t)NBZ_CODEC_SHA256_RAINBOW;
+          nb[1] = (uint8_t)(0x80U | (seq_id & 0x0FU));
+          memcpy(nb + 2U, work_buf + 2U, lz_slen);
+          free(best_pkt);
+          best_pkt = nb;
+          best_len = 2U + lz_slen;
+        }
+      }
+    }
+  }
+
+  free(seq_buf);
+  free(work_buf);
+  if (best_pkt) *out_len = best_len;
+  return best_pkt;
+}
+
+static size_t nbz_order1_rans_encode(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t out_cap) {
+  if (in_len < 16U || out_cap < 32U) return 0U;
+  uint8_t *res = (uint8_t *)malloc(in_len);
+  if (!res) return 0U;
+  uint8_t pred_tbl[256];
+  memset(pred_tbl, 0, sizeof(pred_tbl));
+  uint8_t prev = 0U;
+  for (size_t i = 0U; i < in_len; ++i) {
+    uint8_t v = in_buf[i];
+    res[i] = (uint8_t)(v - pred_tbl[prev]);
+    pred_tbl[prev] = v;
+    prev = v;
+  }
+  size_t clen = nbz_pack_subplane(res, in_len, out_buf, out_cap);
+  free(res);
+  return (clen > 0U && clen < in_len) ? clen : 0U;
+}
+
+static int nbz_order1_rans_decode_safe(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t orig_len) {
+  uint8_t *res = (uint8_t *)malloc(orig_len > 0U ? orig_len : 1U);
+  if (!res) return 0;
+  size_t ip = 0U;
+  if (!nbz_unpack_subplane_safe(in_buf, in_len, &ip, res, orig_len) || ip != in_len) {
+    free(res);
+    return 0;
+  }
+  uint8_t pred_tbl[256];
+  memset(pred_tbl, 0, sizeof(pred_tbl));
+  uint8_t prev = 0U;
+  for (size_t i = 0U; i < orig_len; ++i) {
+    uint8_t v = (uint8_t)(res[i] + pred_tbl[prev]);
+    out_buf[i] = v;
+    pred_tbl[prev] = v;
+    prev = v;
+  }
+  free(res);
+  return 1;
+}
+
+static size_t nbz_bittuple_sieve_encode(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t out_cap) {
+  if (in_len < 32U || out_cap < 32U) return 0U;
+  uint8_t *xbuf = (uint8_t *)malloc(in_len);
+  if (!xbuf) return 0U;
+  uint8_t best_seq = 14U;
+  nbz_seq_transform_fwd(14U, in_buf, xbuf, in_len);
+  uint64_t c14 = nbz_estimate_stream_bits(xbuf, (in_len > 4096U) ? 4096U : in_len);
+  nbz_seq_transform_fwd(6U, in_buf, xbuf, in_len);
+  uint64_t c6 = nbz_estimate_stream_bits(xbuf, (in_len > 4096U) ? 4096U : in_len);
+  if (c14 < c6) {
+    best_seq = 14U;
+    nbz_seq_transform_fwd(14U, in_buf, xbuf, in_len);
+  } else {
+    best_seq = 6U;
+  }
+  out_buf[0] = best_seq;
+  size_t clen = nbz_pack_subplane(xbuf, in_len, out_buf + 1U, out_cap - 1U);
+  free(xbuf);
+  return (clen > 0U && (1U + clen) < in_len) ? (1U + clen) : 0U;
+}
+
+static int nbz_bittuple_sieve_decode_safe(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t orig_len) {
+  if (!in_buf || in_len < 3U || !out_buf) return 0;
+  uint8_t seq = in_buf[0];
+  if (seq != 6U && seq != 14U) return 0;
+  uint8_t *xbuf = (uint8_t *)malloc(orig_len);
+  if (!xbuf) return 0;
+  size_t ip = 1U;
+  if (!nbz_unpack_subplane_safe(in_buf, in_len, &ip, xbuf, orig_len) || ip != in_len) {
+    free(xbuf);
+    return 0;
+  }
+  nbz_seq_transform_inv(seq, xbuf, out_buf, orig_len);
+  free(xbuf);
+  return 1;
+}
+
+static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len,
+                                            int level, int ultra_mode,
+                                            int allow_subblock_split,
+                                            uint8_t *win_codec_out,
+                                            size_t *out_len) {
+  *out_len = 0U;
+  if (win_codec_out) *win_codec_out = 0xFFU;
+  if (!in_buf || in_len < 8U) return NULL;
+
+  size_t best_len = in_len;
+  uint8_t best_codec = 0xFFU;
+  uint8_t *best_pkt = NULL;
+
+  /*
+   * For blocks <= 4 MiB (or inner sub-blocks), run full-block SHA-256 Rainbow (+ Ultra tournament).
+   * For huge blocks (> 4 MiB, e.g. -b 16 .. -b 64), go straight to whole-block planar screening +
+   * 256 KiB sub-block encoding so per-worker scratch stays < 2 MiB instead of 400 MiB and
+   * exponent/mantissa planes in .safetensors get dedicated probability tables!
+   */
+  if (!allow_subblock_split || in_len <= (4U * 1024U * 1024U)) {
+    size_t sha_len = 0U;
+    best_pkt = nbz_sha256_single_round_encode(in_buf, in_len, level, &sha_len);
+    if (best_pkt && sha_len < best_len) {
+      best_len   = sha_len;
+      best_codec = (uint8_t)NBZ_CODEC_SHA256_RAINBOW;
+    } else {
+      free(best_pkt);
+      best_pkt = NULL;
+    }
+
+    if (ultra_mode && !nbz_is_incompressible_noise(in_buf, in_len)) {
+      size_t cap = in_len + 256U;
+      uint8_t *cand = (uint8_t *)malloc(cap);
+      if (cand) {
+        cand[0] = (uint8_t)NBZ_CODEC_LZ77_FAST;
+        size_t l1 = nbz_encode_lz_plus_sha256(in_buf, in_len, 1, 0, 0, cand + 1U, cap - 1U);
+        if (l1 > 0U && (1U + l1) < best_len) {
+          uint8_t *nb = (uint8_t *)malloc(1U + l1);
+          if (nb) { memcpy(nb, cand, 1U + l1); free(best_pkt); best_pkt = nb; best_len = 1U + l1; best_codec = cand[0]; }
+        }
+
+        cand[0] = (uint8_t)NBZ_CODEC_LZ_HUFFMAN;
+        size_t l2 = nbz_encode_lz_plus_sha256(in_buf, in_len, level, 0, 1, cand + 1U, cap - 1U);
+        if (l2 > 0U && (1U + l2) < best_len) {
+          uint8_t *nb = (uint8_t *)malloc(1U + l2);
+          if (nb) { memcpy(nb, cand, 1U + l2); free(best_pkt); best_pkt = nb; best_len = 1U + l2; best_codec = cand[0]; }
+        }
+
+        if (in_len <= 1048576U || level >= 6) {
+          cand[0] = (uint8_t)NBZ_CODEC_BWT_MTF_RANS;
+          size_t l3 = nbz_bwt_mtf_rans_compress(in_buf, in_len, cand + 1U, cap - 1U);
+          if (l3 > 0U && (1U + l3) < best_len) {
+            uint8_t *nb = (uint8_t *)malloc(1U + l3);
+            if (nb) { memcpy(nb, cand, 1U + l3); free(best_pkt); best_pkt = nb; best_len = 1U + l3; best_codec = cand[0]; }
+          }
+        }
+
+        cand[0] = (uint8_t)NBZ_CODEC_LZ_RANS_PLANAR;
+        size_t l4 = nbz_encode_lz_plus_sha256(in_buf, in_len, 9, 0, 0, cand + 1U, cap - 1U);
+        if (l4 > 0U && (1U + l4) < best_len) {
+          uint8_t *nb = (uint8_t *)malloc(1U + l4);
+          if (nb) { memcpy(nb, cand, 1U + l4); free(best_pkt); best_pkt = nb; best_len = 1U + l4; best_codec = cand[0]; }
+        }
+
+        uint8_t *sbuf = (uint8_t *)malloc(in_len);
+        if (sbuf) {
+          static const uint8_t shuf_seqs[4] = { 9U, 10U, 11U, 12U };
+          for (int k = 0; k < 4; ++k) {
+            nbz_seq_transform_fwd(shuf_seqs[k], in_buf, sbuf, in_len);
+            cand[0] = (uint8_t)NBZ_CODEC_SHUFFLE_DELTA;
+            cand[1] = shuf_seqs[k];
+            size_t l5 = nbz_encode_lz_plus_sha256(sbuf, in_len, level, 0, 0, cand + 2U, cap - 2U);
+            if (l5 > 0U && (2U + l5) < best_len) {
+              uint8_t *nb = (uint8_t *)malloc(2U + l5);
+              if (nb) { memcpy(nb, cand, 2U + l5); free(best_pkt); best_pkt = nb; best_len = 2U + l5; best_codec = cand[0]; }
+            }
+          }
+          free(sbuf);
+        }
+
+        cand[0] = (uint8_t)NBZ_CODEC_ORDER1_RANS;
+        size_t l6 = nbz_order1_rans_encode(in_buf, in_len, cand + 1U, cap - 1U);
+        if (l6 > 0U && (1U + l6) < best_len) {
+          uint8_t *nb = (uint8_t *)malloc(1U + l6);
+          if (nb) { memcpy(nb, cand, 1U + l6); free(best_pkt); best_pkt = nb; best_len = 1U + l6; best_codec = cand[0]; }
+        }
+
+        cand[0] = (uint8_t)NBZ_CODEC_BITTUPLE_SIEVE;
+        size_t l7 = nbz_bittuple_sieve_encode(in_buf, in_len, cand + 1U, cap - 1U);
+        if (l7 > 0U && (1U + l7) < best_len) {
+          uint8_t *nb = (uint8_t *)malloc(1U + l7);
+          if (nb) { memcpy(nb, cand, 1U + l7); free(best_pkt); best_pkt = nb; best_len = 1U + l7; best_codec = cand[0]; }
+        }
+
+        free(cand);
+      }
+    }
+  }
+
+  /* Adaptive Sub-Block Lookahead Split (with whole-block planar pre-transform support!) */
+  if (allow_subblock_split && in_len >= 131072U) {
+    const size_t sub_sz = (in_len > (4U * 1024U * 1024U)) ? 262144U : 65536U;
+    size_t n_subs = (in_len + sub_sz - 1U) / sub_sz;
+    if (n_subs >= 2U && n_subs <= 2048U) {
+      uint8_t top_seqs[5];
+      uint64_t top_costs[5];
+      uint64_t id_cost = UINT64_MAX;
+      nbz_rank_sequences_lookahead(in_buf, in_len, top_seqs, top_costs, 3U, &id_cost);
+
+      uint8_t pre_seq = 0U;
+      if (top_seqs[1] != 0U && nbz_is_planar_seq(top_seqs[1]) &&
+          top_costs[1] + (id_cost / 32ULL) < id_cost) {
+        pre_seq = top_seqs[1];
+      }
+
+      uint8_t *pre_buf = NULL;
+      const uint8_t *split_src = in_buf;
+      if (pre_seq != 0U) {
+        pre_buf = (uint8_t *)malloc(in_len);
+        if (pre_buf) {
+          nbz_seq_transform_fwd(pre_seq, in_buf, pre_buf, in_len);
+          split_src = pre_buf;
+        } else {
+          pre_seq = 0U;
+        }
+      }
+
+      size_t sp_cap = 24U + in_len + n_subs * 12U;
+      uint8_t *sp_buf = (uint8_t *)malloc(sp_cap);
+      if (sp_buf) {
+        size_t sop = 0U;
+        sp_buf[sop++] = (uint8_t)NBZ_CODEC_SUBBLOCK_SPLIT;
+        sp_buf[sop++] = pre_seq;
+        sop += put_uvarint(sp_buf + sop, (uint64_t)n_subs);
+        int any_shrank = 0;
+        for (size_t s = 0U; s < n_subs; ++s) {
+          size_t off = s * sub_sz;
+          size_t slen = (in_len - off > sub_sz) ? sub_sz : (in_len - off);
+          size_t sc_len = 0U;
+          uint8_t *sc = nbz_single_round_encode_any(split_src + off, slen, level, ultra_mode, 0, NULL, &sc_len);
+          sop += put_uvarint(sp_buf + sop, (uint64_t)slen);
+          if (sc && sc_len + 3U < slen) {
+            sp_buf[sop++] = 1U;
+            sop += put_uvarint(sp_buf + sop, (uint64_t)sc_len);
+            memcpy(sp_buf + sop, sc, sc_len);
+            sop += sc_len;
+            any_shrank = 1;
+          } else {
+            sp_buf[sop++] = 0U;
+            memcpy(sp_buf + sop, split_src + off, slen);
+            sop += slen;
+          }
+          free(sc);
+        }
+        free(pre_buf);
+        if (any_shrank && sop < best_len) {
+          free(best_pkt);
+          best_pkt   = sp_buf;
+          best_len   = sop;
+          best_codec = (uint8_t)NBZ_CODEC_SUBBLOCK_SPLIT;
+        } else {
+          free(sp_buf);
+        }
+      } else {
+        free(pre_buf);
+      }
+    }
+  }
+
+  if (best_pkt && best_len < in_len) {
+    *out_len = best_len;
+    if (win_codec_out) *win_codec_out = best_codec;
+    return best_pkt;
+  }
+  free(best_pkt);
+  return NULL;
+}
+
+static int nbz_single_round_decode_safe(const uint8_t *in_buf, size_t in_len,
+                                        uint8_t *out_buf, size_t expected_orig_len) {
+  if (!in_buf || in_len < 2U || !out_buf || expected_orig_len == 0U) return 0;
+  uint8_t codec = in_buf[0];
+
+  switch (codec) {
+    case NBZ_CODEC_SHA256_RAINBOW: {
+      if (in_len < 3U) return 0;
+      uint8_t has_lz = (in_buf[1] >> 7U) & 1U;
+      uint8_t seq_id = in_buf[1] & 0x0FU;
+      int ok = has_lz
+               ? nbz_decode_lz_plus_sha256_safe(in_buf + 2U, in_len - 2U, out_buf, expected_orig_len)
+               : nbz_sha256_rainbow_core_decode_safe(in_buf + 2U, in_len - 2U, out_buf, expected_orig_len);
+      if (!ok) return 0;
+      if (seq_id != 0U) nbz_seq_transform_inv(seq_id, out_buf, out_buf, expected_orig_len);
+      return 1;
+    }
+    case NBZ_CODEC_LZ77_FAST:
+    case NBZ_CODEC_LZ_HUFFMAN:
+    case NBZ_CODEC_LZ_RANS_PLANAR:
+      return nbz_decode_lz_plus_sha256_safe(in_buf + 1U, in_len - 1U, out_buf, expected_orig_len);
+    case NBZ_CODEC_BWT_MTF_RANS:
+      return nbz_bwt_mtf_rans_decompress_safe(in_buf + 1U, in_len - 1U, out_buf, expected_orig_len);
+    case NBZ_CODEC_SHUFFLE_DELTA: {
+      if (in_len < 3U) return 0;
+      uint8_t seq_id = in_buf[1];
+      if (!nbz_decode_lz_plus_sha256_safe(in_buf + 2U, in_len - 2U, out_buf, expected_orig_len)) return 0;
+      nbz_seq_transform_inv(seq_id, out_buf, out_buf, expected_orig_len);
+      return 1;
+    }
+    case NBZ_CODEC_ORDER1_RANS:
+      return nbz_order1_rans_decode_safe(in_buf + 1U, in_len - 1U, out_buf, expected_orig_len);
+    case NBZ_CODEC_BITTUPLE_SIEVE:
+      return nbz_bittuple_sieve_decode_safe(in_buf + 1U, in_len - 1U, out_buf, expected_orig_len);
+    case NBZ_CODEC_SUBBLOCK_SPLIT: {
+      if (in_len < 4U) return 0;
+      uint8_t pre_seq = in_buf[1] & 0x0FU;
+      size_t ip = 2U, op = 0U;
+      uint64_t n_subs64 = 0ULL;
+      if (!get_uvarint(in_buf, in_len, &ip, &n_subs64) || n_subs64 == 0ULL || n_subs64 > 4096ULL) return 0;
+      for (uint64_t s = 0ULL; s < n_subs64; ++s) {
+        uint64_t slen64 = 0ULL;
+        if (!get_uvarint(in_buf, in_len, &ip, &slen64) || slen64 == 0ULL || slen64 > expected_orig_len - op) return 0;
+        size_t slen = (size_t)slen64;
+        if (ip >= in_len) return 0;
+        uint8_t comp_flag = in_buf[ip++];
+        if (comp_flag == 0U) {
+          if (slen > in_len - ip) return 0;
+          memcpy(out_buf + op, in_buf + ip, slen);
+          ip += slen;
+        } else if (comp_flag == 1U) {
+          uint64_t clen64 = 0ULL;
+          if (!get_uvarint(in_buf, in_len, &ip, &clen64) || clen64 == 0ULL || clen64 > (uint64_t)(in_len - ip)) return 0;
+          if (!nbz_single_round_decode_safe(in_buf + ip, (size_t)clen64, out_buf + op, slen)) return 0;
+          ip += (size_t)clen64;
+        } else {
+          return 0;
+        }
+        op += slen;
+      }
+      if (op != expected_orig_len || ip != in_len) return 0;
+      if (pre_seq != 0U) nbz_seq_transform_inv(pre_seq, out_buf, out_buf, expected_orig_len);
+      return 1;
+    }
+    default:
+      return 0;
+  }
+}
+
+static uint8_t *nbz_compress_block_multiround(const uint8_t *raw_buf, size_t raw_len,
+                                              int level, int ultra_mode,
+                                              volatile int *fast_finish_flag,
+                                              uint16_t *rounds_out,
+                                              uint8_t *top_codec_out,
+                                              size_t *comp_len_out) {
+  *rounds_out    = 0U;
+  *top_codec_out = 0xFFU;
+  *comp_len_out  = raw_len;
+
+  uint8_t *cur_buf = (uint8_t *)malloc(raw_len > 0U ? raw_len : 1U);
+  if (!cur_buf) return NULL;
+  if (raw_len > 0U) memcpy(cur_buf, raw_buf, raw_len);
+  size_t cur_len = raw_len;
+  uint16_t rounds = 0U;
+  uint8_t first_codec = 0xFFU;
+
+  while (rounds < NBZ_MAX_ROUNDS && cur_len >= 12U) {
+    if (fast_finish_flag && *fast_finish_flag && rounds >= 1U) break;
+    size_t step_len = 0U;
+    uint8_t step_codec = 0xFFU;
+    uint8_t *step_buf = nbz_single_round_encode_any(cur_buf, cur_len, level, ultra_mode,
+                                                    (rounds == 0U) ? 1 : 0, &step_codec, &step_len);
+    if (!step_buf) break;
+
+    size_t framed_len = (rounds == 0U) ? step_len : (4U + step_len);
+    if (framed_len >= cur_len) {
+      free(step_buf);
+      break;
+    }
+
+    uint8_t *verify_buf = (uint8_t *)malloc(cur_len);
+    if (!verify_buf || !nbz_single_round_decode_safe(step_buf, step_len, verify_buf, cur_len) ||
+        memcmp(verify_buf, cur_buf, cur_len) != 0) {
+      free(verify_buf);
+      free(step_buf);
+      break;
+    }
+    free(verify_buf);
+
+    uint8_t *framed = step_buf;
+    if (rounds >= 1U) {
+      framed = (uint8_t *)malloc(framed_len);
+      if (!framed) {
+        free(step_buf);
+        break;
+      }
+      write_be32(framed, (uint32_t)cur_len);
+      memcpy(framed + 4U, step_buf, step_len);
+      free(step_buf);
+    }
+
+    free(cur_buf);
+    cur_buf = framed;
+    cur_len = framed_len;
+    if (rounds == 0U) first_codec = step_codec;
+    rounds++;
+  }
+
+  *rounds_out    = rounds;
+  *top_codec_out = first_codec;
+  *comp_len_out  = cur_len;
+  return cur_buf;
+}
+
+static uint8_t *nbz_decompress_block_multiround_safe(const uint8_t *comp_buf, size_t comp_len,
+                                                     uint32_t orig_len, uint16_t rounds) {
+  if (orig_len == 0U) {
+    if (rounds != 0U || comp_len != 0U) return NULL;
+    return (uint8_t *)calloc(1U, 1U);
+  }
+  if (rounds == 0U) {
+    if (comp_len != (size_t)orig_len) return NULL;
+    uint8_t *out = (uint8_t *)malloc(orig_len);
+    if (out) memcpy(out, comp_buf, orig_len);
+    return out;
+  }
+  if (rounds > NBZ_MAX_ROUNDS || comp_len == 0U) return NULL;
+
+  uint8_t *cur_buf = (uint8_t *)malloc(comp_len);
+  if (!cur_buf) return NULL;
+  memcpy(cur_buf, comp_buf, comp_len);
+  size_t cur_len = comp_len;
+
+  for (uint16_t r = rounds; r >= 2U; --r) {
+    if (cur_len < 6U) { free(cur_buf); return NULL; }
+    uint32_t target_len = read_be32(cur_buf);
+    if (target_len == 0U || target_len > orig_len) { free(cur_buf); return NULL; }
+    uint8_t *nxt = (uint8_t *)malloc(target_len);
+    if (!nxt) { free(cur_buf); return NULL; }
+    if (!nbz_single_round_decode_safe(cur_buf + 4U, cur_len - 4U, nxt, target_len)) {
+      free(nxt);
+      free(cur_buf);
+      return NULL;
+    }
+    free(cur_buf);
+    cur_buf = nxt;
+    cur_len = target_len;
+  }
+
+  uint8_t *final_out = (uint8_t *)malloc(orig_len);
+  if (!final_out) { free(cur_buf); return NULL; }
+  if (!nbz_single_round_decode_safe(cur_buf, cur_len, final_out, orig_len)) {
+    free(final_out);
+    free(cur_buf);
+    return NULL;
+  }
+  free(cur_buf);
+  return final_out;
+}
+
+/* ============================================================================
+ * 6. Bounded-Memory Streaming Gear-Hash + 256-Bit SHA-256 CDC Ring Deduplicator
+ * ============================================================================ */
+
+#define CDC_MIN_CHUNK   2048U
+#define CDC_AVG_MASK    0x00001FFFULL /* ~8 KiB average chunk boundary (resyncs fast even on small blocks) */
+#define CDC_MAX_CHUNK   32768U
+#define CDC_MAX_SLOTS   8192U         /* Power of two: up to 8,192 active chunks in ring */
+#define CDC_BUCKET_CNT  4096U         /* 4-way set-associative index (zero tombstone overhead) */
+
+static uint64_t g_cdc_gear[256];
+static pthread_once_t g_cdc_gear_once = PTHREAD_ONCE_INIT;
+
+static void nbz_init_cdc_gear_once(void) {
+  uint64_t st = 0x9E3779B97F4A7C15ULL;
+  for (int i = 0; i < 256; ++i) {
+    st ^= st >> 12U;
+    st ^= st << 25U;
+    st ^= st >> 27U;
+    g_cdc_gear[i] = st * 0x2545F4914F6CDD1DULL;
+  }
+}
+
+typedef struct {
+  uint64_t virt_off;
+  uint32_t len;
+  uint8_t  sha256[32];
+} nbz_cdc_slot_t;
+
+typedef struct {
+  uint8_t        *ring_buf;
+  size_t          ring_cap;
+  uint64_t        virt_write_off;
+  uint64_t        head_seq; /* 1-based oldest active chunk seq */
+  uint64_t        tail_seq; /* 1-based next chunk seq to assign */
+  nbz_cdc_slot_t *slots;
+  uint64_t       *buckets;  /* CDC_BUCKET_CNT * 4 ways of 1-based seq (0 = empty) */
+  int             need_hash_index;
+} nbz_cdc_ring_t;
+
+static size_t nbz_default_cdc_ring_bytes(void) {
+  uint64_t avail = nbz_detect_avail_memory_bytes();
+  if (avail >= (1024ULL << 20U)) return 32U * 1024U * 1024U;
+  if (avail >= (256ULL << 20U))  return 16U * 1024U * 1024U;
+  return 4U * 1024U * 1024U;
+}
+
+static int nbz_cdc_ring_init(nbz_cdc_ring_t *r, size_t ring_cap, int need_hash_index) {
+  pthread_once(&g_cdc_gear_once, nbz_init_cdc_gear_once);
+  memset(r, 0, sizeof(*r));
+  if (ring_cap < 1048576U) ring_cap = 1048576U;
+  r->ring_cap        = ring_cap;
+  r->head_seq        = 1ULL;
+  r->tail_seq        = 1ULL;
+  r->need_hash_index = need_hash_index;
+  r->ring_buf        = (uint8_t *)malloc(ring_cap);
+  r->slots           = (nbz_cdc_slot_t *)calloc(CDC_MAX_SLOTS, sizeof(nbz_cdc_slot_t));
+  if (need_hash_index) {
+    r->buckets = (uint64_t *)calloc((size_t)CDC_BUCKET_CNT * 4U, sizeof(uint64_t));
+  }
+  if (!r->ring_buf || !r->slots || (need_hash_index && !r->buckets)) {
+    free(r->ring_buf); free(r->slots); free(r->buckets);
+    memset(r, 0, sizeof(*r));
+    return 0;
+  }
+  return 1;
+}
+
+static void nbz_cdc_ring_free(nbz_cdc_ring_t *r) {
+  if (!r) return;
+  free(r->ring_buf);
+  free(r->slots);
+  free(r->buckets);
+  memset(r, 0, sizeof(*r));
+}
+
+static inline size_t nbz_cdc_next_chunk_len(const uint8_t *buf, size_t rem) {
+  if (rem <= CDC_MIN_CHUNK) return rem;
+  size_t limit = (rem > CDC_MAX_CHUNK) ? CDC_MAX_CHUNK : rem;
+  uint64_t fp = 0ULL;
+  for (size_t i = CDC_MIN_CHUNK; i < limit; ++i) {
+    fp = (fp << 1U) + g_cdc_gear[buf[i]];
+    if ((fp & CDC_AVG_MASK) == 0ULL) return i + 1U;
+  }
+  return limit;
+}
+
+static uint64_t nbz_cdc_ring_lookup(const nbz_cdc_ring_t *r, const uint8_t *chunk, size_t clen, const uint8_t dig[32]) {
+  if (!r->buckets || clen < 1024U || clen > r->ring_cap) return 0ULL;
+  uint32_t b = read_be32(dig) & (CDC_BUCKET_CNT - 1U);
+  const uint64_t *ways = r->buckets + (size_t)b * 4U;
+  for (size_t w = 0U; w < 4U; ++w) {
+    uint64_t seq = ways[w];
+    if (seq >= r->head_seq && seq < r->tail_seq) {
+      const nbz_cdc_slot_t *sl = &r->slots[seq & (CDC_MAX_SLOTS - 1U)];
+      if (sl->len == (uint32_t)clen && memcmp(sl->sha256, dig, 32U) == 0) {
+        size_t phys = (size_t)(sl->virt_off % (uint64_t)r->ring_cap);
+        if (memcmp(r->ring_buf + phys, chunk, clen) == 0) {
+          return seq;
+        }
+      }
+    }
+  }
+  return 0ULL;
+}
+
+static void nbz_cdc_ring_insert(nbz_cdc_ring_t *r, const uint8_t *chunk, size_t clen, const uint8_t *opt_dig) {
+  if (!r->ring_buf || clen == 0U || clen > r->ring_cap) return;
+  size_t phys = (size_t)(r->virt_write_off % (uint64_t)r->ring_cap);
+  if (phys + clen > r->ring_cap) {
+    r->virt_write_off += (uint64_t)(r->ring_cap - phys);
+    phys = 0U;
+  }
+  uint64_t new_end = r->virt_write_off + (uint64_t)clen;
+  while (r->head_seq < r->tail_seq) {
+    const nbz_cdc_slot_t *old = &r->slots[r->head_seq & (CDC_MAX_SLOTS - 1U)];
+    if ((r->tail_seq - r->head_seq) < CDC_MAX_SLOTS &&
+        (new_end - old->virt_off) <= (uint64_t)r->ring_cap) {
+      break;
+    }
+    r->head_seq++;
+  }
+
+  uint64_t seq = r->tail_seq++;
+  nbz_cdc_slot_t *sl = &r->slots[seq & (CDC_MAX_SLOTS - 1U)];
+  sl->virt_off = r->virt_write_off;
+  sl->len      = (uint32_t)clen;
+  memcpy(r->ring_buf + phys, chunk, clen);
+  r->virt_write_off = new_end;
+
+  if (r->buckets) {
+    uint8_t local_dig[32];
+    const uint8_t *d = opt_dig;
+    if (!d) {
+      nbz_sha256_buf(chunk, clen, local_dig);
+      d = local_dig;
+    }
+    memcpy(sl->sha256, d, 32U);
+    uint32_t b = read_be32(d) & (CDC_BUCKET_CNT - 1U);
+    uint64_t *ways = r->buckets + (size_t)b * 4U;
+    ways[3] = ways[2];
+    ways[2] = ways[1];
+    ways[1] = ways[0];
+    ways[0] = seq;
+  }
+}
+
+/* Feed a contiguous literal span into the CDC ring using the deterministic Gear boundary splitter */
+static void nbz_cdc_ring_ingest_span(nbz_cdc_ring_t *r, const uint8_t *span, size_t span_len) {
+  size_t pos = 0U;
+  while (pos < span_len) {
+    size_t clen = nbz_cdc_next_chunk_len(span + pos, span_len - pos);
+    nbz_cdc_ring_insert(r, span + pos, clen, NULL);
+    pos += clen;
+  }
+}
+
+/*
+ * Deduplicate one raw block slice `in_buf[0..in_len]` against persistent `ring`:
+ *   - Updates `ring` in place with all unique chunks.
+ *   - If >= 1 duplicate chunk hit saves bytes, returns 1 and outputs `canon_out` + `recipe_pkt_out`.
+ *   - Otherwise returns 0 (zero overhead; `in_buf` is compressed directly).
+ */
+static int nbz_cdc_dedup_slice(nbz_cdc_ring_t *ring, const uint8_t *in_buf, size_t in_len,
+                               uint8_t **canon_out, size_t *canon_len_out,
+                               uint8_t **recipe_pkt_out, size_t *recipe_pkt_len_out) {
+  *canon_out = NULL; *canon_len_out = 0U;
+  *recipe_pkt_out = NULL; *recipe_pkt_len_out = 0U;
+  if (!ring || !ring->ring_buf || !in_buf || in_len < CDC_MIN_CHUNK) {
+    if (ring && ring->ring_buf && in_buf && in_len > 0U) {
+      nbz_cdc_ring_ingest_span(ring, in_buf, in_len);
+    }
     return 0;
   }
 
-  uint64_t orig_total = 0;
-  uint32_t raw_bsz = 0, raw_p32 = 0;
-  memcpy(&orig_total, peek + 4, 8);
-  memcpy(&raw_bsz,    peek + 12, 4);
-  memcpy(&raw_p32,    peek + 16, 4);
-  uint32_t max_passes = raw_p32 & 0xFFFFU;
-  uint32_t in_half    = (raw_p32 >> 16) & 0xFFU;
-  uint32_t hash_half  = (raw_p32 >> 24) & 0xFFU;
-  uint32_t block_sz   = raw_bsz & 0x03FFFFFFU;
-  if (block_sz == 0U) block_sz = DEFAULT_BLOCK_SIZE;
-  uint32_t hot_log2   = (raw_bsz >> 26) & 0x1FU;
-  int      skew_ord   = (raw_bsz >> 31) & 1;
-  uint32_t db_bits    = (in_half >= 2U) ? (in_half * 2U) : 32U;
-  uint32_t hash_bits  = (hash_half >= 1U) ? (hash_half * 2U) : 24U;
-  uint32_t est_blocks = (orig_total > 0 && block_sz > 0)
-                        ? (uint32_t)((orig_total + (uint64_t)block_sz - 1ULL) / (uint64_t)block_sz)
-                        : 1U;
-  double ratio = (orig_total > 0 && fsize > 0) ? ((double)fsize * 100.0 / (double)orig_total) : 100.0;
-  uint32_t hot_entries = (hot_log2 >= 4U && hot_log2 <= 24U) ? (1U << hot_log2) : HOT_SET_SIZE;
-
-  printf("=== `neobyter` archive identification ===\n");
-  printf("file path         : %s\n", path);
-  printf("archive format    : nbz3\n");
-  printf("runtime dict level: %u-bit (%s)\n", db_bits, format_db_pair_desc(db_bits, hash_bits, desc_buf, sizeof(desc_buf)));
-  printf("truncated hash    : %u-bit (%u buckets, %u runtime hot-set entries)\n", hash_bits, nbz_num_buckets(hash_bits), hot_entries);
-  printf("ordinal coding    : %s\n", skew_ord ? "skewed 0/1-bit low-collision ordinal mode" : "phase-in truncated binary ordinal mode");
-  printf("original size     : %" PRIu64 " bytes (%.2f MB)\n", orig_total, (double)orig_total / (1024.0 * 1024.0));
-  if (fsize > 0) {
-    printf("compressed size   : %" PRIu64 " bytes (%.2f MB, %.2f%% of original, %.2f%% saved)\n",
-           fsize, (double)fsize / (1024.0 * 1024.0), ratio, 100.0 - ratio);
+  size_t max_cmds = (in_len / 1024U) + 4U;
+  size_t *cmd_lits  = (size_t *)malloc(max_cmds * sizeof(size_t));
+  uint64_t *cmd_dists = (uint64_t *)malloc(max_cmds * sizeof(uint64_t));
+  uint8_t *canon    = (uint8_t *)malloc(in_len);
+  if (!cmd_lits || !cmd_dists || !canon) {
+    free(cmd_lits); free(cmd_dists); free(canon);
+    nbz_cdc_ring_ingest_span(ring, in_buf, in_len);
+    return 0;
   }
-  printf("block size        : %u bytes (%.2f MB) | total blocks: %u\n", block_sz, (double)block_sz / (1024.0 * 1024.0), est_blocks);
-  printf("max passes applied: %u pass(es)\n", max_passes);
+
+  size_t n_cmds = 0U, cur_lit_run = 0U, canon_len = 0U, dup_saved = 0U;
+  size_t pos = 0U;
+  while (pos < in_len) {
+    size_t clen = nbz_cdc_next_chunk_len(in_buf + pos, in_len - pos);
+    uint8_t dig[32];
+    uint64_t hit_seq = 0ULL;
+    if (clen >= 1024U) {
+      nbz_sha256_buf(in_buf + pos, clen, dig);
+      hit_seq = nbz_cdc_ring_lookup(ring, in_buf + pos, clen, dig);
+    }
+    if (hit_seq > 0ULL && hit_seq < ring->tail_seq) {
+      uint64_t dist = ring->tail_seq - hit_seq;
+      cmd_lits[n_cmds]  = cur_lit_run;
+      cmd_dists[n_cmds] = dist;
+      n_cmds++;
+      cur_lit_run = 0U;
+      dup_saved  += clen;
+    } else {
+      if (clen < 1024U) nbz_sha256_buf(in_buf + pos, clen, dig);
+      nbz_cdc_ring_insert(ring, in_buf + pos, clen, dig);
+      memcpy(canon + canon_len, in_buf + pos, clen);
+      canon_len   += clen;
+      cur_lit_run += clen;
+    }
+    pos += clen;
+  }
+
+  if (n_cmds == 0U || dup_saved < 512U) {
+    free(cmd_lits); free(cmd_dists); free(canon);
+    return 0;
+  }
+
+  size_t raw_cap = 32U + n_cmds * 20U;
+  uint8_t *raw_rcp = (uint8_t *)malloc(raw_cap);
+  if (!raw_rcp) {
+    free(cmd_lits); free(cmd_dists); free(canon);
+    return 0;
+  }
+  size_t rop = 0U;
+  rop += put_uvarint(raw_rcp + rop, (uint64_t)n_cmds);
+  for (size_t i = 0U; i < n_cmds; ++i) {
+    rop += put_uvarint(raw_rcp + rop, (uint64_t)cmd_lits[i]);
+    rop += put_uvarint(raw_rcp + rop, cmd_dists[i]);
+  }
+  rop += put_uvarint(raw_rcp + rop, (uint64_t)cur_lit_run);
+  free(cmd_lits);
+  free(cmd_dists);
+
+  size_t pkt_cap = rop + 64U;
+  uint8_t *pkt = (uint8_t *)malloc(pkt_cap);
+  if (!pkt) {
+    free(raw_rcp); free(canon);
+    return 0;
+  }
+  size_t pop = 0U;
+  pop += put_uvarint(pkt + pop, (uint64_t)rop);
+  size_t sub = nbz_pack_subplane(raw_rcp, rop, pkt + pop, pkt_cap - pop);
+  free(raw_rcp);
+  if (sub == 0U) {
+    free(pkt); free(canon);
+    return 0;
+  }
+  pop += sub;
+
+  *canon_out          = canon;
+  *canon_len_out      = canon_len;
+  *recipe_pkt_out     = pkt;
+  *recipe_pkt_len_out = pop;
+  return 1;
+}
+
+static uint8_t *nbz_cdc_restore_slice_safe(nbz_cdc_ring_t *ring,
+                                           const uint8_t *canon_buf, size_t canon_len,
+                                           const uint8_t *recipe_pkt, size_t recipe_pkt_len,
+                                           size_t expected_raw_len) {
+  if (!ring || !ring->ring_buf || (!canon_buf && canon_len > 0U) || !recipe_pkt || recipe_pkt_len < 2U) {
+    return NULL;
+  }
+  size_t ip = 0U;
+  uint64_t raw_rcp_len64 = 0ULL;
+  if (!get_uvarint(recipe_pkt, recipe_pkt_len, &ip, &raw_rcp_len64) ||
+      raw_rcp_len64 == 0ULL || raw_rcp_len64 > 67108864ULL) {
+    return NULL;
+  }
+  size_t raw_rcp_len = (size_t)raw_rcp_len64;
+  uint8_t *raw_rcp = (uint8_t *)malloc(raw_rcp_len);
+  if (!raw_rcp) return NULL;
+  if (!nbz_unpack_subplane_safe(recipe_pkt, recipe_pkt_len, &ip, raw_rcp, raw_rcp_len) || ip != recipe_pkt_len) {
+    free(raw_rcp);
+    return NULL;
+  }
+
+  uint8_t *out = (uint8_t *)malloc(expected_raw_len > 0U ? expected_raw_len : 1U);
+  if (!out) { free(raw_rcp); return NULL; }
+
+  size_t rip = 0U, c_pos = 0U, op = 0U;
+  uint64_t n_cmds64 = 0ULL;
+  if (!get_uvarint(raw_rcp, raw_rcp_len, &rip, &n_cmds64) || n_cmds64 > (uint64_t)expected_raw_len) {
+    free(out); free(raw_rcp);
+    return NULL;
+  }
+
+  for (uint64_t i = 0ULL; i < n_cmds64; ++i) {
+    uint64_t lit_l64 = 0ULL, dist = 0ULL;
+    if (!get_uvarint(raw_rcp, raw_rcp_len, &rip, &lit_l64) ||
+        !get_uvarint(raw_rcp, raw_rcp_len, &rip, &dist)) {
+      free(out); free(raw_rcp);
+      return NULL;
+    }
+    if (lit_l64 > (uint64_t)(canon_len - c_pos) || lit_l64 > (uint64_t)(expected_raw_len - op)) {
+      free(out); free(raw_rcp);
+      return NULL;
+    }
+    size_t lit_l = (size_t)lit_l64;
+    if (lit_l > 0U) {
+      memcpy(out + op, canon_buf + c_pos, lit_l);
+      nbz_cdc_ring_ingest_span(ring, canon_buf + c_pos, lit_l);
+      c_pos += lit_l;
+      op    += lit_l;
+    }
+    if (dist == 0ULL || dist >= ring->tail_seq) {
+      free(out); free(raw_rcp);
+      return NULL;
+    }
+    uint64_t seq = ring->tail_seq - dist;
+    if (seq < ring->head_seq || seq >= ring->tail_seq) {
+      free(out); free(raw_rcp);
+      return NULL;
+    }
+    const nbz_cdc_slot_t *sl = &ring->slots[seq & (CDC_MAX_SLOTS - 1U)];
+    if ((size_t)sl->len > expected_raw_len - op) {
+      free(out); free(raw_rcp);
+      return NULL;
+    }
+    size_t phys = (size_t)(sl->virt_off % (uint64_t)ring->ring_cap);
+    memcpy(out + op, ring->ring_buf + phys, sl->len);
+    op += sl->len;
+  }
+
+  uint64_t tail_lit64 = 0ULL;
+  if (!get_uvarint(raw_rcp, raw_rcp_len, &rip, &tail_lit64) || rip != raw_rcp_len) {
+    free(out); free(raw_rcp);
+    return NULL;
+  }
+  if (tail_lit64 != (uint64_t)(canon_len - c_pos) || tail_lit64 != (uint64_t)(expected_raw_len - op)) {
+    free(out); free(raw_rcp);
+    return NULL;
+  }
+  size_t tail_lit = (size_t)tail_lit64;
+  if (tail_lit > 0U) {
+    memcpy(out + op, canon_buf + c_pos, tail_lit);
+    nbz_cdc_ring_ingest_span(ring, canon_buf + c_pos, tail_lit);
+    op += tail_lit;
+  }
+  free(raw_rcp);
+  return out;
+}
+
+/* ============================================================================
+ * 7. Sequential Session File Registry, Safe TTY Hotkeys & Progress Reporting
+ * ============================================================================ */
+
+typedef enum {
+  NBZ_SF_QUEUED  = 0,
+  NBZ_SF_ACTIVE  = 1,
+  NBZ_SF_DONE    = 2,
+  NBZ_SF_SKIPPED = 3,
+  NBZ_SF_FAST    = 4
+} nbz_sf_state_t;
+
+typedef struct {
+  uint32_t       seq_no;      /* Permanent 1-based sequential number for the entire session */
+  char           fs_path[512];
+  char           arc_path[512];
+  uint64_t       size_bytes;
+  char           typeflag;
+  volatile int   state;
+  volatile int   req_skip;
+  volatile int   req_fast;
+} nbz_session_file_t;
+
+static pthread_mutex_t     g_session_mutex = PTHREAD_MUTEX_INITIALIZER;
+static nbz_session_file_t *g_session_files = NULL;
+static uint32_t            g_session_count = 0U;
+static uint32_t            g_session_cap   = 0U;
+static volatile uint32_t   g_active_seq_no = 0U;
+
+static volatile sig_atomic_t g_abort_signal     = 0;
+static volatile int          g_stop_and_save    = 0;
+static volatile int          g_paused           = 0;
+static volatile int          g_global_fast_req  = 0;
+
+static int            g_opt_quiet       = 0;
+static int            g_opt_verbose     = 0;
+static int            g_tty_fd          = -1;
+static int            g_termios_saved   = 0;
+static struct termios g_orig_termios;
+static char           g_temp_unlink_path[PATH_MAX + 64] = "";
+
+static char           g_hotkey_digits[16] = "";
+static size_t         g_hotkey_digit_len  = 0U;
+
+static const char *nbz_sf_state_str(int st) {
+  switch (st) {
+    case NBZ_SF_QUEUED:  return "QUEUED";
+    case NBZ_SF_ACTIVE:  return "ACTIVE";
+    case NBZ_SF_DONE:    return "DONE";
+    case NBZ_SF_SKIPPED: return "SKIPPED";
+    case NBZ_SF_FAST:    return "FAST-DONE";
+    default:             return "UNKNOWN";
+  }
+}
+
+static uint32_t nbz_session_register_file(const char *fs_path, const char *arc_path,
+                                          uint64_t size_bytes, char typeflag) {
+  pthread_mutex_lock(&g_session_mutex);
+  if (g_session_count >= g_session_cap) {
+    uint32_t ncap = (g_session_cap == 0U) ? 128U : (g_session_cap * 2U);
+    nbz_session_file_t *narr = (nbz_session_file_t *)realloc(
+      g_session_files, (size_t)ncap * sizeof(nbz_session_file_t));
+    if (!narr) {
+      pthread_mutex_unlock(&g_session_mutex);
+      return 0U;
+    }
+    g_session_files = narr;
+    g_session_cap   = ncap;
+  }
+  uint32_t idx = g_session_count++;
+  nbz_session_file_t *sf = &g_session_files[idx];
+  memset(sf, 0, sizeof(*sf));
+  sf->seq_no = idx + 1U;
+  snprintf(sf->fs_path,  sizeof(sf->fs_path),  "%s", fs_path  ? fs_path  : "");
+  snprintf(sf->arc_path, sizeof(sf->arc_path), "%s", arc_path ? arc_path : "");
+  sf->size_bytes = size_bytes;
+  sf->typeflag   = typeflag;
+  sf->state      = NBZ_SF_QUEUED;
+  pthread_mutex_unlock(&g_session_mutex);
+  return idx + 1U;
+}
+
+static void nbz_restore_tty(void) {
+  if (g_termios_saved && g_tty_fd >= 0) {
+    (void)tcsetattr(g_tty_fd, TCSANOW, &g_orig_termios);
+    g_termios_saved = 0;
+  }
+  if (g_tty_fd >= 0) {
+    close(g_tty_fd);
+    g_tty_fd = -1;
+  }
+}
+
+static void nbz_signal_handler(int sig) {
+  g_abort_signal = sig;
+  if (g_termios_saved && g_tty_fd >= 0) {
+    (void)tcsetattr(g_tty_fd, TCSANOW, &g_orig_termios);
+    g_termios_saved = 0;
+  }
+  if (g_temp_unlink_path[0] != '\0') {
+    (void)unlink(g_temp_unlink_path);
+  }
+  static const char msg[] = "\r\033[2K[neobyter] interrupted; cleaned up temporary state.\n";
+  if (isatty(STDERR_FILENO)) {
+    ssize_t w = write(STDERR_FILENO, msg, sizeof(msg) - 1U);
+    (void)w;
+  }
+  _exit(128 + sig);
+}
+
+static void nbz_setup_signals_and_tty(int enable_hotkeys) {
+  struct sigaction sa;
+  memset(&sa, 0, sizeof(sa));
+  sa.sa_handler = nbz_signal_handler;
+  sigemptyset(&sa.sa_mask);
+  sa.sa_flags = 0;
+  (void)sigaction(SIGINT,  &sa, NULL);
+  (void)sigaction(SIGTERM, &sa, NULL);
+  (void)sigaction(SIGHUP,  &sa, NULL);
+  (void)sigaction(SIGQUIT, &sa, NULL);
+
+  if (enable_hotkeys && !g_opt_quiet && isatty(STDERR_FILENO) && isatty(STDIN_FILENO)) {
+    g_tty_fd = open("/dev/tty", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (g_tty_fd >= 0 && tcgetattr(g_tty_fd, &g_orig_termios) == 0) {
+      struct termios raw = g_orig_termios;
+      raw.c_lflag &= (tcflag_t)~(ICANON | ECHO);
+      raw.c_cc[VMIN]  = 0;
+      raw.c_cc[VTIME] = 0;
+      if (tcsetattr(g_tty_fd, TCSANOW, &raw) == 0) {
+        g_termios_saved = 1;
+        atexit(nbz_restore_tty);
+      } else {
+        close(g_tty_fd);
+        g_tty_fd = -1;
+      }
+    } else if (g_tty_fd >= 0) {
+      close(g_tty_fd);
+      g_tty_fd = -1;
+    }
+  }
+}
+
+static void nbz_handle_hotkey_char(unsigned char ch) {
+  if (ch >= '0' && ch <= '9') {
+    if (g_hotkey_digit_len + 1U < sizeof(g_hotkey_digits)) {
+      g_hotkey_digits[g_hotkey_digit_len++] = (char)ch;
+      g_hotkey_digits[g_hotkey_digit_len]   = '\0';
+    }
+    return;
+  }
+  if (ch == 0x7FU || ch == 0x08U) {
+    if (g_hotkey_digit_len > 0U) g_hotkey_digits[--g_hotkey_digit_len] = '\0';
+    return;
+  }
+  if (ch == 0x1BU) {
+    g_hotkey_digit_len = 0U;
+    g_hotkey_digits[0] = '\0';
+    return;
+  }
+
+  uint32_t target_seq = 0U;
+  if (g_hotkey_digit_len > 0U) {
+    unsigned long v = strtoul(g_hotkey_digits, NULL, 10);
+    if (v >= 1UL && v <= 0xFFFFFFFFUL) target_seq = (uint32_t)v;
+    g_hotkey_digit_len = 0U;
+    g_hotkey_digits[0] = '\0';
+  }
+
+  if (ch == 'f' || ch == 'F') {
+    pthread_mutex_lock(&g_session_mutex);
+    uint32_t seq = (target_seq > 0U) ? target_seq : g_active_seq_no;
+    if (seq == 0U && g_session_count == 0U) {
+      g_global_fast_req = 1;
+      fprintf(stderr, "\r\033[2K[hotkey f] fast-finishing remaining compression rounds.\n");
+    } else if (seq == 0U || seq > g_session_count) {
+      fprintf(stderr, "\r\033[2K[hotkey f] invalid session file #%u (recorded files: #1..#%u).\n",
+              seq, g_session_count);
+    } else {
+      nbz_session_file_t *sf = &g_session_files[seq - 1U];
+      if (sf->state == NBZ_SF_DONE || sf->state == NBZ_SF_FAST || sf->state == NBZ_SF_SKIPPED) {
+        fprintf(stderr, "\r\033[2K[hotkey f] [#%u] '%s' is already %s — no changes made.\n",
+                sf->seq_no, sf->arc_path[0] ? sf->arc_path : sf->fs_path, nbz_sf_state_str(sf->state));
+      } else {
+        sf->req_fast = 1;
+        if (seq == g_active_seq_no) g_global_fast_req = 1;
+        fprintf(stderr, "\r\033[2K[hotkey f] [#%u] '%s' set to fast single-round finish.\n",
+                sf->seq_no, sf->arc_path[0] ? sf->arc_path : sf->fs_path);
+      }
+    }
+    pthread_mutex_unlock(&g_session_mutex);
+  } else if (ch == 'k' || ch == 'K') {
+    pthread_mutex_lock(&g_session_mutex);
+    uint32_t seq = target_seq;
+    if (seq == 0U) {
+      for (uint32_t i = 0U; i < g_session_count; ++i) {
+        if (g_session_files[i].state == NBZ_SF_QUEUED) { seq = i + 1U; break; }
+      }
+    }
+    if (seq == 0U || seq > g_session_count) {
+      fprintf(stderr, "\r\033[2K[hotkey k] no queued file matching #%u (recorded: #1..#%u).\n",
+              target_seq, g_session_count);
+    } else {
+      nbz_session_file_t *sf = &g_session_files[seq - 1U];
+      if (sf->state == NBZ_SF_QUEUED) {
+        sf->req_skip = 1;
+        sf->state    = NBZ_SF_SKIPPED;
+        fprintf(stderr, "\r\033[2K[hotkey k] [#%u] '%s' skipped before archiving.\n",
+                sf->seq_no, sf->arc_path);
+      } else {
+        fprintf(stderr, "\r\033[2K[hotkey k] [#%u] '%s' is %s and cannot be skipped.\n",
+                sf->seq_no, sf->arc_path, nbz_sf_state_str(sf->state));
+      }
+    }
+    pthread_mutex_unlock(&g_session_mutex);
+  } else if (ch == 'l' || ch == 'L') {
+    pthread_mutex_lock(&g_session_mutex);
+    fprintf(stderr, "\r\033[2K[session files: %u sequential entries]\n", g_session_count);
+    uint32_t start = (g_session_count > 16U) ? (g_session_count - 16U) : 0U;
+    for (uint32_t i = start; i < g_session_count; ++i) {
+      nbz_session_file_t *sf = &g_session_files[i];
+      fprintf(stderr, "  [#%-4u] %-9s %10" PRIu64 " B  %s\n",
+              sf->seq_no, nbz_sf_state_str(sf->state), sf->size_bytes,
+              sf->arc_path[0] ? sf->arc_path : sf->fs_path);
+    }
+    pthread_mutex_unlock(&g_session_mutex);
+  } else if (ch == 'p' || ch == 'P') {
+    g_paused = !g_paused;
+    fprintf(stderr, "\r\033[2K[hotkey p] %s.\n", g_paused ? "paused (press p to resume)" : "resumed");
+  } else if (ch == 's' || ch == 'S') {
+    g_stop_and_save   = 1;
+    g_global_fast_req = 1;
+    fprintf(stderr, "\r\033[2K[hotkey s] stopping after active blocks and saving valid archive...\n");
+  } else if (ch == 'h' || ch == 'H' || ch == '?') {
+    fprintf(stderr,
+            "\r\033[2K[neobyter interactive hotkeys — session file IDs #1..#N never shift]\n"
+            "  [0-9] + f : fast-finish extra rounds on file #<N> (or current file if no digits)\n"
+            "  [0-9] + k : skip queued file #<N> before archiving\n"
+            "  l         : list sequential session files [#1..#N] and their states\n"
+            "  p         : pause / resume workers\n"
+            "  s         : stop after active items and save a valid archive\n"
+            "  Ctrl+C    : abort immediately and clean up temporary output\n");
+  }
+}
+
+static void nbz_poll_hotkeys(void) {
+  if (g_tty_fd < 0) return;
+  unsigned char ch = 0U;
+  while (read(g_tty_fd, &ch, 1U) == 1) {
+    nbz_handle_hotkey_char(ch);
+  }
+  while (g_paused && !g_abort_signal && !g_stop_and_save) {
+    struct timespec ts = { 0, 50000000L };
+    nanosleep(&ts, NULL);
+    while (read(g_tty_fd, &ch, 1U) == 1) {
+      nbz_handle_hotkey_char(ch);
+    }
+  }
+}
+
+static void nbz_print_stream_progress(const char *phase, uint64_t done_bytes, uint64_t expected_total,
+                                      uint64_t out_bytes, uint32_t blocks_done) {
+  if (g_opt_quiet || !isatty(STDERR_FILENO)) return;
+  char in_s[32], out_s[32];
+  format_bytes(done_bytes, in_s,  sizeof(in_s));
+  format_bytes(out_bytes,  out_s, sizeof(out_s));
+  double ratio = (done_bytes > 0ULL) ? (100.0 * (double)out_bytes / (double)done_bytes) : 100.0;
+  if (expected_total > 0ULL) {
+    double pct = (done_bytes >= expected_total) ? 100.0 : (100.0 * (double)done_bytes / (double)expected_total);
+    if (g_hotkey_digit_len > 0U) {
+      fprintf(stderr, "\r\033[2K[%5.1f%%] %s (blk %u) | %s -> %s (%.1f%%) [target #%s]",
+              pct, phase, blocks_done, in_s, out_s, ratio, g_hotkey_digits);
+    } else {
+      fprintf(stderr, "\r\033[2K[%5.1f%%] %s (blk %u) | %s -> %s (%.1f%%)",
+              pct, phase, blocks_done, in_s, out_s, ratio);
+    }
+  } else {
+    fprintf(stderr, "\r\033[2K[blk %u] %s | %s -> %s (%.1f%%)",
+            blocks_done, phase, in_s, out_s, ratio);
+  }
+  fflush(stderr);
+}
+
+/* ============================================================================
+ * 8. Streaming POSIX USTAR/PAX Tar Formatter, Sink Extractor & Index (NBZI)
+ * ============================================================================ */
+
+typedef struct {
+  uint32_t seq_no;
+  char     typeflag;
+  uint32_t mode;
+  uint32_t uid;
+  uint32_t gid;
+  int64_t  mtime;
+  uint64_t size;
+  uint64_t tar_offset;
+  char     path[512];
+  char     linkname[512];
+} nbz_tar_entry_meta_t;
+
+typedef struct {
+  char **items;
+  size_t count;
+} nbz_str_list_t;
+
+static void nbz_str_list_push(nbz_str_list_t *lst, const char *s) {
+  if (!s || !*s) return;
+  const char *p = s;
+  while (*p) {
+    const char *comma = strchr(p, ',');
+    size_t len = comma ? (size_t)(comma - p) : strlen(p);
+    if (len > 0U) {
+      char **narr = (char **)realloc(lst->items, (lst->count + 1U) * sizeof(char *));
+      if (narr) {
+        lst->items = narr;
+        char *copy = (char *)malloc(len + 1U);
+        if (copy) {
+          memcpy(copy, p, len);
+          copy[len] = '\0';
+          lst->items[lst->count++] = copy;
+        }
+      }
+    }
+    if (!comma) break;
+    p = comma + 1;
+  }
+}
+
+static void nbz_str_list_free(nbz_str_list_t *lst) {
+  for (size_t i = 0U; i < lst->count; ++i) free(lst->items[i]);
+  free(lst->items);
+  lst->items = NULL;
+  lst->count = 0U;
+}
+
+static int nbz_matches_any_glob(const nbz_str_list_t *lst, const char *path) {
+  const char *base = strrchr(path, '/');
+  base = base ? (base + 1) : path;
+  for (size_t i = 0U; i < lst->count; ++i) {
+    if (fnmatch(lst->items[i], path, 0) == 0 || fnmatch(lst->items[i], base, 0) == 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static int nbz_path_passes_filters(const char *rel_path, int is_dir, int no_hidden,
+                                    const nbz_str_list_t *inc, const nbz_str_list_t *exc) {
+  const char *base = strrchr(rel_path, '/');
+  base = base ? (base + 1) : rel_path;
+  if (no_hidden && base[0] == '.' && strcmp(base, ".") != 0 && strcmp(base, "..") != 0) {
+    return 0;
+  }
+  if (exc->count > 0U && nbz_matches_any_glob(exc, rel_path)) {
+    return 0;
+  }
+  if (!is_dir && inc->count > 0U && !nbz_matches_any_glob(inc, rel_path)) {
+    return 0;
+  }
+  return 1;
+}
+
+static int nbz_sanitize_arc_path(const char *raw_path, char *clean_out, size_t cap) {
+  if (!raw_path || cap < 2U) return 0;
+  const char *p = raw_path;
+  while (*p == '/' || (p[0] == '.' && p[1] == '/')) {
+    if (*p == '/') p++;
+    else p += 2;
+  }
+  if (*p == '\0') {
+    snprintf(clean_out, cap, ".");
+    return 1;
+  }
+  const char *seg = p;
+  while (*seg) {
+    const char *sl = strchr(seg, '/');
+    size_t slen = sl ? (size_t)(sl - seg) : strlen(seg);
+    if (slen == 2U && seg[0] == '.' && seg[1] == '.') return 0;
+    if (!sl) break;
+    seg = sl + 1;
+  }
+  if (strlen(p) >= cap) return 0;
+  snprintf(clean_out, cap, "%s", p);
+  return 1;
+}
+
+static void nbz_write_octal(char *dst, size_t width, uint64_t val) {
+  memset(dst, '0', width - 1U);
+  dst[width - 1U] = '\0';
+  size_t idx = width - 1U;
+  while (val > 0ULL && idx > 0U) {
+    dst[--idx] = (char)('0' + (val & 7ULL));
+    val >>= 3U;
+  }
+}
+
+static uint64_t nbz_parse_octal(const uint8_t *src, size_t width) {
+  if ((src[0] & 0x80U) != 0U) {
+    uint64_t v = (uint64_t)(src[0] & 0x7FU);
+    for (size_t i = 1U; i < width; ++i) v = (v << 8U) | (uint64_t)src[i];
+    return v;
+  }
+  uint64_t v = 0ULL;
+  size_t i = 0U;
+  while (i < width && (src[i] == ' ' || src[i] == '\0')) i++;
+  for (; i < width && src[i] >= '0' && src[i] <= '7'; ++i) {
+    v = (v << 3U) | (uint64_t)(src[i] - '0');
+  }
+  return v;
+}
+
+static void nbz_finalize_ustar_hdr(uint8_t hdr[512]) {
+  memcpy(hdr + 257U, "ustar", 6U);
+  memcpy(hdr + 263U, "00", 2U);
+  memset(hdr + 148U, ' ', 8U);
+  uint32_t sum = 0U;
+  for (size_t i = 0U; i < 512U; ++i) sum += (uint32_t)hdr[i];
+  nbz_write_octal((char *)(hdr + 148U), 7U, sum);
+  hdr[155U] = ' ';
+}
+
+static int nbz_verify_ustar_hdr(const uint8_t hdr[512]) {
+  if (memcmp(hdr + 257U, "ustar", 5U) != 0) return 0;
+  uint32_t expected = (uint32_t)nbz_parse_octal(hdr + 148U, 8U);
+  uint32_t usum = 0U;
+  int32_t  ssum = 0;
+  for (size_t i = 0U; i < 512U; ++i) {
+    uint8_t b = (i >= 148U && i < 156U) ? (uint8_t)' ' : hdr[i];
+    usum += (uint32_t)b;
+    ssum += (int32_t)(int8_t)b;
+  }
+  return (usum == expected || (ssum > 0 && (uint32_t)ssum == expected)) ? 1 : 0;
+}
+
+static size_t nbz_format_pax_kv(char *dst, size_t cap, const char *key, const char *val) {
+  size_t body_len = 1U + strlen(key) + 1U + strlen(val) + 1U;
+  size_t digits = 1U;
+  size_t tmp = body_len + digits;
+  if (tmp >= 10U) {
+    size_t check_d = 1U, v = tmp;
+    while (v >= 10U) { v /= 10U; check_d++; }
+    digits = check_d;
+  }
+  size_t total = body_len + digits;
+  char num_s[32];
+  snprintf(num_s, sizeof(num_s), "%zu", total);
+  if (strlen(num_s) + body_len != total) {
+    total = body_len + strlen(num_s);
+    snprintf(num_s, sizeof(num_s), "%zu", total);
+    if (strlen(num_s) + body_len != total) total = body_len + strlen(num_s);
+  }
+  int n = snprintf(dst, cap, "%zu %s=%s\n", total, key, val);
+  return (n > 0 && (size_t)n < cap) ? (size_t)n : 0U;
+}
+
+/* Format PAX (if needed) + USTAR 512-byte header blocks into a bounded stack buffer (<= 3072 B) */
+static size_t nbz_build_tar_member_headers(const nbz_tar_entry_meta_t *m, int no_meta,
+                                           uint8_t out_hdrs[3072]) {
+  size_t off = 0U;
+  int need_pax = (strlen(m->path) > 99U || strlen(m->linkname) > 99U || m->size > 077777777777ULL);
+
+  if (need_pax) {
+    char pax_body[1536];
+    size_t plen = 0U;
+    if (strlen(m->path) > 99U) {
+      plen += nbz_format_pax_kv(pax_body + plen, sizeof(pax_body) - plen, "path", m->path);
+    }
+    if (m->typeflag == '2' && strlen(m->linkname) > 99U) {
+      plen += nbz_format_pax_kv(pax_body + plen, sizeof(pax_body) - plen, "linkpath", m->linkname);
+    }
+    if (m->size > 077777777777ULL) {
+      char sz_s[32];
+      snprintf(sz_s, sizeof(sz_s), "%" PRIu64, m->size);
+      plen += nbz_format_pax_kv(pax_body + plen, sizeof(pax_body) - plen, "size", sz_s);
+    }
+    uint8_t *phdr = out_hdrs + off;
+    memset(phdr, 0, 512U);
+    snprintf((char *)phdr, 100U, "PaxHeader/%.85s", m->path);
+    nbz_write_octal((char *)(phdr + 100U), 8U, 0644U);
+    nbz_write_octal((char *)(phdr + 124U), 12U, plen);
+    nbz_write_octal((char *)(phdr + 136U), 12U, no_meta ? 0ULL : (uint64_t)m->mtime);
+    phdr[156U] = 'x';
+    nbz_finalize_ustar_hdr(phdr);
+    off += 512U;
+
+    size_t padded_p = (plen + 511U) & ~511U;
+    memset(out_hdrs + off, 0, padded_p);
+    memcpy(out_hdrs + off, pax_body, plen);
+    off += padded_p;
+  }
+
+  uint8_t *hdr = out_hdrs + off;
+  memset(hdr, 0, 512U);
+  snprintf((char *)hdr, 100U, "%.99s", m->path);
+  uint32_t eff_mode = no_meta ? ((m->typeflag == '5') ? 0755U : 0644U) : (m->mode & 07777U);
+  nbz_write_octal((char *)(hdr + 100U), 8U, eff_mode);
+  nbz_write_octal((char *)(hdr + 108U), 8U, no_meta ? 0U : m->uid);
+  nbz_write_octal((char *)(hdr + 116U), 8U, no_meta ? 0U : m->gid);
+  nbz_write_octal((char *)(hdr + 124U), 12U, (m->typeflag == '0') ? (m->size & 077777777777ULL) : 0ULL);
+  nbz_write_octal((char *)(hdr + 136U), 12U, no_meta ? 0ULL : (uint64_t)m->mtime);
+  hdr[156U] = (uint8_t)m->typeflag;
+  if (m->typeflag == '2') {
+    snprintf((char *)(hdr + 157U), 100U, "%.99s", m->linkname);
+  }
+  nbz_finalize_ustar_hdr(hdr);
+  off += 512U;
+  return off;
+}
+
+typedef struct {
+  nbz_tar_entry_meta_t *items;
+  uint32_t              count;
+  uint32_t              cap;
+} nbz_tar_index_list_t;
+
+static int nbz_tar_index_push(nbz_tar_index_list_t *lst, const nbz_tar_entry_meta_t *m) {
+  if (lst->count >= lst->cap) {
+    uint32_t nc = (lst->cap == 0U) ? 64U : (lst->cap * 2U);
+    nbz_tar_entry_meta_t *ni = (nbz_tar_entry_meta_t *)realloc(
+      lst->items, (size_t)nc * sizeof(nbz_tar_entry_meta_t));
+    if (!ni) return 0;
+    lst->items = ni;
+    lst->cap   = nc;
+  }
+  lst->items[lst->count++] = *m;
   return 1;
 }
 
 typedef struct {
-  rainbow_dict_t *dict;
-  int             cpu_core;
-  int             is_compress;
-  int             force_override;
-  uint32_t        expected_max_passes;
-  uint32_t        block_index;
-  uint8_t        *in_buf;
-  size_t          in_len;
-  size_t          orig_block_len;
-  uint32_t        passes_applied;
-  uint8_t        *out_buf;
-  size_t          out_len;
-  int             status_ok;
-} block_task_t;
+  dev_t dev;
+  ino_t ino;
+} nbz_dev_ino_t;
 
-static void *block_worker_thread(void *arg) {
-  block_task_t *task = (block_task_t *)arg;
-  pin_thread_to_core(task->cpu_core);
-  task->status_ok = 0;
+typedef struct {
+  int            recursive;
+  int            deref_symlinks;
+  int            no_hidden;
+  int            no_meta;
+  int            dry_run;
+  int            has_out_id;
+  dev_t          out_dev;
+  ino_t          out_ino;
+  const char    *out_abs_path;
+  nbz_str_list_t include_globs;
+  nbz_str_list_t exclude_globs;
+  nbz_dev_ino_t  ancestors[64];
+  size_t         anc_depth;
+} nbz_walk_ctx_t;
 
-  if (task->orig_block_len == 0U && task->in_len == 0U) {
-    task->out_buf   = NULL;
-    task->out_len   = 0U;
-    task->status_ok = 1;
-    return NULL;
+static int cmp_str_ptr(const void *a, const void *b) {
+  return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+static int nbz_collect_path_for_session(const char *fs_path, const char *arc_rel,
+                                        nbz_walk_ctx_t *wctx) {
+  struct stat st;
+  int rc = wctx->deref_symlinks ? stat(fs_path, &st) : lstat(fs_path, &st);
+  if (rc != 0) {
+    fprintf(stderr, "[neobyter] error: cannot stat '%s': %s\n", fs_path, strerror(errno));
+    return 0;
   }
 
-  if (task->passes_applied == 0U) {
-    if (task->in_len != task->orig_block_len) return NULL;
-    uint8_t *raw = (uint8_t *)malloc(task->orig_block_len);
-    if (!raw) return NULL;
-    memcpy(raw, task->in_buf, task->orig_block_len);
-    task->out_buf   = raw;
-    task->out_len   = task->orig_block_len;
-    task->status_ok = 1;
-    return NULL;
+  if (wctx->has_out_id && st.st_dev == wctx->out_dev && st.st_ino == wctx->out_ino) {
+    if (!g_opt_quiet) fprintf(stderr, "[neobyter] note: skipping active output archive '%s'.\n", fs_path);
+    return 1;
+  }
+  if (wctx->out_abs_path && wctx->out_abs_path[0] != '\0') {
+    char resolved[PATH_MAX];
+    if (realpath(fs_path, resolved) && strcmp(resolved, wctx->out_abs_path) == 0) {
+      if (!g_opt_quiet) fprintf(stderr, "[neobyter] note: skipping output archive target '%s'.\n", fs_path);
+      return 1;
+    }
   }
 
-  uint8_t *cur_buf = (uint8_t *)malloc(task->in_len);
-  if (!cur_buf) return NULL;
-  memcpy(cur_buf, task->in_buf, task->in_len);
-  size_t cur_len = task->in_len;
-  size_t max_out = task->orig_block_len * 2U + 65536U;
-
-  for (uint32_t p = 0; p < task->passes_applied; ++p) {
-    size_t prev_len = 0U;
-    uint8_t *prev_buf = decode_single_pass_safe(task->dict, cur_buf, cur_len, max_out, &prev_len);
-    free(cur_buf);
-    if (!prev_buf) return NULL;
-    cur_buf = prev_buf;
-    cur_len = prev_len;
+  char clean_arc[512];
+  if (!nbz_sanitize_arc_path(arc_rel, clean_arc, sizeof(clean_arc))) {
+    fprintf(stderr, "[neobyter] error: unsafe or overly long path '%s'.\n", arc_rel);
+    return 0;
   }
 
-  if (cur_len != task->orig_block_len) {
-    free(cur_buf);
-    return NULL;
+  int is_dir = S_ISDIR(st.st_mode) ? 1 : 0;
+  if (!nbz_path_passes_filters(clean_arc, is_dir, wctx->no_hidden, &wctx->include_globs, &wctx->exclude_globs)) {
+    return 1;
   }
-  task->out_buf   = cur_buf;
-  task->out_len   = cur_len;
-  task->status_ok = 1;
+
+  if (is_dir) {
+    for (size_t a = 0U; a < wctx->anc_depth; ++a) {
+      if (wctx->ancestors[a].dev == st.st_dev && wctx->ancestors[a].ino == st.st_ino) {
+        fprintf(stderr, "[neobyter] warning: skipping directory symlink loop at '%s'.\n", fs_path);
+        return 1;
+      }
+    }
+    char dir_arc[516];
+    size_t cl = strlen(clean_arc);
+    if (cl > 0U && clean_arc[cl - 1U] != '/') snprintf(dir_arc, sizeof(dir_arc), "%s/", clean_arc);
+    else snprintf(dir_arc, sizeof(dir_arc), "%s", clean_arc);
+
+    if (strcmp(clean_arc, ".") != 0) {
+      (void)nbz_session_register_file(fs_path, dir_arc, 0ULL, '5');
+    }
+    if (!wctx->recursive || wctx->anc_depth >= 64U) return 1;
+
+    DIR *dp = opendir(fs_path);
+    if (!dp) {
+      fprintf(stderr, "[neobyter] error: cannot open directory '%s': %s\n", fs_path, strerror(errno));
+      return 0;
+    }
+    char **names = NULL;
+    size_t n_names = 0U, cap_names = 0U;
+    struct dirent *de;
+    while ((de = readdir(dp)) != NULL) {
+      if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0) continue;
+      if (n_names >= cap_names) {
+        size_t nc = (cap_names == 0U) ? 32U : (cap_names * 2U);
+        char **nn = (char **)realloc(names, nc * sizeof(char *));
+        if (!nn) { closedir(dp); for (size_t k = 0U; k < n_names; ++k) free(names[k]); free(names); return 0; }
+        names = nn; cap_names = nc;
+      }
+      names[n_names++] = strdup(de->d_name);
+    }
+    closedir(dp);
+    if (n_names > 1U) qsort(names, n_names, sizeof(char *), cmp_str_ptr);
+
+    wctx->ancestors[wctx->anc_depth].dev = st.st_dev;
+    wctx->ancestors[wctx->anc_depth].ino = st.st_ino;
+    wctx->anc_depth++;
+
+    int all_ok = 1;
+    for (size_t k = 0U; k < n_names; ++k) {
+      char child_fs[1024], child_arc[1024];
+      snprintf(child_fs, sizeof(child_fs), "%s/%s", fs_path, names[k]);
+      if (strcmp(clean_arc, ".") == 0) snprintf(child_arc, sizeof(child_arc), "%s", names[k]);
+      else snprintf(child_arc, sizeof(child_arc), "%s/%s", clean_arc, names[k]);
+      if (!nbz_collect_path_for_session(child_fs, child_arc, wctx)) {
+        all_ok = 0;
+        free(names[k]);
+        for (size_t r = k + 1U; r < n_names; ++r) free(names[r]);
+        break;
+      }
+      free(names[k]);
+    }
+    free(names);
+    wctx->anc_depth--;
+    return all_ok;
+  } else if (S_ISLNK(st.st_mode)) {
+    (void)nbz_session_register_file(fs_path, clean_arc, 0ULL, '2');
+    return 1;
+  } else if (S_ISREG(st.st_mode)) {
+    (void)nbz_session_register_file(fs_path, clean_arc, (uint64_t)st.st_size, '0');
+    return 1;
+  }
+  return 1;
+}
+
+static int mkdir_parents(const char *file_path, mode_t dmode) {
+  char tmp[1024];
+  snprintf(tmp, sizeof(tmp), "%s", file_path);
+  for (char *p = tmp + 1; *p; ++p) {
+    if (*p == '/') {
+      *p = '\0';
+      if (mkdir(tmp, dmode) != 0 && errno != EEXIST) {
+        struct stat st;
+        if (stat(tmp, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
+      }
+      *p = '/';
+    }
+  }
+  return 1;
+}
+
+static void nbz_apply_entry_times_and_mode(const char *dst_path, uint32_t mode, int64_t mtime, int is_symlink) {
+  if (!is_symlink) {
+    (void)chmod(dst_path, (mode_t)(mode & 07777U));
+  }
+  struct timespec ts[2];
+  ts[0].tv_sec  = (time_t)mtime;
+  ts[0].tv_nsec = 0L;
+  ts[1].tv_sec  = (time_t)mtime;
+  ts[1].tv_nsec = 0L;
+  (void)utimensat(AT_FDCWD, dst_path, ts, is_symlink ? AT_SYMLINK_NOFOLLOW : 0);
+}
+
+/* ============================================================================
+ * 9. Push-Style Parallel Multi-Block Streaming NBZ3 Encoder & Decoder
+ * ============================================================================ */
+
+typedef struct {
+  uint32_t mode;
+  uint32_t uid;
+  uint32_t gid;
+  int64_t  mtime;
+  char     name[256];
+  int      present;
+} nbz_single_meta_t;
+
+typedef struct {
+  uint32_t       block_idx;
+  uint8_t       *raw_slice;      /* Raw slice <= block_size */
+  size_t         raw_slice_len;
+  uint8_t       *canon_buf;      /* Non-NULL if CDC dedup shrank this slice */
+  size_t         canon_len;
+  uint8_t       *cdc_rcp_pkt;
+  size_t         cdc_rcp_len;
+  uint8_t       *comp_buf;
+  size_t         comp_len;
+  uint16_t       rounds;
+  uint8_t        top_codec;
+  uint8_t        blk_flags;
+  uint8_t        sha256_16[16];
+  int            ok;
+} nbz_comp_blk_t;
+
+typedef struct {
+  nbz_comp_blk_t   *blocks;
+  uint32_t          count;
+  volatile uint32_t next_idx;
+  int               level;
+  int               ultra_mode;
+} nbz_comp_batch_pool_t;
+
+static void *nbz_comp_batch_worker_fn(void *arg) {
+  nbz_comp_batch_pool_t *pool = (nbz_comp_batch_pool_t *)arg;
+  for (;;) {
+    if (g_abort_signal) break;
+    uint32_t idx = __sync_fetch_and_add(&pool->next_idx, 1U);
+    if (idx >= pool->count) break;
+    nbz_poll_hotkeys();
+
+    nbz_comp_blk_t *blk = &pool->blocks[idx];
+    const uint8_t *enc_in = blk->canon_buf ? blk->canon_buf : blk->raw_slice;
+    size_t enc_len        = blk->canon_buf ? blk->canon_len : blk->raw_slice_len;
+
+    uint8_t full_sha[32];
+    nbz_sha256_buf(enc_in, enc_len, full_sha);
+    memcpy(blk->sha256_16, full_sha, 16U);
+
+    blk->comp_buf = nbz_compress_block_multiround(
+      enc_in, enc_len, pool->level, pool->ultra_mode,
+      &g_global_fast_req, &blk->rounds, &blk->top_codec, &blk->comp_len);
+    blk->ok = (blk->comp_buf != NULL) ? 1 : 0;
+
+    /* Immediately release uncompressed input slice inside the worker as soon as block finishes! */
+    free(blk->raw_slice); blk->raw_slice = NULL;
+    free(blk->canon_buf); blk->canon_buf = NULL;
+  }
   return NULL;
 }
 
-static int is_tar_header_block(const uint8_t *buf, size_t len) {
-  return (buf && len >= 512U && memcmp(buf + 257, "ustar", 5) == 0) ? 1 : 0;
-}
-
-static FILE *spawn_tar_consumer_pipe(const char *extract_dir, int list_only, int verbose, pid_t *pid_out) {
-  int pfd[2];
-  if (pipe(pfd) != 0) return NULL;
-  pid_t pid = fork();
-  if (pid < 0) { close(pfd[0]); close(pfd[1]); return NULL; }
-  if (pid == 0) {
-    close(pfd[1]);
-    (void)dup2(pfd[0], STDIN_FILENO);
-    close(pfd[0]);
-    const char *targv[8];
-    int k = 0;
-    targv[k++] = "tar";
-    if (list_only) targv[k++] = verbose ? "-tvf" : "-tf";
-    else           targv[k++] = verbose ? "-xvf" : "-xf";
-    targv[k++] = "-";
-    if (!list_only && extract_dir && extract_dir[0] != '\0') {
-      targv[k++] = "-C";
-      targv[k++] = extract_dir;
-    }
-    targv[k] = NULL;
-    execvp("tar", (char *const *)targv);
-    _exit(127);
+static uint8_t *nbz_serialize_nbzi(const nbz_tar_entry_meta_t *entries, uint32_t count,
+                                   size_t *raw_len_out, size_t *comp_len_out) {
+  *raw_len_out = 0U; *comp_len_out = 0U;
+  if (!entries || count == 0U) return NULL;
+  size_t cap = (size_t)count * 1200U + 64U;
+  uint8_t *raw = (uint8_t *)malloc(cap);
+  if (!raw) return NULL;
+  size_t op = 0U;
+  for (uint32_t i = 0U; i < count; ++i) {
+    const nbz_tar_entry_meta_t *e = &entries[i];
+    size_t plen = strlen(e->path);
+    size_t llen = strlen(e->linkname);
+    if (op + 64U + plen + llen > cap) { free(raw); return NULL; }
+    op += put_uvarint(raw + op, (uint64_t)e->seq_no);
+    raw[op++] = (uint8_t)e->typeflag;
+    op += put_uvarint(raw + op, (uint64_t)e->mode);
+    op += put_uvarint(raw + op, (uint64_t)e->uid);
+    op += put_uvarint(raw + op, (uint64_t)e->gid);
+    op += put_uvarint(raw + op, (uint64_t)e->mtime);
+    op += put_uvarint(raw + op, e->size);
+    op += put_uvarint(raw + op, e->tar_offset);
+    op += put_uvarint(raw + op, (uint64_t)plen);
+    memcpy(raw + op, e->path, plen); op += plen;
+    op += put_uvarint(raw + op, (uint64_t)llen);
+    memcpy(raw + op, e->linkname, llen); op += llen;
   }
-  close(pfd[0]);
-  *pid_out = pid;
-  return fdopen(pfd[1], "wb");
+  uint8_t *comp = (uint8_t *)malloc(op + 64U);
+  if (!comp) { free(raw); return NULL; }
+  size_t clen = nbz_pack_subplane(raw, op, comp, op + 64U);
+  free(raw);
+  if (clen == 0U) { free(comp); return NULL; }
+  *raw_len_out  = op;
+  *comp_len_out = clen;
+  return comp;
 }
 
-static int nbz_extract_streaming_ex(rainbow_dict_t *dict,
-                                    const char *in_path,
-                                    const char *out_path,
-                                    int num_threads,
-                                    int force_override,
-                                    int tar_mode,
-                                    const char *tar_extract_dir,
-                                    int verbose,
-                                    const char *explicit_db_source,
-                                    int force_random_read) {
-  (void)explicit_db_source;
-  (void)force_random_read;
-  if (tar_mode == 0 && same_file_check(in_path, out_path)) {
-    fprintf(stderr, "[error] input and output paths refer to the same file (`%s`).\n", in_path);
+static int nbz_deserialize_nbzi_safe(const uint8_t *comp, size_t clen, size_t raw_len,
+                                     uint32_t num_entries, nbz_tar_entry_meta_t **entries_out) {
+  *entries_out = NULL;
+  if (num_entries == 0U) return 1;
+  if (!comp || raw_len == 0U || raw_len > 268435456U || num_entries > 4194304U) return 0;
+  uint8_t *raw = (uint8_t *)malloc(raw_len);
+  if (!raw) return 0;
+  size_t cip = 0U;
+  if (!nbz_unpack_subplane_safe(comp, clen, &cip, raw, raw_len) || cip != clen) {
+    free(raw);
+    return 0;
+  }
+  nbz_tar_entry_meta_t *arr = (nbz_tar_entry_meta_t *)calloc(num_entries, sizeof(nbz_tar_entry_meta_t));
+  if (!arr) { free(raw); return 0; }
+  size_t ip = 0U;
+  for (uint32_t i = 0U; i < num_entries; ++i) {
+    uint64_t seq = 0, mode = 0, uid = 0, gid = 0, mt = 0, sz = 0, toff = 0, plen = 0, llen = 0;
+    if (!get_uvarint(raw, raw_len, &ip, &seq) || ip >= raw_len) { free(arr); free(raw); return 0; }
+    arr[i].seq_no   = (uint32_t)seq;
+    arr[i].typeflag = (char)raw[ip++];
+    if (!get_uvarint(raw, raw_len, &ip, &mode) ||
+        !get_uvarint(raw, raw_len, &ip, &uid)  ||
+        !get_uvarint(raw, raw_len, &ip, &gid)  ||
+        !get_uvarint(raw, raw_len, &ip, &mt)   ||
+        !get_uvarint(raw, raw_len, &ip, &sz)   ||
+        !get_uvarint(raw, raw_len, &ip, &toff) ||
+        !get_uvarint(raw, raw_len, &ip, &plen) || plen >= sizeof(arr[i].path) || plen > raw_len - ip) {
+      free(arr); free(raw); return 0;
+    }
+    memcpy(arr[i].path, raw + ip, (size_t)plen);
+    arr[i].path[plen] = '\0';
+    ip += (size_t)plen;
+    if (!get_uvarint(raw, raw_len, &ip, &llen) || llen >= sizeof(arr[i].linkname) || llen > raw_len - ip) {
+      free(arr); free(raw); return 0;
+    }
+    memcpy(arr[i].linkname, raw + ip, (size_t)llen);
+    arr[i].linkname[llen] = '\0';
+    ip += (size_t)llen;
+
+    arr[i].mode       = (uint32_t)mode;
+    arr[i].uid        = (uint32_t)uid;
+    arr[i].gid        = (uint32_t)gid;
+    arr[i].mtime      = (int64_t)mt;
+    arr[i].size       = sz;
+    arr[i].tar_offset = toff;
+  }
+  free(raw);
+  if (ip != raw_len) { free(arr); return 0; }
+  *entries_out = arr;
+  return 1;
+}
+
+typedef struct {
+  FILE              *out_fp;
+  int                is_seekable;
+  off_t              hdr_file_pos;
+  size_t             block_size;
+  int                level;
+  int                ultra_mode;
+  uint32_t           batch_workers;
+  int                is_tar;
+  int                no_meta;
+  uint8_t            hdr_flags;
+  uint64_t           expected_total;
+  uint64_t           total_in_bytes;
+  uint64_t           bytes_written;
+  uint32_t           total_blocks;
+  int                any_cdc_hit;
+  nbz_sha256_ctx_t   stream_sha;
+  nbz_cdc_ring_t     cdc_ring;
+  uint8_t           *cur_slice;
+  size_t             cur_slice_len;
+  nbz_comp_blk_t    *batch;
+  uint32_t           batch_count;
+  int                failed;
+} nbz_stream_encoder_t;
+
+static void nbz_write_nbz3_hdr_buf(uint8_t ghdr[32], uint8_t flags, int level,
+                                   uint64_t orig_total_bytes, uint32_t block_size, uint32_t num_blocks) {
+  memset(ghdr, 0, 32U);
+  write_be32(ghdr + 0U,  NBZ_MAGIC_HDR);
+  ghdr[4] = (uint8_t)NBZ_FORMAT_VERSION;
+  ghdr[5] = flags;
+  ghdr[6] = (uint8_t)level;
+  ghdr[7] = 0U;
+  write_be64(ghdr + 8U,  orig_total_bytes);
+  write_be32(ghdr + 16U, block_size);
+  write_be32(ghdr + 20U, num_blocks);
+  uint8_t hdig[32];
+  nbz_sha256_buf(ghdr, 24U, hdig);
+  memcpy(ghdr + 24U, hdig, 8U);
+}
+
+static int nbz_enc_init(nbz_stream_encoder_t *enc, FILE *out_fp,
+                        size_t block_size, int level, int ultra_mode, int requested_threads,
+                        int is_tar, int no_meta, const nbz_single_meta_t *smeta,
+                        uint64_t expected_total) {
+  memset(enc, 0, sizeof(*enc));
+  enc->out_fp         = out_fp;
+  enc->block_size     = block_size;
+  enc->level          = level;
+  enc->ultra_mode     = ultra_mode;
+  enc->is_tar         = is_tar;
+  enc->no_meta        = no_meta;
+  enc->expected_total = expected_total;
+  nbz_sha256_init(&enc->stream_sha);
+
+  size_t cdc_cap = nbz_default_cdc_ring_bytes();
+  if (!nbz_cdc_ring_init(&enc->cdc_ring, cdc_cap, 1)) return 0;
+
+  enc->batch_workers = nbz_compute_batch_workers(block_size, requested_threads, 0, cdc_cap);
+  if (g_opt_verbose && !g_opt_quiet && requested_threads > 1 &&
+      enc->batch_workers < (uint32_t)requested_threads) {
+    char bs_s[32];
+    format_bytes((uint64_t)block_size, bs_s, sizeof(bs_s));
+    fprintf(stderr, "[neobyter] RAM guard: throttling to %u concurrent %s block worker(s) to prevent OOM.\n",
+            enc->batch_workers, bs_s);
+  }
+
+  enc->batch = (nbz_comp_blk_t *)calloc(enc->batch_workers, sizeof(nbz_comp_blk_t));
+  if (!enc->batch) {
+    nbz_cdc_ring_free(&enc->cdc_ring);
     return 0;
   }
 
-  int in_is_stdin   = (strcmp(in_path, "-") == 0);
-  int out_is_stdout = (out_path && strcmp(out_path, "-") == 0);
-  if (out_is_stdout || tar_mode == 3) g_log_fp = stderr;
-  else if (!g_log_fp) g_log_fp = stdout;
+  enc->hdr_flags = (uint8_t)(NBZ_FLAG_HAS_CHECKSUM | NBZ_FLAG_HAS_CDC |
+                             (is_tar     ? NBZ_FLAG_IS_TAR      : 0U) |
+                             (ultra_mode ? NBZ_FLAG_ULTRA_MODE  : 0U) |
+                             (no_meta    ? NBZ_FLAG_NO_METADATA : 0U));
 
-  FILE *in_fp = in_is_stdin ? stdin : fopen(in_path, "rb");
-  if (!in_fp) { perror("fopen input"); return 0; }
-
-  uint64_t archive_fsize = 0ULL;
-  struct stat st_in;
-  if (!in_is_stdin && fstat(fileno(in_fp), &st_in) == 0 && S_ISREG(st_in.st_mode)) {
-    archive_fsize = (uint64_t)st_in.st_size;
+  off_t pos = ftello(out_fp);
+  if (pos >= 0 && fseeko(out_fp, pos, SEEK_SET) == 0) {
+    enc->is_seekable  = 1;
+    enc->hdr_file_pos = pos;
   }
 
-  uint8_t ghdr[20] = {0};
-  size_t got = fread_full(ghdr, 20, in_fp);
-  int is_nbz3 = (got == 20 && memcmp(ghdr, "NBZ3", 4) == 0);
+  /* Write streaming NBZ3 header immediately (UINT64_MAX/0xFFFFFFFFU until finalized) */
+  uint8_t ghdr[32];
+  nbz_write_nbz3_hdr_buf(ghdr, enc->hdr_flags, level, UINT64_MAX, (uint32_t)block_size, 0xFFFFFFFFU);
+  if (!fwrite_full(ghdr, 32U, out_fp)) {
+    free(enc->batch);
+    nbz_cdc_ring_free(&enc->cdc_ring);
+    return 0;
+  }
+  enc->bytes_written += 32ULL;
 
-  if (!is_nbz3) {
-    if (!in_is_stdin) fclose(in_fp);
-    uint32_t max_p = expected_max_passes_for_size(archive_fsize);
-    fprintf(stderr, "[neobyter x] warning: `%s` lacks a standard .nbz header; probing up to %u expected passes for a %" PRIu64 "-byte file...\n",
-            in_path, max_p, archive_fsize);
-    fprintf(stderr, "[neobyter x] stopped at pass 1/%u (expected pass limit for %" PRIu64 "-byte file): `%s` is not a valid .nbz file.\n",
-            max_p, archive_fsize, in_path);
+  if (!is_tar && !no_meta && smeta && smeta->present) {
+    size_t nlen = strlen(smeta->name);
+    if (nlen > 255U) nlen = 255U;
+    uint32_t mlen = (uint32_t)(22U + nlen);
+    uint8_t mframe[320];
+    write_be32(mframe + 0U, NBZ_MAGIC_META);
+    write_be32(mframe + 4U, mlen);
+    write_be32(mframe + 8U, smeta->mode);
+    write_be32(mframe + 12U, smeta->uid);
+    write_be32(mframe + 16U, smeta->gid);
+    write_be64(mframe + 20U, (uint64_t)smeta->mtime);
+    write_be16(mframe + 28U, (uint16_t)nlen);
+    memcpy(mframe + 30U, smeta->name, nlen);
+    uint8_t mdig[32];
+    nbz_sha256_buf(mframe, 8U + mlen, mdig);
+    memcpy(mframe + 8U + mlen, mdig, 8U);
+    if (!fwrite_full(mframe, 16U + mlen, out_fp)) {
+      free(enc->batch);
+      nbz_cdc_ring_free(&enc->cdc_ring);
+      return 0;
+    }
+    enc->bytes_written += 16ULL + mlen;
+  }
+  return 1;
+}
+
+static void nbz_enc_free_batch_items(nbz_stream_encoder_t *enc) {
+  if (!enc->batch) return;
+  for (uint32_t i = 0U; i < enc->batch_count; ++i) {
+    free(enc->batch[i].raw_slice);   enc->batch[i].raw_slice   = NULL;
+    free(enc->batch[i].canon_buf);   enc->batch[i].canon_buf   = NULL;
+    free(enc->batch[i].cdc_rcp_pkt); enc->batch[i].cdc_rcp_pkt = NULL;
+    free(enc->batch[i].comp_buf);    enc->batch[i].comp_buf    = NULL;
+  }
+  enc->batch_count = 0U;
+}
+
+static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
+  if (enc->failed) return 0;
+  if (enc->batch_count == 0U) return 1;
+
+  nbz_comp_batch_pool_t pool;
+  memset(&pool, 0, sizeof(pool));
+  pool.blocks     = enc->batch;
+  pool.count      = enc->batch_count;
+  pool.level      = enc->level;
+  pool.ultra_mode = enc->ultra_mode;
+
+  uint32_t nw = (enc->batch_workers < enc->batch_count) ? enc->batch_workers : enc->batch_count;
+  if (nw <= 1U) {
+    nbz_comp_batch_worker_fn(&pool);
+  } else {
+    pthread_t *tids = (pthread_t *)calloc(nw, sizeof(pthread_t));
+    if (!tids) {
+      enc->failed = 1;
+      nbz_enc_free_batch_items(enc);
+      return 0;
+    }
+    for (uint32_t t = 0U; t < nw; ++t) pthread_create(&tids[t], NULL, nbz_comp_batch_worker_fn, &pool);
+    for (uint32_t t = 0U; t < nw; ++t) pthread_join(tids[t], NULL);
+    free(tids);
+  }
+
+  for (uint32_t i = 0U; i < enc->batch_count; ++i) {
+    nbz_comp_blk_t *blk = &enc->batch[i];
+    if (!blk->ok) {
+      enc->failed = 1;
+      nbz_enc_free_batch_items(enc);
+      return 0;
+    }
+    size_t enc_orig_len = (blk->blk_flags & NBZ_BLK_FLAG_CDC) ? blk->canon_len : blk->raw_slice_len;
+    uint8_t bhdr[36];
+    write_be32(bhdr + 0U,  NBZ_MAGIC_BLK3);
+    write_be32(bhdr + 4U,  blk->block_idx);
+    write_be32(bhdr + 8U,  (uint32_t)enc_orig_len);
+    write_be32(bhdr + 12U, (uint32_t)blk->comp_len);
+    write_be16(bhdr + 16U, blk->rounds);
+    bhdr[18] = blk->top_codec;
+    bhdr[19] = blk->blk_flags;
+    memcpy(bhdr + 20U, blk->sha256_16, 16U);
+
+    if (!fwrite_full(bhdr, 36U, enc->out_fp)) {
+      enc->failed = 1;
+      nbz_enc_free_batch_items(enc);
+      return 0;
+    }
+    enc->bytes_written += 36ULL;
+
+    if (blk->blk_flags & NBZ_BLK_FLAG_CDC) {
+      uint8_t csub[12];
+      uint8_t rdig[32];
+      nbz_sha256_buf(blk->cdc_rcp_pkt, blk->cdc_rcp_len, rdig);
+      write_be32(csub + 0U, (uint32_t)blk->raw_slice_len);
+      write_be32(csub + 4U, (uint32_t)blk->cdc_rcp_len);
+      memcpy(csub + 8U, rdig, 4U);
+      if (!fwrite_full(csub, 12U, enc->out_fp) ||
+          !fwrite_full(blk->cdc_rcp_pkt, blk->cdc_rcp_len, enc->out_fp)) {
+        enc->failed = 1;
+        nbz_enc_free_batch_items(enc);
+        return 0;
+      }
+      enc->bytes_written += 12ULL + (uint64_t)blk->cdc_rcp_len;
+    }
+
+    if (blk->comp_len > 0U && !fwrite_full(blk->comp_buf, blk->comp_len, enc->out_fp)) {
+      enc->failed = 1;
+      nbz_enc_free_batch_items(enc);
+      return 0;
+    }
+    enc->bytes_written += (uint64_t)blk->comp_len;
+
+    if (g_opt_verbose && !g_opt_quiet) {
+      char r_s[32], c_s[32];
+      format_bytes((uint64_t)blk->raw_slice_len, r_s, sizeof(r_s));
+      format_bytes((uint64_t)blk->comp_len + ((blk->blk_flags & NBZ_BLK_FLAG_CDC) ? (12ULL + blk->cdc_rcp_len) : 0ULL),
+                   c_s, sizeof(c_s));
+      double bpct = (blk->raw_slice_len > 0U)
+                    ? (100.0 * (double)blk->comp_len / (double)blk->raw_slice_len)
+                    : 100.0;
+      fprintf(stderr, "\r\033[2K  [block %-4u] %s -> %s (%.1f%%) | rounds=%u | codec=%s%s\n",
+              blk->block_idx, r_s, c_s, bpct, blk->rounds,
+              (blk->rounds == 0U) ? "raw-stored" : nbz_codec_name(blk->top_codec),
+              (blk->blk_flags & NBZ_BLK_FLAG_CDC) ? "+cdc" : "");
+    }
+
+    free(blk->cdc_rcp_pkt); blk->cdc_rcp_pkt = NULL;
+    free(blk->comp_buf);    blk->comp_buf    = NULL;
+  }
+
+  enc->batch_count = 0U;
+  nbz_print_stream_progress(enc->ultra_mode ? "compressing (ultra)" : "compressing (sha256)",
+                            enc->total_in_bytes, enc->expected_total,
+                            enc->bytes_written, enc->total_blocks);
+  return 1;
+}
+
+static int nbz_enc_stage_current_slice(nbz_stream_encoder_t *enc) {
+  if (enc->cur_slice_len == 0U) return 1;
+
+  nbz_comp_blk_t *blk = &enc->batch[enc->batch_count];
+  memset(blk, 0, sizeof(*blk));
+  blk->block_idx     = enc->total_blocks++;
+  blk->raw_slice     = enc->cur_slice;
+  blk->raw_slice_len = enc->cur_slice_len;
+  enc->cur_slice     = NULL;
+  enc->cur_slice_len = 0U;
+
+  uint8_t *canon = NULL, *rcp = NULL;
+  size_t canon_len = 0U, rcp_len = 0U;
+  if (nbz_cdc_dedup_slice(&enc->cdc_ring, blk->raw_slice, blk->raw_slice_len,
+                          &canon, &canon_len, &rcp, &rcp_len)) {
+    /* Free raw_slice right now since canon replaces it before worker compression! */
+    free(blk->raw_slice);
+    blk->raw_slice   = NULL;
+    blk->canon_buf   = canon;
+    blk->canon_len   = canon_len;
+    blk->cdc_rcp_pkt = rcp;
+    blk->cdc_rcp_len = rcp_len;
+    blk->blk_flags   = NBZ_BLK_FLAG_CDC;
+    enc->any_cdc_hit = 1;
+  }
+
+  enc->batch_count++;
+  if (enc->batch_count >= enc->batch_workers) {
+    return nbz_enc_flush_batch(enc);
+  }
+  return 1;
+}
+
+static int nbz_enc_write(nbz_stream_encoder_t *enc, const void *data, size_t len) {
+  if (enc->failed) return 0;
+  if (len == 0U) return 1;
+  const uint8_t *src = (const uint8_t *)data;
+  nbz_sha256_update(&enc->stream_sha, src, len);
+  enc->total_in_bytes += (uint64_t)len;
+
+  size_t off = 0U;
+  while (off < len) {
+    if (!enc->cur_slice) {
+      enc->cur_slice = (uint8_t *)malloc(enc->block_size);
+      if (!enc->cur_slice) { enc->failed = 1; return 0; }
+      enc->cur_slice_len = 0U;
+    }
+    size_t space = enc->block_size - enc->cur_slice_len;
+    size_t take  = (len - off < space) ? (len - off) : space;
+    memcpy(enc->cur_slice + enc->cur_slice_len, src + off, take);
+    enc->cur_slice_len += take;
+    off += take;
+
+    if (enc->cur_slice_len == enc->block_size) {
+      /* Cut slice at the last natural Gear CDC boundary so chunks never Tear across blocks! */
+      size_t cut = 0U;
+      while (cut < enc->cur_slice_len) {
+        size_t cl = nbz_cdc_next_chunk_len(enc->cur_slice + cut, enc->cur_slice_len - cut);
+        if (cut + cl == enc->cur_slice_len && cut >= (enc->block_size / 2U)) break;
+        cut += cl;
+      }
+      if (cut > 0U && cut < enc->cur_slice_len) {
+        size_t rem_tail = enc->cur_slice_len - cut;
+        uint8_t *next_sl = (uint8_t *)malloc(enc->block_size);
+        if (next_sl) {
+          memcpy(next_sl, enc->cur_slice + cut, rem_tail);
+          enc->cur_slice_len = cut;
+          if (!nbz_enc_stage_current_slice(enc)) { free(next_sl); return 0; }
+          enc->cur_slice     = next_sl;
+          enc->cur_slice_len = rem_tail;
+          continue;
+        }
+      }
+      if (!nbz_enc_stage_current_slice(enc)) return 0;
+    }
+  }
+  return 1;
+}
+
+static void nbz_enc_abort(nbz_stream_encoder_t *enc) {
+  free(enc->cur_slice); enc->cur_slice = NULL;
+  nbz_enc_free_batch_items(enc);
+  free(enc->batch); enc->batch = NULL;
+  nbz_cdc_ring_free(&enc->cdc_ring);
+}
+
+static int nbz_enc_finish(nbz_stream_encoder_t *enc,
+                          const nbz_tar_entry_meta_t *tar_idx, uint32_t tar_idx_cnt,
+                          uint64_t *bytes_written_out) {
+  if (enc->cur_slice_len > 0U) {
+    if (!nbz_enc_stage_current_slice(enc)) { nbz_enc_abort(enc); return 0; }
+  } else {
+    free(enc->cur_slice); enc->cur_slice = NULL;
+  }
+  if (!nbz_enc_flush_batch(enc)) { nbz_enc_abort(enc); return 0; }
+
+  if (enc->is_tar && tar_idx && tar_idx_cnt > 0U) {
+    size_t idx_raw_len = 0U, idx_comp_len = 0U;
+    uint8_t *idx_comp = nbz_serialize_nbzi(tar_idx, tar_idx_cnt, &idx_raw_len, &idx_comp_len);
+    if (idx_comp) {
+      uint8_t ihdr[32];
+      write_be32(ihdr + 0U,  NBZ_MAGIC_NBZI);
+      write_be32(ihdr + 4U,  (uint32_t)idx_comp_len);
+      write_be32(ihdr + 8U,  (uint32_t)idx_raw_len);
+      write_be32(ihdr + 12U, tar_idx_cnt);
+      uint8_t idig[32];
+      nbz_sha256_buf(idx_comp, idx_comp_len, idig);
+      memcpy(ihdr + 16U, idig, 16U);
+      int ok = fwrite_full(ihdr, 32U, enc->out_fp) && fwrite_full(idx_comp, idx_comp_len, enc->out_fp);
+      free(idx_comp);
+      if (!ok) { nbz_enc_abort(enc); return 0; }
+      enc->bytes_written += 32ULL + (uint64_t)idx_comp_len;
+    }
+  }
+
+  uint8_t sdig[32];
+  nbz_sha256_final(&enc->stream_sha, sdig);
+  uint8_t endf[24];
+  write_be32(endf + 0U, NBZ_MAGIC_END3);
+  write_be32(endf + 4U, enc->total_blocks);
+  write_be64(endf + 8U, enc->total_in_bytes);
+  memcpy(endf + 16U, sdig, 8U);
+  if (!fwrite_full(endf, 24U, enc->out_fp)) { nbz_enc_abort(enc); return 0; }
+  enc->bytes_written += 24ULL;
+
+  /* Patch exact finalized orig_total_bytes & num_blocks into 32-byte NBZ3 header on seekable files */
+  if (enc->is_seekable) {
+    if (fseeko(enc->out_fp, enc->hdr_file_pos, SEEK_SET) == 0) {
+      uint8_t ghdr[32];
+      nbz_write_nbz3_hdr_buf(ghdr, enc->hdr_flags, enc->level,
+                             enc->total_in_bytes, (uint32_t)enc->block_size, enc->total_blocks);
+      (void)fwrite_full(ghdr, 32U, enc->out_fp);
+      (void)fseeko(enc->out_fp, 0, SEEK_END);
+    }
+  }
+
+  if (!g_opt_quiet && isatty(STDERR_FILENO)) {
+    char in_s[32], out_s[32];
+    format_bytes(enc->total_in_bytes, in_s,  sizeof(in_s));
+    format_bytes(enc->bytes_written,  out_s, sizeof(out_s));
+    double pct = (enc->total_in_bytes > 0ULL)
+                 ? (100.0 * (double)enc->bytes_written / (double)enc->total_in_bytes)
+                 : 100.0;
+    fprintf(stderr, "\r\033[2K[100.0%%] done | %s -> %s (%.2f%%)%s\n",
+            in_s, out_s, pct, enc->any_cdc_hit ? " [CDC dedup active]" : "");
+  }
+
+  if (bytes_written_out) *bytes_written_out = enc->bytes_written;
+  nbz_enc_abort(enc);
+  return 1;
+}
+
+/* ---------------- Parallel Bounded-Memory Streaming NBZ3 Decoder ---------------- */
+
+typedef struct {
+  uint32_t  block_idx;
+  uint32_t  canon_orig_len;
+  uint32_t  raw_slice_len;
+  uint32_t  comp_len;
+  uint16_t  rounds;
+  uint8_t   top_codec;
+  uint8_t   blk_flags;
+  uint8_t   sha256_16[16];
+  uint8_t  *cdc_rcp_pkt;
+  uint32_t  cdc_rcp_len;
+  uint8_t  *comp_buf;
+  uint8_t  *dec_canon_buf;
+  int       verify_checksum;
+  int       ok;
+} nbz_dec_blk_t;
+
+typedef struct {
+  nbz_dec_blk_t    *blocks;
+  uint32_t          count;
+  volatile uint32_t next_idx;
+  volatile int      any_failed;
+} nbz_dec_batch_pool_t;
+
+static void *nbz_dec_batch_worker_fn(void *arg) {
+  nbz_dec_batch_pool_t *pool = (nbz_dec_batch_pool_t *)arg;
+  for (;;) {
+    if (g_abort_signal || pool->any_failed) break;
+    uint32_t idx = __sync_fetch_and_add(&pool->next_idx, 1U);
+    if (idx >= pool->count) break;
+
+    nbz_dec_blk_t *blk = &pool->blocks[idx];
+    uint8_t *dec = nbz_decompress_block_multiround_safe(
+      blk->comp_buf, blk->comp_len, blk->canon_orig_len, blk->rounds);
+    free(blk->comp_buf);
+    blk->comp_buf = NULL;
+    if (!dec) {
+      blk->ok = 0;
+      pool->any_failed = 1;
+      break;
+    }
+    if (blk->verify_checksum) {
+      uint8_t dig[32];
+      nbz_sha256_buf(dec, blk->canon_orig_len, dig);
+      if (memcmp(dig, blk->sha256_16, 16U) != 0) {
+        free(dec);
+        blk->ok = 0;
+        pool->any_failed = 1;
+        break;
+      }
+    }
+    blk->dec_canon_buf = dec;
+    blk->ok = 1;
+  }
+  return NULL;
+}
+
+typedef struct {
+  uint8_t               flags;
+  uint8_t               level;
+  uint64_t              orig_total_bytes;
+  uint32_t              block_size;
+  uint32_t              num_blocks;
+  nbz_single_meta_t     smeta;
+  nbz_tar_entry_meta_t *tar_index;
+  uint32_t              tar_index_cnt;
+  nbz_dec_blk_t        *blk_meta_list; /* Populated only when decode_payload == 0 (-l -v) */
+} nbz_archive_info_t;
+
+static void nbz_free_archive_info(nbz_archive_info_t *info) {
+  if (!info) return;
+  free(info->tar_index);     info->tar_index     = NULL;
+  free(info->blk_meta_list); info->blk_meta_list = NULL;
+}
+
+typedef int (*nbz_stream_sink_fn)(const uint8_t *data, size_t len, void *ctx);
+
+static void nbz_free_dec_batch(nbz_dec_blk_t *batch, uint32_t cnt) {
+  if (!batch) return;
+  for (uint32_t i = 0U; i < cnt; ++i) {
+    free(batch[i].cdc_rcp_pkt);   batch[i].cdc_rcp_pkt   = NULL;
+    free(batch[i].comp_buf);      batch[i].comp_buf      = NULL;
+    free(batch[i].dec_canon_buf); batch[i].dec_canon_buf = NULL;
+  }
+}
+
+static int nbz_flush_dec_batch(nbz_dec_blk_t *batch, uint32_t cnt, uint32_t nw,
+                               int archive_has_cdc, nbz_cdc_ring_t *cdc_ring,
+                               nbz_sha256_ctx_t *stream_sha, uint64_t *decoded_bytes_io,
+                               nbz_stream_sink_fn sink_cb, void *sink_ctx,
+                               const char *in_label) {
+  if (cnt == 0U) return 1;
+  nbz_dec_batch_pool_t dpool;
+  memset(&dpool, 0, sizeof(dpool));
+  dpool.blocks = batch;
+  dpool.count  = cnt;
+
+  uint32_t use_w = (nw < cnt) ? nw : cnt;
+  if (use_w <= 1U) {
+    nbz_dec_batch_worker_fn(&dpool);
+  } else {
+    pthread_t *tids = (pthread_t *)calloc(use_w, sizeof(pthread_t));
+    if (!tids) return 0;
+    for (uint32_t t = 0U; t < use_w; ++t) pthread_create(&tids[t], NULL, nbz_dec_batch_worker_fn, &dpool);
+    for (uint32_t t = 0U; t < use_w; ++t) pthread_join(tids[t], NULL);
+    free(tids);
+  }
+
+  for (uint32_t i = 0U; i < cnt; ++i) {
+    nbz_dec_blk_t *blk = &batch[i];
+    if (!blk->ok || !blk->dec_canon_buf) {
+      if (g_opt_quiet < 2) {
+        fprintf(stderr, "[neobyter] error: block %u decompression or SHA-256 checksum failed in '%s'.\n",
+                blk->block_idx, in_label);
+      }
+      return 0;
+    }
+
+    uint8_t *restored = NULL;
+    const uint8_t *emit_ptr = blk->dec_canon_buf;
+    size_t emit_len = blk->canon_orig_len;
+
+    if (blk->blk_flags & NBZ_BLK_FLAG_CDC) {
+      restored = nbz_cdc_restore_slice_safe(cdc_ring, blk->dec_canon_buf, blk->canon_orig_len,
+                                            blk->cdc_rcp_pkt, blk->cdc_rcp_len, blk->raw_slice_len);
+      free(blk->dec_canon_buf); blk->dec_canon_buf = NULL;
+      free(blk->cdc_rcp_pkt);   blk->cdc_rcp_pkt   = NULL;
+      if (!restored) {
+        fprintf(stderr, "[neobyter] error: corrupted CDC recipe in block %u of '%s'.\n",
+                blk->block_idx, in_label);
+        return 0;
+      }
+      emit_ptr = restored;
+      emit_len = blk->raw_slice_len;
+    } else if (archive_has_cdc && emit_len > 0U) {
+      nbz_cdc_ring_ingest_span(cdc_ring, emit_ptr, emit_len);
+    }
+
+    if (emit_len > 0U) {
+      nbz_sha256_update(stream_sha, emit_ptr, emit_len);
+      *decoded_bytes_io += (uint64_t)emit_len;
+      if (sink_cb && !sink_cb(emit_ptr, emit_len, sink_ctx)) {
+        free(restored);
+        free(blk->dec_canon_buf); blk->dec_canon_buf = NULL;
+        return 0;
+      }
+    }
+
+    free(restored);
+    free(blk->dec_canon_buf); blk->dec_canon_buf = NULL;
+  }
+  return 1;
+}
+
+static int nbz_stream_decode_nbz3_ex(FILE *in_fp, const char *in_label,
+                                     const uint8_t *opt_pre_hdr32,
+                                     int decode_payload, int verify_checksum,
+                                     int requested_threads,
+                                     nbz_stream_sink_fn sink_cb, void *sink_ctx,
+                                     nbz_archive_info_t *info_out) {
+  memset(info_out, 0, sizeof(*info_out));
+  uint8_t ghdr[32];
+  if (opt_pre_hdr32) {
+    memcpy(ghdr, opt_pre_hdr32, 32U);
+  } else if (fread_full(ghdr, 32U, in_fp) != 32U) {
+    if (g_opt_quiet < 2) {
+      fprintf(stderr, "[neobyter] error: '%s' is empty or truncated (< 32-byte NBZ3 header).\n", in_label);
+    }
+    return 0;
+  }
+  if (read_be32(ghdr) != NBZ_MAGIC_HDR || ghdr[4] != NBZ_FORMAT_VERSION) {
+    fprintf(stderr, "[neobyter] error: '%s' is not a valid NBZ3 v%u archive.\n", in_label, NBZ_FORMAT_VERSION);
+    return 0;
+  }
+  uint8_t hdig[32];
+  nbz_sha256_buf(ghdr, 24U, hdig);
+  if (memcmp(hdig, ghdr + 24U, 8U) != 0) {
+    fprintf(stderr, "[neobyter] error: '%s' has a corrupted NBZ3 header checksum.\n", in_label);
     return 0;
   }
 
-  uint64_t expected_total_bytes = 0ULL;
-  uint32_t raw_bsz = 0, raw_p32 = 0;
-  memcpy(&expected_total_bytes, ghdr + 4, 8);
-  memcpy(&raw_bsz, ghdr + 12, 4);
-  memcpy(&raw_p32, ghdr + 16, 4);
-  uint32_t expected_max_passes = raw_p32 & 0xFFFFU;
-  uint32_t hdr_block_sz = raw_bsz & 0x03FFFFFFU;
-  if (hdr_block_sz == 0U) hdr_block_sz = DEFAULT_BLOCK_SIZE;
+  info_out->flags            = ghdr[5];
+  info_out->level            = ghdr[6];
+  info_out->orig_total_bytes = read_be64(ghdr + 8U);
+  info_out->block_size       = read_be32(ghdr + 16U);
+  info_out->num_blocks       = read_be32(ghdr + 20U);
 
-  const char *ext_disp_name = in_is_stdin ? "<stdin>" : in_path;
-  if (tar_mode != 3) {
-    reset_live_progress_ex(ext_disp_name, expected_total_bytes, (archive_fsize > 0ULL) ? archive_fsize : expected_total_bytes);
+  int hdr_streamed = (info_out->orig_total_bytes == UINT64_MAX && info_out->num_blocks == 0xFFFFFFFFU) ? 1 : 0;
+  if (info_out->block_size < 1024U || info_out->block_size > NBZ_MAX_BLOCK_SIZE ||
+      (!hdr_streamed && info_out->num_blocks > (1U << 24U))) {
+    fprintf(stderr, "[neobyter] error: '%s' header parameters out of valid range.\n", in_label);
+    return 0;
   }
 
-  char resolved_file_out[1024];
-  resolved_file_out[0] = '\0';
-  const char *effective_tar_dir = tar_extract_dir;
-  if (out_path && is_dir_path(out_path)) {
-    if (!effective_tar_dir) effective_tar_dir = out_path;
-    const char *base = strrchr(in_path, '/');
-    base = base ? (base + 1) : in_path;
-    char stem[512];
-    snprintf(stem, sizeof(stem), "%s", base);
-    size_t sl = strlen(stem);
-    if (sl > 8U && strcmp(stem + sl - 8U, ".tar.nbz") == 0) stem[sl - 8U] = '\0';
-    else if (sl > 4U && strcmp(stem + sl - 4U, ".nbz") == 0) stem[sl - 4U] = '\0';
-    else snprintf(stem, sizeof(stem), "extracted_output.bin");
-    snprintf(resolved_file_out, sizeof(resolved_file_out), "%s/%s", out_path, stem);
-  } else if (out_path) {
-    snprintf(resolved_file_out, sizeof(resolved_file_out), "%s", out_path);
+  int archive_has_cdc = ((info_out->flags & NBZ_FLAG_HAS_CDC) != 0U) ? 1 : 0;
+  nbz_cdc_ring_t cdc_ring;
+  memset(&cdc_ring, 0, sizeof(cdc_ring));
+  size_t cdc_cap = 0U;
+  if (decode_payload && archive_has_cdc) {
+    /* Decoder uses 32 MiB max ring cap so any archive created on any machine decodes cleanly */
+    cdc_cap = 32U * 1024U * 1024U;
+    if (!nbz_cdc_ring_init(&cdc_ring, cdc_cap, 0)) return 0;
   }
 
-  FILE *out_fp = NULL;
-  pid_t tar_pid = -1;
-  int using_tar_pipe = 0;
-
-  if (tar_mode == 3) {
-    out_fp = spawn_tar_consumer_pipe(NULL, 1, verbose, &tar_pid);
-    using_tar_pipe = (out_fp != NULL);
-  } else if (tar_mode == 1) {
-    out_fp = spawn_tar_consumer_pipe(effective_tar_dir, 0, verbose, &tar_pid);
-    using_tar_pipe = (out_fp != NULL);
-  } else if (out_path && !is_dir_path(out_path)) {
-    out_fp = out_is_stdout ? stdout : fopen(out_path, "wb");
-    if (!out_fp) perror("fopen output");
+  uint32_t batch_workers = decode_payload
+                           ? nbz_compute_batch_workers(info_out->block_size, requested_threads, 1, cdc_cap)
+                           : 1U;
+  nbz_dec_blk_t *batch = decode_payload
+                         ? (nbz_dec_blk_t *)calloc(batch_workers, sizeof(nbz_dec_blk_t))
+                         : NULL;
+  if (decode_payload && !batch) {
+    nbz_cdc_ring_free(&cdc_ring);
+    return 0;
   }
 
-  int num_cores = (int)sysconf(_SC_NPROCESSORS_ONLN);
-  if (num_cores < 1) num_cores = 4;
+  uint32_t batch_cnt = 0U;
+  uint32_t meta_cap  = 0U;
+  uint32_t blocks_seen = 0U;
+  uint64_t decoded_bytes = 0ULL;
+  uint64_t listed_bytes  = 0ULL;
+  int      saw_end3 = 0;
+  uint8_t  end_sha8[8] = {0};
+  nbz_sha256_ctx_t stream_sha;
+  nbz_sha256_init(&stream_sha);
 
-  /* cap concurrent extraction threads on large blocks (>= 16 MB) to prevent oom during decompression */
-  int ext_threads = num_threads;
-  if (hdr_block_sz >= 32U * 1024U * 1024U && ext_threads > 2) ext_threads = 2;
-  else if (hdr_block_sz >= 16U * 1024U * 1024U && ext_threads > 4) ext_threads = 4;
-  if (ext_threads < 1) ext_threads = 1;
-
-  pthread_t *threads  = (pthread_t *)calloc((size_t)ext_threads, sizeof(pthread_t));
-  block_task_t *tasks = (block_task_t *)calloc((size_t)ext_threads, sizeof(block_task_t));
-
-  uint64_t total_restored  = 0ULL;
-  uint64_t total_comp_read = 20ULL;
-  uint32_t block_counter   = 0U;
-  int all_ok = 1;
-  int broken_pipe_ok = 0;
-
-  while (all_ok && !broken_pipe_ok) {
-    int active = 0;
-    for (int t = 0; t < ext_threads; ++t) {
-      uint8_t bhdr[12];
-      size_t hr = fread_full(bhdr, 12U, in_fp);
-      if (hr == 0) break;
-      if (hr != 12U) { all_ok = 0; break; }
-      uint32_t passes = 0, orig_l = 0, comp_l = 0;
-      memcpy(&passes, bhdr,     4);
-      memcpy(&orig_l, bhdr + 4, 4);
-      memcpy(&comp_l, bhdr + 8, 4);
-
-      if (orig_l == 0 && comp_l == 0 && passes == 0 && expected_total_bytes == 0) {
-        tasks[t].dict                = dict;
-        tasks[t].cpu_core            = t % num_cores;
-        tasks[t].is_compress         = 0;
-        tasks[t].force_override      = force_override;
-        tasks[t].expected_max_passes = expected_max_passes;
-        tasks[t].block_index         = block_counter++;
-        tasks[t].in_buf              = NULL;
-        tasks[t].in_len              = 0;
-        tasks[t].orig_block_len      = 0;
-        tasks[t].passes_applied      = 0;
-        tasks[t].out_buf             = NULL;
-        tasks[t].out_len             = 0;
-        tasks[t].status_ok           = 0;
-        pthread_create(&threads[t], NULL, block_worker_thread, &tasks[t]);
-        active++;
-        break;
-      }
-
-      if (comp_l == 0 || comp_l > MAX_SAFE_BLOCK_SIZE || orig_l > MAX_SAFE_BLOCK_SIZE) {
-        all_ok = 0;
-        break;
-      }
-      uint8_t *comp_buf = (uint8_t *)malloc(comp_l);
-      if (!comp_buf || fread_full(comp_buf, comp_l, in_fp) != comp_l) {
-        free(comp_buf);
-        all_ok = 0;
-        break;
-      }
-      tasks[t].dict                = dict;
-      tasks[t].cpu_core            = t % num_cores;
-      tasks[t].is_compress         = 0;
-      tasks[t].force_override      = force_override;
-      tasks[t].expected_max_passes = (passes > expected_max_passes) ? passes : expected_max_passes;
-      tasks[t].block_index         = block_counter++;
-      tasks[t].in_buf              = comp_buf;
-      tasks[t].in_len              = comp_l;
-      tasks[t].orig_block_len      = orig_l;
-      tasks[t].passes_applied      = passes;
-      tasks[t].out_buf             = NULL;
-      tasks[t].out_len             = 0;
-      tasks[t].status_ok           = 0;
-      pthread_create(&threads[t], NULL, block_worker_thread, &tasks[t]);
-      active++;
+  while (!saw_end3) {
+    uint8_t tag_buf[4];
+    if (fread_full(tag_buf, 4U, in_fp) != 4U) {
+      fprintf(stderr, "[neobyter] error: unexpected EOF in '%s' (missing END3 trailer — archive is truncated).\n", in_label);
+      goto fail_clean;
     }
+    uint32_t tag = read_be32(tag_buf);
 
-    if (active == 0) break;
+    if (tag == NBZ_MAGIC_META) {
+      uint8_t ml_b[4];
+      if (fread_full(ml_b, 4U, in_fp) != 4U) goto trunc_err;
+      uint32_t mlen = read_be32(ml_b);
+      if (mlen < 22U || mlen > 300U) goto corrupt_err;
+      uint8_t mframe[320];
+      write_be32(mframe, tag);
+      write_be32(mframe + 4U, mlen);
+      if (fread_full(mframe + 8U, mlen + 8U, in_fp) != mlen + 8U) goto trunc_err;
+      uint8_t mdig[32];
+      nbz_sha256_buf(mframe, 8U + mlen, mdig);
+      if (verify_checksum && memcmp(mdig, mframe + 8U + mlen, 8U) != 0) goto corrupt_err;
+      uint16_t nlen = read_be16(mframe + 28U);
+      if (22U + (uint32_t)nlen != mlen) goto corrupt_err;
+      info_out->smeta.mode  = read_be32(mframe + 8U);
+      info_out->smeta.uid   = read_be32(mframe + 12U);
+      info_out->smeta.gid   = read_be32(mframe + 16U);
+      info_out->smeta.mtime = (int64_t)read_be64(mframe + 20U);
+      memcpy(info_out->smeta.name, mframe + 30U, nlen);
+      info_out->smeta.name[nlen] = '\0';
+      info_out->smeta.present = 1;
+    } else if (tag == NBZ_MAGIC_BLK3) {
+      uint8_t rest[32];
+      if (fread_full(rest, 32U, in_fp) != 32U) goto trunc_err;
+      uint32_t bidx   = read_be32(rest + 0U);
+      uint32_t olen   = read_be32(rest + 4U);
+      uint32_t clen   = read_be32(rest + 8U);
+      uint16_t rounds = read_be16(rest + 12U);
+      uint8_t  tcodec = rest[14];
+      uint8_t  bflags = rest[15];
+      if (bidx != blocks_seen || (!hdr_streamed && bidx >= info_out->num_blocks) ||
+          olen > info_out->block_size || clen > info_out->block_size + 4096U) {
+        goto corrupt_err;
+      }
 
-    for (int t = 0; t < active; ++t) {
-      pthread_join(threads[t], NULL);
-      free(tasks[t].in_buf);
-      if (!tasks[t].status_ok) {
-        fprintf(stderr, "\n[error] failed to decompress block %u (passes=%u, comp_len=%zu, orig_len=%zu).\n",
-                tasks[t].block_index, tasks[t].passes_applied, tasks[t].in_len, tasks[t].orig_block_len);
-        all_ok = 0;
+      uint32_t raw_slen = olen;
+      uint32_t rcp_len  = 0U;
+      uint8_t *rcp_pkt  = NULL;
+      if (bflags & NBZ_BLK_FLAG_CDC) {
+        if (!archive_has_cdc) goto corrupt_err;
+        uint8_t csub[12];
+        if (fread_full(csub, 12U, in_fp) != 12U) goto trunc_err;
+        raw_slen = read_be32(csub + 0U);
+        rcp_len  = read_be32(csub + 4U);
+        if (raw_slen > info_out->block_size || rcp_len == 0U || rcp_len > info_out->block_size) {
+          goto corrupt_err;
+        }
+        if (decode_payload) {
+          rcp_pkt = (uint8_t *)malloc(rcp_len);
+          if (!rcp_pkt) goto trunc_err;
+          if (fread_full(rcp_pkt, rcp_len, in_fp) != rcp_len) { free(rcp_pkt); goto trunc_err; }
+          if (verify_checksum) {
+            uint8_t rdig[32];
+            nbz_sha256_buf(rcp_pkt, rcp_len, rdig);
+            if (memcmp(rdig, csub + 8U, 4U) != 0) { free(rcp_pkt); goto corrupt_err; }
+          }
+        } else {
+          if (!fskip_bytes(in_fp, rcp_len)) goto trunc_err;
+        }
+      }
+
+      if (decode_payload) {
+        nbz_dec_blk_t *bi = &batch[batch_cnt];
+        memset(bi, 0, sizeof(*bi));
+        bi->block_idx       = bidx;
+        bi->canon_orig_len  = olen;
+        bi->raw_slice_len   = raw_slen;
+        bi->comp_len        = clen;
+        bi->rounds          = rounds;
+        bi->top_codec       = tcodec;
+        bi->blk_flags       = bflags;
+        memcpy(bi->sha256_16, rest + 16U, 16U);
+        bi->cdc_rcp_pkt     = rcp_pkt;
+        bi->cdc_rcp_len     = rcp_len;
+        bi->verify_checksum = (verify_checksum && (info_out->flags & NBZ_FLAG_HAS_CHECKSUM)) ? 1 : 0;
+        bi->comp_buf        = (uint8_t *)malloc(clen > 0U ? clen : 1U);
+        if (!bi->comp_buf) { free(rcp_pkt); goto trunc_err; }
+        if (clen > 0U && fread_full(bi->comp_buf, clen, in_fp) != clen) {
+          free(rcp_pkt); free(bi->comp_buf); bi->comp_buf = NULL;
+          goto trunc_err;
+        }
+        batch_cnt++;
+        if (batch_cnt >= batch_workers) {
+          if (!nbz_flush_dec_batch(batch, batch_cnt, batch_workers, archive_has_cdc, &cdc_ring,
+                                   &stream_sha, &decoded_bytes, sink_cb, sink_ctx, in_label)) {
+            goto fail_clean;
+          }
+          batch_cnt = 0U;
+        }
       } else {
-        if (!out_fp) {
-          if (is_tar_header_block(tasks[t].out_buf, tasks[t].out_len)) {
-            out_fp = spawn_tar_consumer_pipe(effective_tar_dir, 0, verbose, &tar_pid);
-            using_tar_pipe = (out_fp != NULL);
-          } else {
-            const char *target_file = (resolved_file_out[0] != '\0') ? resolved_file_out : out_path;
-            out_fp = out_is_stdout ? stdout : (target_file ? fopen(target_file, "wb") : NULL);
-            if (!out_fp) perror("fopen extract output");
+        if (!fskip_bytes(in_fp, clen)) goto trunc_err;
+        if (g_opt_verbose) {
+          if (blocks_seen >= meta_cap) {
+            uint32_t nc = (meta_cap == 0U) ? 64U : (meta_cap * 2U);
+            nbz_dec_blk_t *nm = (nbz_dec_blk_t *)realloc(info_out->blk_meta_list, (size_t)nc * sizeof(nbz_dec_blk_t));
+            if (nm) { info_out->blk_meta_list = nm; meta_cap = nc; }
           }
-          if (!out_fp) {
-            free(tasks[t].out_buf);
-            all_ok = 0;
-            continue;
-          }
-        }
-        if (tar_mode != 3) {
-          char tar_member[260];
-          if (extract_tar_member_name(tasks[t].out_buf, tasks[t].out_len, tar_member, sizeof(tar_member))) {
-            pthread_mutex_lock(&g_progress_mutex);
-            snprintf(g_current_filename, sizeof(g_current_filename), "%s", tar_member);
-            pthread_mutex_unlock(&g_progress_mutex);
+          if (blocks_seen < meta_cap) {
+            nbz_dec_blk_t *m = &info_out->blk_meta_list[blocks_seen];
+            memset(m, 0, sizeof(*m));
+            m->block_idx     = bidx;
+            m->raw_slice_len = raw_slen;
+            m->comp_len      = clen;
+            m->rounds        = rounds;
+            m->top_codec     = tcodec;
+            m->blk_flags     = bflags;
           }
         }
-        if (tasks[t].out_len > 0 && !broken_pipe_ok) {
-          if (!fwrite_full(tasks[t].out_buf, tasks[t].out_len, out_fp)) {
-            if ((out_is_stdout || using_tar_pipe) && errno == EPIPE) broken_pipe_ok = 1;
-            else all_ok = 0;
-          }
-        }
-        total_restored  += (uint64_t)tasks[t].out_len;
-        total_comp_read += 12ULL + (uint64_t)tasks[t].in_len;
-        if (tar_mode != 3 && total_restored < expected_total_bytes) {
-          double pct = (expected_total_bytes > 0ULL) ? (((double)total_restored * 100.0) / (double)expected_total_bytes) : 100.0;
-          print_live_progress_line(pct, total_restored, (archive_fsize > 0ULL) ? archive_fsize : total_comp_read);
-        }
-        free(tasks[t].out_buf);
       }
-    }
-  }
-
-  if (all_ok && tar_mode != 3) {
-    finish_live_progress_line_ex(ext_disp_name, (archive_fsize > 0ULL) ? archive_fsize : total_comp_read);
-  }
-  free(threads);
-  free(tasks);
-  if (!in_is_stdin) fclose(in_fp);
-
-  if (using_tar_pipe) {
-    if (out_fp) fclose(out_fp);
-    int st = 0;
-    while (waitpid(tar_pid, &st, 0) < 0) { if (errno != EINTR) break; }
-    if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) return 0;
-  } else if (out_fp) {
-    if (out_is_stdout) fflush(out_fp);
-    else fclose(out_fp);
-  }
-  if (!all_ok) {
-    if (total_restored == 0ULL && !using_tar_pipe && !out_is_stdout && resolved_file_out[0] != '\0' && !is_dir_path(resolved_file_out)) {
-      unlink(resolved_file_out);
-    } else if (total_restored > 0ULL) {
-      fprintf(stderr, "[warn] extraction stopped early; preserved %" PRIu64 " bytes written so far.\n", total_restored);
-    }
-    return 0;
-  }
-  return 1;
-}
-
-static int nbz_extract_streaming(rainbow_dict_t *dict,
-                                 const char *in_path,
-                                 const char *out_path,
-                                 int num_threads,
-                                 int force_override) {
-  return nbz_extract_streaming_ex(dict, in_path, out_path, num_threads, force_override, 0, NULL, 0, NULL, 0);
-}
-
-static int is_file_already_tar(const char *path) {
-  int fd = open(path, O_RDONLY);
-  if (fd < 0) return 0;
-  uint8_t hdr[512] = {0};
-  size_t got = pread_full(fd, hdr, 512U, 0);
-  close(fd);
-  return is_tar_header_block(hdr, got);
-}
-
-static int nbz_append_to_tar_archive(rainbow_dict_t *dict,
-                                     const char *archive_path,
-                                     const char *const *in_list,
-                                     int n_inputs,
-                                     const char *chdir_path,
-                                     int is_update,
-                                     int verbose,
-                                     int num_threads,
-                                     size_t block_size,
-                                     uint32_t custom_passes,
-                                     const char *db_source,
-                                     int force_random_read) {
-  if (!archive_path || strcmp(archive_path, "-") == 0 || n_inputs <= 0) return 0;
-  if (access(archive_path, F_OK) != 0) {
-    uint64_t total_in_bytes = 0;
-    int tmp_fd = create_tar_to_temp_fd(in_list, n_inputs, chdir_path, verbose, archive_path, &total_in_bytes);
-    if (tmp_fd < 0) return 0;
-    int ok = nbz_add_streaming_fd(dict, tmp_fd, total_in_bytes, in_list[0], archive_path, num_threads, block_size, custom_passes);
-    close(tmp_fd);
-    return ok;
-  }
-
-  char tmp_tar_path[1152];
-  snprintf(tmp_tar_path, sizeof(tmp_tar_path), "/tmp/neobyter_append_tar.%d.XXXXXX", (int)getpid());
-  int tmp_tar_fd = mkstemp(tmp_tar_path);
-  if (tmp_tar_fd < 0) return 0;
-  close(tmp_tar_fd);
-
-  int saved_quiet = g_quiet;
-  g_quiet = 1;
-  int ext_ok = nbz_extract_streaming_ex(dict, archive_path, tmp_tar_path, num_threads, 0, 0, NULL, 0, db_source, force_random_read);
-  g_quiet = saved_quiet;
-  if (!ext_ok) { unlink(tmp_tar_path); return 0; }
-
-  pid_t pid = fork();
-  if (pid == 0) {
-    if (!verbose) {
-      int null_fd = open("/dev/null", O_WRONLY);
-      if (null_fd >= 0) { (void)dup2(null_fd, STDERR_FILENO); close(null_fd); }
-    }
-    const char **targv = (const char **)calloc((size_t)n_inputs + 10U, sizeof(char *));
-    int k = 0;
-    targv[k++] = "tar";
-    targv[k++] = is_update ? (verbose ? "-uvf" : "-uf") : (verbose ? "-rvf" : "-rf");
-    targv[k++] = tmp_tar_path;
-    if (chdir_path && chdir_path[0] != '\0') { targv[k++] = "-C"; targv[k++] = chdir_path; }
-    for (int i = 0; i < n_inputs; ++i) targv[k++] = in_list[i];
-    targv[k] = NULL;
-    execvp("tar", (char *const *)targv);
-    _exit(127);
-  }
-  int st = 0;
-  while (waitpid(pid, &st, 0) < 0) { if (errno != EINTR) break; }
-  if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) { unlink(tmp_tar_path); return 0; }
-
-  int updated_tar_fd = open(tmp_tar_path, O_RDONLY);
-  unlink(tmp_tar_path);
-  if (updated_tar_fd < 0) return 0;
-  struct stat st_tar;
-  if (fstat(updated_tar_fd, &st_tar) != 0) { close(updated_tar_fd); return 0; }
-
-  char tmp_nbz_path[1152];
-  snprintf(tmp_nbz_path, sizeof(tmp_nbz_path), "%s.nbzupd.%d.XXXXXX", archive_path, (int)getpid());
-  int tmp_nbz_fd = mkstemp(tmp_nbz_path);
-  if (tmp_nbz_fd < 0) { close(updated_tar_fd); return 0; }
-  close(tmp_nbz_fd);
-
-  int comp_ok = nbz_add_streaming_fd(dict, updated_tar_fd, (uint64_t)st_tar.st_size, archive_path,
-                                     tmp_nbz_path, num_threads, block_size, custom_passes);
-  close(updated_tar_fd);
-  if (!comp_ok) { unlink(tmp_nbz_path); return 0; }
-  if (rename(tmp_nbz_path, archive_path) != 0) { unlink(tmp_nbz_path); return 0; }
-  return 1;
-}
-
-
-/* ============================================================================
- * 16. comprehensive self-test suite & cli entry point
- * ============================================================================ */
-
-static int run_self_test(int num_threads) {
-  printf("=== running neobyter comprehensive self-test (threads=%d) ===\n", num_threads);
-  nbz_ensure_math_sequences();
-  if (g_nbz_seq_steps[NBZ_SKIP_PRIMES][0] == 0U ||
-      g_nbz_seq_steps[NBZ_SKIP_COMB_5WAY_OSCILLATE][0] == 0U) {
-    fprintf(stderr, "fail: math tables failed to initialize!\n");
-    return 1;
-  }
-  printf("  [pass] initialized 48 creative prime & mathematical number sequences (64MB-ready)\n");
-
-  rainbow_dict_t dict;
-  if (!init_rainbow_dict_ex(&dict, 0, 32U, 24U, NULL, 0)) {
-    fprintf(stderr, "fail: init_rainbow_dict_ex failed!\n");
-    return 1;
-  }
-
-  const char *tdir = "/tmp/nbz_selftest";
-  char cmd[1024];
-  snprintf(cmd, sizeof(cmd), "rm -rf %s && mkdir -p %s/sub", tdir, tdir);
-  if (system(cmd) != 0) { free_rainbow_dict(&dict); return 1; }
-
-  /* 1. verify all 64 compression algorithms (round-trip) */
-  size_t test_len = 8192U;
-  uint8_t *test_src = (uint8_t *)malloc(test_len);
-  if (!test_src) { free_rainbow_dict(&dict); return 1; }
-  for (size_t i = 0; i < test_len; i++) {
-    if (i < 2048U) test_src[i] = (uint8_t)((i / 12U) + (i % 4U));
-    else if (i < 4096U) test_src[i] = (uint8_t)(((i & 1U) ? 0xAAU : 0x55U) ^ (uint8_t)(i >> 4U));
-    else if (i < 6144U) test_src[i] = (uint8_t)("NEOBYTER_PRIME_SEQUENCE_TEST_64_ALGOS_"[i % 38U]);
-    else test_src[i] = (uint8_t)((i * 73U + 19U) & 0xFFU);
-  }
-
-  for (uint32_t a = 0; a < NBZ_NUM_ALGOS; a++) {
-    size_t clen = 0, dlen = 0;
-    const char *lic = nbz_algo_license(a);
-    if (!lic || !lic[0]) { free(test_src); free_rainbow_dict(&dict); return 1; }
-    uint8_t *cbuf = nbz_algo_encode(&dict, a, test_src, test_len, &clen, 1);
-    if (!cbuf) {
-      fprintf(stderr, "fail: algo %u (%s) encode returned null\n", a, nbz_algo_name(a));
-      free(test_src); free_rainbow_dict(&dict); return 1;
-    }
-    uint8_t *dbuf = decode_single_pass_safe(&dict, cbuf, clen, test_len, &dlen);
-    if (!dbuf || dlen != test_len || memcmp(dbuf, test_src, test_len) != 0) {
-      fprintf(stderr, "fail: algo %u (%s) round-trip mismatch (dlen=%zu vs %zu)\n",
-              a, nbz_algo_name(a), dlen, test_len);
-      free(cbuf); free(dbuf); free(test_src); free_rainbow_dict(&dict); return 1;
-    }
-    free(cbuf); free(dbuf);
-  }
-  printf("  [pass] all 64 tournament compression algorithms (algo 00..63) round-trip verified\n");
-
-  /* 2. verify all 16 reversible mathematical bit-skipping kernels + 3-layer probabilistic subheaders */
-  for (uint32_t k = 0; k < 16U; k++) {
-    uint8_t *k_fwd = (uint8_t *)malloc(test_len);
-    uint8_t *k_inv = (uint8_t *)malloc(test_len);
-    if (!k_fwd || !k_inv) { free(k_fwd); free(k_inv); free(test_src); free_rainbow_dict(&dict); return 1; }
-    uint32_t p_param = (k * 17U + 3U) | 1U;
-    uint32_t b_param = (k * 29U + 7U);
-    nbz_math_kernel_fwd(test_src, k_fwd, test_len, k, p_param, b_param);
-    nbz_math_kernel_inv(k_fwd, k_inv, test_len, k, p_param, b_param);
-    if (memcmp(k_inv, test_src, test_len) != 0) {
-      fprintf(stderr, "fail: math kernel %u inverse mismatch\n", k);
-      free(k_fwd); free(k_inv); free(test_src); free_rainbow_dict(&dict); return 1;
-    }
-    free(k_fwd); free(k_inv);
-  }
-  uint8_t *wbuf = NULL;
-  size_t wlen = nbz_weave_3layer_inband_wave(test_src, test_len, 256U, &wbuf);
-  uint8_t *uwbuf = wbuf ? nbz_unweave_3layer_inband_wave_safe(wbuf, wlen, (uint32_t)test_len, 256U) : NULL;
-  if (!wbuf || !uwbuf || memcmp(uwbuf, test_src, test_len) != 0) {
-    fprintf(stderr, "fail: 3-layer probabilistic posterior-implied subheader weaver mismatch\n");
-    free(wbuf); free(uwbuf); free(test_src); free_rainbow_dict(&dict); return 1;
-  }
-  free(wbuf); free(uwbuf);
-  printf("  [pass] 16 reversible math kernels & 3-layer probabilistic subheaders verified\n");
-
-  /* 3. verify all 48 creative prime & mathematical number sequences + (+p_a - p_b) dynamic prime-variant stages + remainder-of-bits */
-  for (uint32_t seq = 0; seq < NBZ_NUM_MATH_SEQS; seq++) {
-    g_nth_skip_seq_override = (seq == 0U) ? 0U : seq;
-    g_nth_bit_stride_override = 2U + (seq % 7U);
-    if ((seq & 1U) == 0U) {
-      uint32_t seq_y = ((seq + 2U) % 18U) + 1U;
-      uint32_t seq_z = ((seq + 7U) % 18U) + 1U;
-      g_nth_plus_y_override  = NBZ_YZ_DYNAMIC_SEQ_FLAG | (seq_y << 8) | 11U;
-      g_nth_minus_z_override = NBZ_YZ_DYNAMIC_SEQ_FLAG | (seq_z << 8) | 9U;
+      listed_bytes += (uint64_t)raw_slen;
+      blocks_seen++;
+    } else if (tag == NBZ_MAGIC_NBZI) {
+      if (decode_payload && batch_cnt > 0U) {
+        if (!nbz_flush_dec_batch(batch, batch_cnt, batch_workers, archive_has_cdc, &cdc_ring,
+                                 &stream_sha, &decoded_bytes, sink_cb, sink_ctx, in_label)) {
+          goto fail_clean;
+        }
+        batch_cnt = 0U;
+      }
+      uint8_t rest[28];
+      if (fread_full(rest, 28U, in_fp) != 28U) goto trunc_err;
+      uint32_t iclen = read_be32(rest + 0U);
+      uint32_t irlen = read_be32(rest + 4U);
+      uint32_t icnt  = read_be32(rest + 8U);
+      if (iclen == 0U || iclen > 67108864U) goto corrupt_err;
+      uint8_t *icbuf = (uint8_t *)malloc(iclen);
+      if (!icbuf) goto trunc_err;
+      if (fread_full(icbuf, iclen, in_fp) != iclen) { free(icbuf); goto trunc_err; }
+      uint8_t idig[32];
+      nbz_sha256_buf(icbuf, iclen, idig);
+      if (verify_checksum && memcmp(idig, rest + 12U, 16U) != 0) { free(icbuf); goto corrupt_err; }
+      free(info_out->tar_index);
+      if (!nbz_deserialize_nbzi_safe(icbuf, iclen, irlen, icnt, &info_out->tar_index)) {
+        free(icbuf);
+        goto corrupt_err;
+      }
+      info_out->tar_index_cnt = icnt;
+      free(icbuf);
+    } else if (tag == NBZ_MAGIC_END3) {
+      if (decode_payload && batch_cnt > 0U) {
+        if (!nbz_flush_dec_batch(batch, batch_cnt, batch_workers, archive_has_cdc, &cdc_ring,
+                                 &stream_sha, &decoded_bytes, sink_cb, sink_ctx, in_label)) {
+          goto fail_clean;
+        }
+        batch_cnt = 0U;
+      }
+      uint8_t rest[20];
+      if (fread_full(rest, 20U, in_fp) != 20U) goto trunc_err;
+      uint32_t end_blks  = read_be32(rest + 0U);
+      uint64_t end_bytes = read_be64(rest + 4U);
+      memcpy(end_sha8, rest + 12U, 8U);
+      if (end_blks != blocks_seen || end_bytes != listed_bytes) goto corrupt_err;
+      if (!hdr_streamed && (end_blks != info_out->num_blocks || end_bytes != info_out->orig_total_bytes)) {
+        goto corrupt_err;
+      }
+      info_out->num_blocks       = end_blks;
+      info_out->orig_total_bytes = end_bytes;
+      saw_end3 = 1;
     } else {
-      g_nth_plus_y_override  = (1U << (1U + (seq % 5U))) | (1U << (3U + (seq % 7U)));
-      g_nth_minus_z_override = (1U << (1U + ((seq + 2U) % 4U)));
-    }
-    g_nth_max_rem_stages = 4U;
-
-    size_t enc_len = 0, dec_len = 0;
-    uint8_t *enc = nbz_encode_nth_bit_yz_core(&dict, test_src, 2048U, &enc_len, 1);
-    if (!enc) {
-      fprintf(stderr, "fail: seq %u (%s) encode returned null\n", seq, nbz_seq_name(seq));
-      free(test_src); free_rainbow_dict(&dict); return 1;
-    }
-    uint8_t *dec = decode_single_pass_safe(&dict, enc, enc_len, 2048U, &dec_len);
-    if (!dec || dec_len != 2048U || memcmp(dec, test_src, 2048U) != 0) {
-      fprintf(stderr, "fail: seq %u (%s) round-trip mismatch\n", seq, nbz_seq_name(seq));
-      free(enc); free(dec); free(test_src); free_rainbow_dict(&dict); return 1;
-    }
-    free(enc); free(dec);
-  }
-  g_nth_skip_seq_override   = 0U;
-  g_nth_bit_stride_override = 0U;
-  g_nth_plus_y_override     = 0U;
-  g_nth_minus_z_override    = 0U;
-  g_nth_max_rem_stages      = 6U;
-  printf("  [pass] all 48 prime variants & creative math sequences (+p_a - p_b & remainder-of-bits) verified\n");
-
-  /* 3B. head-to-head verification & benchmark of scenario a (submode 11: reducing-block bit-sieve until tiny remainder)
-   *     vs. scenario b (submode 12: sliding refill-to-window [up to 64 MB] bit-reservoir + terminal reducing sieve) */
-  size_t s11_len = 0U, s11_dlen = 0U;
-  size_t s12_len = 0U, s12_dlen = 0U;
-  uint8_t *s11_pkt = nbz_encode_bit_sieve_scenarios(&dict, test_src, test_len, 11U, &s11_len, 1);
-  uint8_t *s11_dec = s11_pkt ? decode_single_pass_safe(&dict, s11_pkt, s11_len, test_len, &s11_dlen) : NULL;
-  if (!s11_pkt || !s11_dec || s11_dlen != test_len || memcmp(s11_dec, test_src, test_len) != 0) {
-    fprintf(stderr, "fail: scenario a (submode 11: reducing-block bit-sieve) round-trip mismatch\n");
-    free(s11_pkt); free(s11_dec); free(test_src); free_rainbow_dict(&dict); return 1;
-  }
-
-  uint8_t *s12_pkt = nbz_encode_bit_sieve_scenarios(&dict, test_src, test_len, 12U, &s12_len, 1);
-  uint8_t *s12_dec = s12_pkt ? decode_single_pass_safe(&dict, s12_pkt, s12_len, test_len, &s12_dlen) : NULL;
-  if (!s12_pkt || !s12_dec || s12_dlen != test_len || memcmp(s12_dec, test_src, test_len) != 0) {
-    fprintf(stderr, "fail: scenario b (submode 12: refill-to-window bit-reservoir sieve) round-trip mismatch\n");
-    free(s11_pkt); free(s11_dec); free(s12_pkt); free(s12_dec); free(test_src); free_rainbow_dict(&dict); return 1;
-  }
-  printf("  [pass] dual bit-sieve scenarios verified on %zu B: scenario a (reducing-to-tiny)=%zu B, scenario b (refill-reservoir)=%zu B\n",
-         test_len, s11_len, s12_len);
-  free(s11_pkt); free(s11_dec); free(s12_pkt); free(s12_dec);
-  free(test_src);
-
-  /* 4. verify progress bar across extreme terminal widths (120 down to 1 column) */
-  size_t widths[] = {120U, 80U, 50U, 32U, 18U, 10U, 4U, 2U, 1U};
-  for (size_t wi = 0; wi < sizeof(widths) / sizeof(widths[0]); wi++) {
-    char line[512];
-    format_progress_line_for_cols(99.99999912,
-      "super_long_directory_path_name_for_testing_middle_concatenation_archive.tar.nbz",
-      1048576ULL, 425984ULL, widths[wi], line, sizeof(line));
-    if (strlen(line) > widths[wi]) {
-      fprintf(stderr, "fail: progress line length %zu > width %zu\n", strlen(line), widths[wi]);
-      free_rainbow_dict(&dict); return 1;
+      goto corrupt_err;
     }
   }
-  printf("  [pass] dynamic terminal-width progress bar (120 cols -> 1 col) verified\n");
 
-  /* 5. verify fast round-robin mode, overdrive mode (-o), and tar append */
-  char f1[512], f2[512], arch_fast[512], arch_od[512], ext_dir[512];
-  snprintf(f1, sizeof(f1), "%s/sample1.bin", tdir);
-  snprintf(f2, sizeof(f2), "%s/sub/sample2.txt", tdir);
-  snprintf(arch_fast, sizeof(arch_fast), "%s/fast.nbz", tdir);
-  snprintf(arch_od, sizeof(arch_od), "%s/overdrive.tar.nbz", tdir);
-  snprintf(ext_dir, sizeof(ext_dir), "%s/extracted", tdir);
-
-  FILE *fp1 = fopen(f1, "wb");
-  if (!fp1) { free_rainbow_dict(&dict); return 1; }
-  for (int i = 0; i < 16384; i++) {
-    uint8_t b = (uint8_t)((i % 29 == 0) ? 0xFE : ((i * 7 + (i / 64)) & 0x7F));
-    fwrite(&b, 1, 1, fp1);
-  }
-  fclose(fp1);
-
-  FILE *fp2 = fopen(f2, "wb");
-  if (!fp2) { free_rainbow_dict(&dict); return 1; }
-  for (int i = 0; i < 400; i++) {
-    fprintf(fp2, "neobyter prime variant +p_a - p_b & 64-algo tournament test line %04d\n", i);
-  }
-  fclose(fp2);
-
-  g_quiet = 1;
-  g_enable_overdrive_100 = 0;
-  if (!nbz_add_streaming(&dict, f1, arch_fast, num_threads, 65536U, 0U)) {
-    fprintf(stderr, "fail: fast mode archive creation failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-  char f1_out[512];
-  snprintf(f1_out, sizeof(f1_out), "%s/sample1.out", tdir);
-  if (!nbz_extract_streaming(&dict, arch_fast, f1_out, num_threads, 1)) {
-    fprintf(stderr, "fail: fast mode extraction failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-  if (is_file_already_tar(f1_out)) {
-    fprintf(stderr, "fail: sample1.out should not be detected as tar\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-
-  /* test overdrive directory .tar.nbz creation & append & extraction */
-  g_enable_overdrive_100 = 1;
-  const char *in_list1[1] = { f2 };
-  if (!nbz_append_to_tar_archive(&dict, arch_od, in_list1, 1, NULL, 0, 0, num_threads, 65536U, 1U, NULL, 0)) {
-    fprintf(stderr, "fail: overdrive tar archive creation failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-  const char *in_list2[1] = { f1 };
-  if (!nbz_append_to_tar_archive(&dict, arch_od, in_list2, 1, NULL, 0, 0, num_threads, 65536U, 1U, NULL, 0)) {
-    fprintf(stderr, "fail: overdrive tar append failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-  snprintf(cmd, sizeof(cmd), "mkdir -p %s", ext_dir);
-  if (system(cmd) != 0) { free_rainbow_dict(&dict); return 1; }
-  if (!nbz_extract_streaming_ex(&dict, arch_od, NULL, num_threads, 1, 1, ext_dir, 0, NULL, 0)) {
-    fprintf(stderr, "fail: overdrive tar extraction failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-
-  /* 6. verify first ctrl+c (sigint) skips current file cleanly while keeping archive valid */
-  char arch_sigint[512], f_sig_out[512];
-  snprintf(arch_sigint, sizeof(arch_sigint), "%s/sigint_test.nbz", tdir);
-  snprintf(f_sig_out, sizeof(f_sig_out), "%s/sigint_out.bin", tdir);
-  g_sigint_count = 1;
-  g_ctrl_c_skip_current_file = 1;
-  if (!nbz_add_streaming(&dict, f1, arch_sigint, num_threads, 65536U, 1U)) {
-    fprintf(stderr, "fail: first ctrl+c skip-file archive creation failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-  g_sigint_count = 0;
-  g_ctrl_c_skip_current_file = 0;
-  if (!nbz_extract_streaming(&dict, arch_sigint, f_sig_out, num_threads, 1)) {
-    fprintf(stderr, "fail: first ctrl+c skip-file archive extraction failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-  /* 7. verify multi-wave low-ram disk-backed overdrive (total_blocks > max_wave_blocks) */
-  char f_mw[512], arch_mw[512], f_mw_out[512];
-  snprintf(f_mw, sizeof(f_mw), "%s/multiwave.bin", tdir);
-  snprintf(arch_mw, sizeof(arch_mw), "%s/multiwave.nbz", tdir);
-  snprintf(f_mw_out, sizeof(f_mw_out), "%s/multiwave.out", tdir);
-  FILE *fpmw = fopen(f_mw, "wb");
-  if (!fpmw) { free_rainbow_dict(&dict); return 1; }
-  for (int i = 0; i < 65536; i++) {
-    uint8_t b = (uint8_t)(((i / 32) ^ (i % 17)) & 0xFF);
-    fwrite(&b, 1, 1, fpmw);
-  }
-  fclose(fpmw);
-
-  g_max_ram_bytes = 32768ULL; /* force max_wave_blocks = 2 across 4 blocks of 16 KB */
-  g_enable_overdrive_100 = 1;
-  if (!nbz_add_streaming(&dict, f_mw, arch_mw, num_threads, 16384U, 0U)) {
-    fprintf(stderr, "fail: multi-wave low-ram overdrive archive creation failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-  g_max_ram_bytes = 0ULL;
-  g_enable_overdrive_100 = 0;
-  if (!nbz_extract_streaming(&dict, arch_mw, f_mw_out, num_threads, 1)) {
-    fprintf(stderr, "fail: multi-wave low-ram overdrive archive extraction failed\n");
-    free_rainbow_dict(&dict); return 1;
-  }
-
-  unsigned long vm_hwm_kb = 0UL;
-  FILE *st_fp = fopen("/proc/self/status", "r");
-  if (st_fp) {
-    char sline[256];
-    while (fgets(sline, sizeof(sline), st_fp)) {
-      if (sscanf(sline, "VmHWM: %lu kB", &vm_hwm_kb) == 1) break;
-    }
-    fclose(st_fp);
-  }
-  
-  /* 8a. verify > 256 KB large-block (524,288 B) low-ram bit-sieve (submodes 11 & 12), core yz, & interrupted archive extraction */
-  size_t big_len = 524288U;
-  uint8_t *big_src = (uint8_t *)malloc(big_len);
-  if (!big_src) { free_rainbow_dict(&dict); return 1; }
-  for (size_t i = 0; i < big_len; ++i) {
-    big_src[i] = (uint8_t)(((i >> 3) ^ (i % 29U) ^ ((i & 1U) ? 0x5AU : 0xA5U)) & 0xFFU);
-  }
-  size_t big_c_len = 0, big_d_len = 0;
-  uint8_t *big_c = nbz_encode_nth_bit_yz_core(&dict, big_src, big_len, &big_c_len, 1);
-  uint8_t *big_d = big_c ? decode_single_pass_safe(&dict, big_c, big_c_len, big_len, &big_d_len) : NULL;
-  if (!big_c || !big_d || big_d_len != big_len || memcmp(big_d, big_src, big_len) != 0) {
-    fprintf(stderr, "fail: >256KB core: big_c=%p (len=%zu, submode=%u) big_d=%p (dlen=%zu)\n", (void*)big_c, big_c_len, big_c ? big_c[9] : 255, (void*)big_d, big_d_len);
-    free(big_c); free(big_d); free(big_src); free_rainbow_dict(&dict); return 1;
-  }
-  free(big_c); free(big_d);
-
-  for (uint8_t sm = 11U; sm <= 12U; ++sm) {
-    size_t sm_c_len = 0, sm_d_len = 0;
-    uint8_t *sm_c = nbz_encode_bit_sieve_scenarios(&dict, big_src, big_len, sm, &sm_c_len, 1);
-    uint8_t *sm_d = sm_c ? decode_single_pass_safe(&dict, sm_c, sm_c_len, big_len, &sm_d_len) : NULL;
-    if (!sm_c || !sm_d || sm_d_len != big_len || memcmp(sm_d, big_src, big_len) != 0) {
-      fprintf(stderr, "fail: >256KB (512 KB) submode %u low-ram bit-sieve round-trip mismatch!\n", sm);
-      free(sm_c); free(sm_d); free(big_src); free_rainbow_dict(&dict); return 1;
-    }
-    free(sm_c); free(sm_d);
-  }
-  free(big_src);
-
-  /* 8. verify edge cases: 0-byte, 1-byte, 3-byte, and odd 1023-byte files + 64MB header identify */
-  size_t edge_sizes[4] = { 0U, 1U, 3U, 1023U };
-  for (int ei = 0; ei < 4; ++ei) {
-    char fe_in[512], fe_arch[512], fe_out[512];
-    snprintf(fe_in,   sizeof(fe_in),   "%s/edge_%zu.bin", tdir, edge_sizes[ei]);
-    snprintf(fe_arch, sizeof(fe_arch), "%s/edge_%zu.nbz", tdir, edge_sizes[ei]);
-    snprintf(fe_out,  sizeof(fe_out),  "%s/edge_%zu.out", tdir, edge_sizes[ei]);
-    FILE *fpe = fopen(fe_in, "wb");
-    if (!fpe) { free_rainbow_dict(&dict); return 1; }
-    for (size_t k = 0; k < edge_sizes[ei]; ++k) {
-      uint8_t b = (uint8_t)((k * 37U + 11U) & 0xFFU);
-      fwrite(&b, 1, 1, fpe);
-    }
-    fclose(fpe);
-    g_enable_overdrive_100 = 1;
-    if (!nbz_add_streaming(&dict, fe_in, fe_arch, num_threads, DEFAULT_BLOCK_SIZE, 0U)) {
-      fprintf(stderr, "fail: edge size %zu archive creation failed\n", edge_sizes[ei]);
-      free_rainbow_dict(&dict); return 1;
-    }
-    g_enable_overdrive_100 = 0;
-    if (!nbz_extract_streaming(&dict, fe_arch, fe_out, num_threads, 1)) {
-      fprintf(stderr, "fail: edge size %zu archive extraction failed\n", edge_sizes[ei]);
-      free_rainbow_dict(&dict); return 1;
-    }
-    struct stat st_eo;
-    if (stat(fe_out, &st_eo) != 0 || (size_t)st_eo.st_size != edge_sizes[ei]) {
-      fprintf(stderr, "fail: edge size %zu restored size mismatch\n", edge_sizes[ei]);
-      free_rainbow_dict(&dict); return 1;
-    }
-  }
-  g_quiet = 0;
-  printf("  [pass] fast mode, multi-wave low-ram overdrive (-o/-om), edge cases (0B/1B/3B/1023B), tar append, & 1st ctrl+c verified (peak rss=%.2f MB)\n",
-         (double)vm_hwm_kb / 1024.0);
-
-  free_rainbow_dict(&dict);
-  snprintf(cmd, sizeof(cmd), "rm -rf %s", tdir);
-  if (system(cmd) != 0) {}
-  /* 9. verify overdrive (-om) stage 4 windowed sub-segment overdrive on > 64 KB blocks & > 100% progress preservation */
-  {
-    size_t od_test_len = 131072U;
-    uint8_t *od_raw = (uint8_t *)malloc(od_test_len);
-    if (!od_raw) { free_rainbow_dict(&dict); return 1; }
-    uint32_t st = 0x13579BDFU;
-    for (size_t i = 0; i < 65536U; ++i) {
-      st = st * 1664525U + 1013904223U;
-      od_raw[i] = (uint8_t)((st >> 24) ^ (st >> 11) ^ (i * 73U));
-    }
-    for (size_t i = 65536U; i < od_test_len; ++i) {
-      od_raw[i] = (uint8_t)(((i >> 1) & 0x0FU) | ((i & 1U) ? 0x30U : 0x80U));
-    }
-    size_t od_out_len = 0U;
-    uint32_t od_passes = 0U;
-    g_in_overdrive_phase = 1;
-    uint8_t *od_comp = nbz_overdrive_deep_step(&dict, od_raw, od_test_len, 0U, 1U, 1U, 0.0, &od_out_len, &od_passes);
-    g_in_overdrive_phase = 0;
-    if (!od_comp || od_out_len >= od_test_len || od_passes < 1U) {
-      fprintf(stderr, "fail: stage 4 windowed overdrive failed to shrink 128 KB heterogeneous block\n");
-      free(od_comp); free(od_raw); free_rainbow_dict(&dict); return 1;
-    }
-    uint8_t *od_cur = od_comp;
-    size_t od_cur_len = od_out_len;
-    for (uint32_t p = 0U; p < od_passes; ++p) {
-      size_t nxt_len = 0U;
-      uint8_t *nxt = decode_single_pass_safe(&dict, od_cur, od_cur_len, od_test_len * 2U + 65536U, &nxt_len);
-      free(od_cur);
-      if (!nxt) {
-        fprintf(stderr, "fail: stage 4 windowed overdrive decode failed at pass %u\n", p);
-        free(od_raw); free_rainbow_dict(&dict); return 1;
+  if (decode_payload) {
+    if (decoded_bytes != info_out->orig_total_bytes) goto corrupt_err;
+    if (verify_checksum) {
+      uint8_t sdig[32];
+      nbz_sha256_final(&stream_sha, sdig);
+      if (memcmp(sdig, end_sha8, 8U) != 0) {
+        fprintf(stderr, "[neobyter] error: end-to-end stream SHA-256 mismatch in '%s'.\n", in_label);
+        goto fail_clean;
       }
-      od_cur = nxt;
-      od_cur_len = nxt_len;
-    }
-    if (od_cur_len != od_test_len || memcmp(od_cur, od_raw, od_test_len) != 0) {
-      fprintf(stderr, "fail: stage 4 windowed overdrive roundtrip mismatch\n");
-      free(od_cur); free(od_raw); free_rainbow_dict(&dict); return 1;
-    }
-    free(od_cur);
-    free(od_raw);
-
-    reset_live_progress_ex("overdrive_pct_check.safetensors", 1000000ULL, 878000ULL);
-    int saved_q = g_quiet;
-    g_quiet = 0;
-    FILE *devnull = fopen("/dev/null", "wb");
-    if (devnull) {
-      g_log_fp = devnull;
-      print_live_progress_line(277.5, 1000000ULL, 875000ULL);
-      finish_live_progress_line_ex("overdrive_pct_check.safetensors", 875000ULL);
-      g_log_fp = NULL;
-      fclose(devnull);
-    }
-    g_quiet = saved_q;
-    if (g_prog_last_pct < 277.0) {
-      fprintf(stderr, "fail: finish_live_progress_line_ex did not preserve > 100%% overdrive progress\n");
-      free_rainbow_dict(&dict); return 1;
     }
   }
 
-  printf("=== all neobyter self-tests passed successfully ===\n");
+  nbz_free_dec_batch(batch, batch_cnt);
+  free(batch);
+  nbz_cdc_ring_free(&cdc_ring);
+  return 1;
+
+trunc_err:
+  fprintf(stderr, "[neobyter] error: truncated or unreadable archive '%s'.\n", in_label);
+  goto fail_clean;
+
+corrupt_err:
+  if (g_opt_quiet < 2) {
+    fprintf(stderr, "[neobyter] error: corrupted frame or checksum mismatch in '%s'.\n", in_label);
+  }
+
+fail_clean:
+  nbz_free_dec_batch(batch, batch_cnt);
+  free(batch);
+  nbz_cdc_ring_free(&cdc_ring);
+  nbz_free_archive_info(info_out);
   return 0;
 }
 
-static uint32_t parse_skip_seq_arg(const char *arg) {
-  if (!arg || !*arg) return 0U;
-  char *endp = NULL;
-  long v = strtol(arg, &endp, 10);
-  if (endp && *endp == '\0' && v >= 0 && v < (long)NBZ_NUM_MATH_SEQS) return (uint32_t)v;
-  if (strcasecmp(arg, "prime") == 0 || strcasecmp(arg, "primes") == 0) return NBZ_SKIP_PRIMES;
-  if (strcasecmp(arg, "twin") == 0 || strcasecmp(arg, "twin-prime") == 0) return NBZ_SKIP_TWINPRIME;
-  if (strcasecmp(arg, "cousin") == 0) return NBZ_SKIP_COUSIN_PRIME;
-  if (strcasecmp(arg, "sexy") == 0) return NBZ_SKIP_SEXY_PRIME;
-  if (strcasecmp(arg, "sophie") == 0 || strcasecmp(arg, "germain") == 0) return NBZ_SKIP_SOPHIE_GERMAIN;
-  if (strcasecmp(arg, "safe") == 0) return NBZ_SKIP_SAFE_PRIME;
-  if (strcasecmp(arg, "chen") == 0) return NBZ_SKIP_CHEN_PRIME;
-  if (strcasecmp(arg, "eisenstein") == 0) return NBZ_SKIP_EISENSTEIN_PRIME;
-  if (strcasecmp(arg, "gaussian") == 0) return NBZ_SKIP_GAUSSIAN_PRIME;
-  if (strcasecmp(arg, "pythagorean") == 0) return NBZ_SKIP_PYTHAGOREAN_PRIME;
-  if (strcasecmp(arg, "balanced") == 0) return NBZ_SKIP_BALANCED_PRIME;
-  if (strcasecmp(arg, "ramanujan") == 0) return NBZ_SKIP_RAMANUJAN_PRIME;
-  if (strcasecmp(arg, "kynea") == 0 || strcasecmp(arg, "carol") == 0) return NBZ_SKIP_KYNEA_CAROL_PRIME;
-  if (strcasecmp(arg, "woodall") == 0 || strcasecmp(arg, "cullen") == 0) return NBZ_SKIP_WOODALL_CULLEN;
-  if (strcasecmp(arg, "proth") == 0) return NBZ_SKIP_PROTH_PRIME;
-  if (strcasecmp(arg, "pierpont") == 0) return NBZ_SKIP_PIERPONT_PRIME;
-  if (strcasecmp(arg, "primorial") == 0) return NBZ_SKIP_PRIMORIAL_OFFSET;
-  if (strcasecmp(arg, "prime-gap") == 0 || strcasecmp(arg, "gap") == 0) return NBZ_SKIP_PRIME_GAPS_DIFF2;
-  if (strcasecmp(arg, "fib") == 0 || strcasecmp(arg, "fibonacci") == 0) return NBZ_SKIP_FIBONACCI;
-  if (strcasecmp(arg, "lucas") == 0) return NBZ_SKIP_LUCAS;
-  if (strcasecmp(arg, "pell") == 0) return NBZ_SKIP_PELL;
-  if (strcasecmp(arg, "jacobsthal") == 0) return NBZ_SKIP_JACOBSTHAL;
-  if (strcasecmp(arg, "padovan") == 0) return NBZ_SKIP_PADOVAN;
-  if (strcasecmp(arg, "perrin") == 0) return NBZ_SKIP_PERRIN;
-  if (strcasecmp(arg, "tribonacci") == 0) return NBZ_SKIP_TRIBONACCI;
-  if (strcasecmp(arg, "catalan") == 0) return NBZ_SKIP_CATALAN;
-  if (strcasecmp(arg, "motzkin") == 0) return NBZ_SKIP_MOTZKIN;
-  if (strcasecmp(arg, "triangular") == 0) return NBZ_SKIP_TRIANGULAR;
-  if (strcasecmp(arg, "square") == 0 || strcasecmp(arg, "squares") == 0) return NBZ_SKIP_SQUARES;
-  if (strcasecmp(arg, "mersenne") == 0 || strcasecmp(arg, "pow2") == 0) return NBZ_SKIP_MERSENNE;
-  if (strcasecmp(arg, "totient") == 0) return NBZ_SKIP_TOTIENT;
-  if (strcasecmp(arg, "stern") == 0 || strcasecmp(arg, "kolakoski") == 0) return NBZ_SKIP_GOLOMB_STERN;
-  return NBZ_SKIP_PRIMES;
+static int nbz_stream_decode_nbz3(FILE *in_fp, const char *in_label,
+                                  int decode_payload, int verify_checksum,
+                                  int requested_threads,
+                                  nbz_stream_sink_fn sink_cb, void *sink_ctx,
+                                  nbz_archive_info_t *info_out) {
+  return nbz_stream_decode_nbz3_ex(in_fp, in_label, NULL, decode_payload,
+                                   verify_checksum, requested_threads,
+                                   sink_cb, sink_ctx, info_out);
 }
 
-static uint32_t parse_offset_mask_or_seq(const char *s) {
-  if (!s || !*s) return 0U;
-  if (strncasecmp(s, "seq:", 4) == 0) {
-    uint32_t sid = parse_skip_seq_arg(s + 4);
-    return NBZ_YZ_DYNAMIC_SEQ_FLAG | (sid << 8) | 13U;
+/* ============================================================================
+ * 10. Streaming Sinks (Single-File, USTAR/PAX Tar Extractor/Filter) & Self-Test
+ * ============================================================================ */
+
+typedef struct {
+  FILE    *ofp;
+  int      dry_run;
+  int      has_range;
+  uint64_t range_off;
+  uint64_t range_len;
+  uint64_t cur_off;
+} nbz_single_extract_sink_t;
+
+static int nbz_single_extract_sink_cb(const uint8_t *data, size_t len, void *ctx) {
+  nbz_single_extract_sink_t *s = (nbz_single_extract_sink_t *)ctx;
+  if (s->dry_run || !s->ofp || len == 0U) {
+    s->cur_off += (uint64_t)len;
+    return 1;
   }
-  uint32_t mask = 0U;
-  const char *p = s;
-  while (*p) {
-    char *endp = NULL;
-    long bit = strtol(p, &endp, 10);
-    if (endp == p) break;
-    if (bit >= 1 && bit <= 30) mask |= (1U << (uint32_t)bit);
-    p = endp;
-    while (*p == ',' || *p == ' ' || *p == '+') p++;
+  const uint8_t *wptr = data;
+  size_t wlen = len;
+  if (s->has_range) {
+    uint64_t r_start = s->range_off;
+    uint64_t r_end   = (UINT64_MAX - s->range_len < s->range_off) ? UINT64_MAX : (s->range_off + s->range_len);
+    uint64_t b_start = s->cur_off;
+    uint64_t b_end   = s->cur_off + (uint64_t)len;
+    s->cur_off = b_end;
+    if (b_end <= r_start || b_start >= r_end) return 1;
+    uint64_t lo = (r_start > b_start) ? (r_start - b_start) : 0ULL;
+    uint64_t hi = (r_end < b_end) ? (r_end - b_start) : (uint64_t)len;
+    wptr = data + (size_t)lo;
+    wlen = (size_t)(hi - lo);
+  } else {
+    s->cur_off += (uint64_t)len;
   }
-  return mask;
+  return (wlen == 0U) ? 1 : fwrite_full(wptr, wlen, s->ofp);
+}
+
+/* Streaming USTAR/PAX Tar State Machine (handles Extract, Test Validation, Append-Copy & --remove!) */
+typedef enum {
+  NBZ_TS_HEADER = 0,
+  NBZ_TS_META_DATA,
+  NBZ_TS_FILE_DATA,
+  NBZ_TS_PAD,
+  NBZ_TS_EOF_DRAIN
+} nbz_tar_sink_state_t;
+
+typedef struct {
+  char     path[1024];
+  uint32_t mode;
+  int64_t  mtime;
+} nbz_dir_fixup_t;
+
+typedef struct {
+  nbz_tar_sink_state_t  st;
+  uint8_t               hdr_buf[512];
+  size_t                hdr_fill;
+  char                  cur_meta_tf;
+  uint8_t              *meta_buf;
+  size_t                meta_cap;
+  size_t                meta_fill;
+  uint64_t              rem_data;
+  size_t                rem_pad;
+  int                   has_pax;
+  char                  pax_path[512];
+  char                  pax_link[512];
+  uint64_t              pax_size;
+  uint32_t              seq_counter;
+  uint32_t              matched_cnt;
+
+  /* Mode configuration */
+  int                   verify_only;  /* -t mode: validate TAR structure in O(1) memory */
+  int                   repack_mode;  /* -a / --remove: forward retained TAR members to repacker */
+  nbz_stream_encoder_t *repack_enc;
+  nbz_tar_index_list_t *repack_idx;
+  const nbz_str_list_t *remove_globs;
+  int                   register_kept_in_session;
+
+  /* Extract mode configuration */
+  const char           *base_dir;
+  int                   to_stdout;
+  int                   dry_run;
+  int                   no_clobber;
+  int                   no_meta;
+  int                   no_hidden;
+  int                   has_range;
+  uint64_t              range_off;
+  uint64_t              range_len;
+  const nbz_str_list_t *extract_globs;
+  const nbz_str_list_t *include_globs;
+  const nbz_str_list_t *exclude_globs;
+
+  /* Active member streaming state */
+  int                   cur_active_write;
+  FILE                 *cur_fp;
+  char                  cur_dst_path[1024];
+  uint32_t              cur_mode;
+  int64_t               cur_mtime;
+  uint64_t              cur_file_off;
+
+  nbz_dir_fixup_t      *dir_fixups;
+  size_t                dir_fixup_cnt;
+  size_t                dir_fixup_cap;
+} nbz_tar_sink_t;
+
+static void nbz_tar_sink_cleanup(nbz_tar_sink_t *ts) {
+  if (ts->cur_fp && ts->cur_fp != stdout) {
+    fclose(ts->cur_fp);
+    ts->cur_fp = NULL;
+  }
+  free(ts->meta_buf);   ts->meta_buf   = NULL;
+  free(ts->dir_fixups); ts->dir_fixups = NULL;
+}
+
+static void nbz_parse_pax_buffer(nbz_tar_sink_t *ts, const char *pb, size_t sz) {
+  size_t p = 0U;
+  while (p < sz) {
+    size_t le = p;
+    while (le < sz && pb[le] != '\n') le++;
+    const char *sp = (const char *)memchr(pb + p, ' ', le - p);
+    if (sp && sp + 1 < pb + le) {
+      const char *kv = sp + 1;
+      size_t kv_len = (size_t)((pb + le) - kv);
+      if (kv_len > 5U && memcmp(kv, "path=", 5U) == 0) {
+        size_t vl = kv_len - 5U;
+        if (vl >= sizeof(ts->pax_path)) vl = sizeof(ts->pax_path) - 1U;
+        memcpy(ts->pax_path, kv + 5U, vl);
+        ts->pax_path[vl] = '\0';
+        ts->has_pax = 1;
+      } else if (kv_len > 9U && memcmp(kv, "linkpath=", 9U) == 0) {
+        size_t vl = kv_len - 9U;
+        if (vl >= sizeof(ts->pax_link)) vl = sizeof(ts->pax_link) - 1U;
+        memcpy(ts->pax_link, kv + 9U, vl);
+        ts->pax_link[vl] = '\0';
+        ts->has_pax = 1;
+      } else if (kv_len > 5U && memcmp(kv, "size=", 5U) == 0) {
+        char tmp_s[32];
+        size_t vl = kv_len - 5U;
+        if (vl < sizeof(tmp_s)) {
+          memcpy(tmp_s, kv + 5U, vl);
+          tmp_s[vl] = '\0';
+          ts->pax_size = (uint64_t)strtoull(tmp_s, NULL, 10);
+          ts->has_pax  = 1;
+        }
+      }
+    }
+    p = le + 1U;
+  }
+}
+
+static int nbz_tar_sink_finish_cur_file(nbz_tar_sink_t *ts) {
+  if (ts->repack_mode && ts->cur_active_write) {
+    if (ts->rem_pad > 0U) {
+      uint8_t z[512];
+      memset(z, 0, ts->rem_pad);
+      if (!nbz_enc_write(ts->repack_enc, z, ts->rem_pad)) return 0;
+    }
+    ts->cur_active_write = 0;
+    return 1;
+  }
+  if (ts->cur_fp && ts->cur_fp != stdout) {
+    if (fclose(ts->cur_fp) != 0) { ts->cur_fp = NULL; return 0; }
+    ts->cur_fp = NULL;
+    if (!ts->no_meta && !ts->has_range && ts->cur_dst_path[0] != '\0') {
+      nbz_apply_entry_times_and_mode(ts->cur_dst_path, ts->cur_mode, ts->cur_mtime, 0);
+    }
+  }
+  ts->cur_fp = NULL;
+  ts->cur_active_write = 0;
+  return 1;
+}
+
+static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
+  const uint8_t *hdr = ts->hdr_buf;
+  int all_z = 1;
+  for (size_t i = 0U; i < 512U; ++i) {
+    if (hdr[i] != 0U) { all_z = 0; break; }
+  }
+  if (all_z) {
+    ts->st = NBZ_TS_EOF_DRAIN;
+    return 1;
+  }
+  if (!nbz_verify_ustar_hdr(hdr)) return 0;
+
+  char tf = (hdr[156U] == '\0') ? '0' : (char)hdr[156U];
+  uint64_t sz = nbz_parse_octal(hdr + 124U, 12U);
+  uint64_t padded = (sz + 511ULL) & ~511ULL;
+  size_t pad = (size_t)(padded - sz);
+
+  if (tf == 'x' || tf == 'g' || tf == 'L') {
+    if (sz > 1048576ULL) return 0;
+    size_t msz = (size_t)sz;
+    if (msz + 1U > ts->meta_cap) {
+      uint8_t *nm = (uint8_t *)realloc(ts->meta_buf, msz + 1U);
+      if (!nm) return 0;
+      ts->meta_buf = nm;
+      ts->meta_cap = msz + 1U;
+    }
+    ts->cur_meta_tf = tf;
+    ts->meta_fill   = 0U;
+    ts->rem_data    = sz;
+    ts->rem_pad     = pad;
+    if (sz == 0ULL) {
+      ts->st = (pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER;
+    } else {
+      ts->st = NBZ_TS_META_DATA;
+    }
+    return 1;
+  }
+
+  nbz_tar_entry_meta_t e;
+  memset(&e, 0, sizeof(e));
+  e.seq_no   = ++ts->seq_counter;
+  e.typeflag = tf;
+  e.mode     = (uint32_t)nbz_parse_octal(hdr + 100U, 8U);
+  e.uid      = (uint32_t)nbz_parse_octal(hdr + 108U, 8U);
+  e.gid      = (uint32_t)nbz_parse_octal(hdr + 116U, 8U);
+  e.mtime    = (int64_t)nbz_parse_octal(hdr + 136U, 12U);
+  e.size     = (ts->has_pax && ts->pax_size != UINT64_MAX) ? ts->pax_size : sz;
+  if (tf != '0') e.size = 0ULL;
+
+  if (ts->has_pax && ts->pax_path[0] != '\0') {
+    snprintf(e.path, sizeof(e.path), "%s", ts->pax_path);
+  } else if (hdr[345U] != '\0') {
+    snprintf(e.path, sizeof(e.path), "%.155s/%.100s", (const char *)(hdr + 345U), (const char *)hdr);
+  } else {
+    snprintf(e.path, sizeof(e.path), "%.100s", (const char *)hdr);
+  }
+  if (ts->has_pax && ts->pax_link[0] != '\0') {
+    snprintf(e.linkname, sizeof(e.linkname), "%s", ts->pax_link);
+  } else {
+    snprintf(e.linkname, sizeof(e.linkname), "%.100s", (const char *)(hdr + 157U));
+  }
+
+  ts->pax_path[0] = '\0';
+  ts->pax_link[0] = '\0';
+  ts->pax_size    = UINT64_MAX;
+  ts->has_pax     = 0;
+
+  uint64_t eff_padded = (e.size + 511ULL) & ~511ULL;
+  ts->rem_data = e.size;
+  ts->rem_pad  = (size_t)(eff_padded - e.size);
+  ts->cur_active_write = 0;
+
+  char clean_rel[512];
+  if (!nbz_sanitize_arc_path(e.path, clean_rel, sizeof(clean_rel))) {
+    fprintf(stderr, "[neobyter] error: blocked unsafe path traversal entry '%s'.\n", e.path);
+    return 0;
+  }
+
+  if (ts->verify_only) {
+    ts->matched_cnt++;
+    ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+    return 1;
+  }
+
+  /* Repack mode (-a append existing members or --remove filter) */
+  if (ts->repack_mode) {
+    if (ts->remove_globs && ts->remove_globs->count > 0U && nbz_matches_any_glob(ts->remove_globs, e.path)) {
+      ts->matched_cnt++;
+      if (ts->dry_run || g_opt_verbose) {
+        printf("[remove] [#%u] %s\n", e.seq_no, e.path);
+      }
+      ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+      return 1;
+    }
+    uint32_t new_seq = ts->repack_idx ? (ts->repack_idx->count + 1U) : e.seq_no;
+    if (ts->register_kept_in_session) {
+      new_seq = nbz_session_register_file(e.path, e.path, e.size, e.typeflag);
+      if (new_seq > 0U) g_session_files[new_seq - 1U].state = NBZ_SF_DONE;
+    }
+    e.seq_no = new_seq;
+    if (!ts->dry_run) {
+      uint64_t member_off = ts->repack_enc->total_in_bytes;
+      uint8_t hdrs[3072];
+      size_t hlen = nbz_build_tar_member_headers(&e, ts->no_meta, hdrs);
+      if (!nbz_enc_write(ts->repack_enc, hdrs, hlen)) return 0;
+      e.tar_offset = (e.typeflag == '0') ? ts->repack_enc->total_in_bytes : member_off;
+      if (ts->repack_idx && !nbz_tar_index_push(ts->repack_idx, &e)) return 0;
+      if (e.typeflag == '0' && e.size > 0ULL) {
+        ts->cur_active_write = 1;
+      }
+    }
+    ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+    return 1;
+  }
+
+  /* Extract mode (-x) */
+  if (ts->extract_globs && ts->extract_globs->count > 0U && !nbz_matches_any_glob(ts->extract_globs, e.path)) {
+    ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+    return 1;
+  }
+  if (!nbz_path_passes_filters(e.path, e.typeflag == '5', ts->no_hidden, ts->include_globs, ts->exclude_globs)) {
+    ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+    return 1;
+  }
+
+  ts->matched_cnt++;
+  if (ts->dry_run) {
+    uint64_t show_len = e.size;
+    if (ts->has_range && e.typeflag == '0') {
+      if (ts->range_off >= show_len) show_len = 0ULL;
+      else if (ts->range_len < show_len - ts->range_off) show_len = ts->range_len;
+      else show_len -= ts->range_off;
+    }
+    printf("[dry-run extract] [#%u] %s (%" PRIu64 " B)\n", e.seq_no, clean_rel, show_len);
+    ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+    return 1;
+  }
+
+  if (ts->to_stdout) {
+    if (e.typeflag == '0') {
+      ts->cur_active_write = 1;
+      ts->cur_fp           = stdout;
+      ts->cur_file_off     = 0ULL;
+      ts->cur_dst_path[0]  = '\0';
+    }
+    ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+    return 1;
+  }
+
+  char full_dst[1024];
+  if (strcmp(ts->base_dir, ".") == 0) snprintf(full_dst, sizeof(full_dst), "%s", clean_rel);
+  else snprintf(full_dst, sizeof(full_dst), "%s/%s", ts->base_dir, clean_rel);
+
+  struct stat st_dst;
+  int dst_exists = (lstat(full_dst, &st_dst) == 0);
+  if (dst_exists && ts->no_clobber && e.typeflag != '5') {
+    ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+    return 1;
+  }
+
+  if (e.typeflag == '5') {
+    if (!mkdir_parents(full_dst, 0755U)) return 0;
+    (void)mkdir(full_dst, 0755U);
+    if (!ts->no_meta) {
+      if (ts->dir_fixup_cnt >= ts->dir_fixup_cap) {
+        size_t nc = (ts->dir_fixup_cap == 0U) ? 32U : (ts->dir_fixup_cap * 2U);
+        nbz_dir_fixup_t *nd = (nbz_dir_fixup_t *)realloc(ts->dir_fixups, nc * sizeof(nbz_dir_fixup_t));
+        if (nd) { ts->dir_fixups = nd; ts->dir_fixup_cap = nc; }
+      }
+      if (ts->dir_fixup_cnt < ts->dir_fixup_cap) {
+        nbz_dir_fixup_t *df = &ts->dir_fixups[ts->dir_fixup_cnt++];
+        snprintf(df->path, sizeof(df->path), "%s", full_dst);
+        df->mode  = e.mode;
+        df->mtime = e.mtime;
+      }
+    }
+  } else if (e.typeflag == '2') {
+    if (!mkdir_parents(full_dst, 0755U)) return 0;
+    if (dst_exists) (void)unlink(full_dst);
+    if (symlink(e.linkname, full_dst) != 0) {
+      fprintf(stderr, "[neobyter] error: cannot create symlink '%s': %s\n", full_dst, strerror(errno));
+      return 0;
+    }
+  } else if (e.typeflag == '0') {
+    if (!mkdir_parents(full_dst, 0755U)) return 0;
+    if (dst_exists && S_ISLNK(st_dst.st_mode)) (void)unlink(full_dst);
+    FILE *ofp = fopen(full_dst, "wb");
+    if (!ofp) {
+      fprintf(stderr, "[neobyter] error: cannot create '%s': %s\n", full_dst, strerror(errno));
+      return 0;
+    }
+    snprintf(ts->cur_dst_path, sizeof(ts->cur_dst_path), "%s", full_dst);
+    ts->cur_mode         = e.mode;
+    ts->cur_mtime        = e.mtime;
+    ts->cur_file_off     = 0ULL;
+    ts->cur_fp           = ofp;
+    ts->cur_active_write = 1;
+    if (ts->rem_data == 0ULL) {
+      if (!nbz_tar_sink_finish_cur_file(ts)) return 0;
+    }
+  }
+
+  if (g_opt_verbose && !g_opt_quiet) {
+    fprintf(stderr, "  extracted [#%-4u] %s\n", e.seq_no, full_dst);
+  }
+  ts->st = (ts->rem_data > 0ULL) ? NBZ_TS_FILE_DATA : ((ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER);
+  return 1;
+}
+
+static int nbz_tar_sink_cb(const uint8_t *data, size_t len, void *ctx) {
+  nbz_tar_sink_t *ts = (nbz_tar_sink_t *)ctx;
+  size_t off = 0U;
+  while (off < len) {
+    if (ts->st == NBZ_TS_EOF_DRAIN) {
+      return 1;
+    }
+    if (ts->st == NBZ_TS_HEADER) {
+      size_t need = 512U - ts->hdr_fill;
+      size_t take = (len - off < need) ? (len - off) : need;
+      memcpy(ts->hdr_buf + ts->hdr_fill, data + off, take);
+      ts->hdr_fill += take;
+      off += take;
+      if (ts->hdr_fill == 512U) {
+        ts->hdr_fill = 0U;
+        if (!nbz_tar_sink_on_header(ts)) return 0;
+      }
+    } else if (ts->st == NBZ_TS_META_DATA) {
+      size_t take = ((uint64_t)(len - off) < ts->rem_data) ? (len - off) : (size_t)ts->rem_data;
+      memcpy(ts->meta_buf + ts->meta_fill, data + off, take);
+      ts->meta_fill += take;
+      ts->rem_data  -= (uint64_t)take;
+      off += take;
+      if (ts->rem_data == 0ULL) {
+        ts->meta_buf[ts->meta_fill] = '\0';
+        if (ts->cur_meta_tf == 'x' || ts->cur_meta_tf == 'g') {
+          nbz_parse_pax_buffer(ts, (const char *)ts->meta_buf, ts->meta_fill);
+        } else if (ts->cur_meta_tf == 'L') {
+          snprintf(ts->pax_path, sizeof(ts->pax_path), "%s", (const char *)ts->meta_buf);
+          ts->has_pax = 1;
+        }
+        ts->st = (ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER;
+      }
+    } else if (ts->st == NBZ_TS_FILE_DATA) {
+      size_t take = ((uint64_t)(len - off) < ts->rem_data) ? (len - off) : (size_t)ts->rem_data;
+      if (ts->cur_active_write) {
+        if (ts->repack_mode) {
+          if (!nbz_enc_write(ts->repack_enc, data + off, take)) return 0;
+        } else if (ts->cur_fp) {
+          const uint8_t *wptr = data + off;
+          size_t wlen = take;
+          if (ts->has_range) {
+            uint64_t r_start = ts->range_off;
+            uint64_t r_end   = (UINT64_MAX - ts->range_len < ts->range_off) ? UINT64_MAX : (ts->range_off + ts->range_len);
+            uint64_t b_start = ts->cur_file_off;
+            uint64_t b_end   = b_start + (uint64_t)take;
+            if (b_end <= r_start || b_start >= r_end) {
+              wlen = 0U;
+            } else {
+              uint64_t lo = (r_start > b_start) ? (r_start - b_start) : 0ULL;
+              uint64_t hi = (r_end < b_end) ? (r_end - b_start) : (uint64_t)take;
+              wptr = data + off + (size_t)lo;
+              wlen = (size_t)(hi - lo);
+            }
+          }
+          if (wlen > 0U && !fwrite_full(wptr, wlen, ts->cur_fp)) return 0;
+          ts->cur_file_off += (uint64_t)take;
+        }
+      }
+      ts->rem_data -= (uint64_t)take;
+      off += take;
+      if (ts->rem_data == 0ULL) {
+        if (!nbz_tar_sink_finish_cur_file(ts)) return 0;
+        ts->st = (ts->rem_pad > 0U) ? NBZ_TS_PAD : NBZ_TS_HEADER;
+      }
+    } else if (ts->st == NBZ_TS_PAD) {
+      size_t take = (len - off < ts->rem_pad) ? (len - off) : ts->rem_pad;
+      ts->rem_pad -= take;
+      off += take;
+      if (ts->rem_pad == 0U) ts->st = NBZ_TS_HEADER;
+    }
+  }
+  return 1;
+}
+
+static int nbz_tar_sink_finalize(nbz_tar_sink_t *ts) {
+  /* Reject truncated inner TAR stream that ended mid-header or mid-member! */
+  if (ts->st == NBZ_TS_META_DATA || ts->st == NBZ_TS_FILE_DATA || ts->hdr_fill != 0U) {
+    return 0;
+  }
+  if (!ts->verify_only && !ts->repack_mode && !ts->dry_run && !ts->to_stdout && !ts->no_meta) {
+    for (size_t idx = ts->dir_fixup_cnt; idx > 0U; --idx) {
+      nbz_dir_fixup_t *df = &ts->dir_fixups[idx - 1U];
+      nbz_apply_entry_times_and_mode(df->path, df->mode, df->mtime, 0);
+    }
+  }
+  return 1;
+}
+
+/* Stream session files [start_idx .. g_session_count) directly into `enc` in 256 KiB chunks */
+static int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *enc, nbz_tar_index_list_t *tlist,
+                                           uint32_t start_idx, int deref_symlinks, int no_meta) {
+  const size_t io_cap = 262144U;
+  uint8_t *io_buf = (uint8_t *)malloc(io_cap);
+  if (!io_buf) return 0;
+
+  for (uint32_t i = start_idx; i < g_session_count; ++i) {
+    nbz_poll_hotkeys();
+    if (g_abort_signal) { free(io_buf); return 0; }
+    if (g_stop_and_save) break;
+
+    pthread_mutex_lock(&g_session_mutex);
+    if (g_session_files[i].req_skip || g_session_files[i].state == NBZ_SF_SKIPPED) {
+      g_session_files[i].state = NBZ_SF_SKIPPED;
+      pthread_mutex_unlock(&g_session_mutex);
+      continue;
+    }
+    g_session_files[i].state = NBZ_SF_ACTIVE;
+    g_active_seq_no          = g_session_files[i].seq_no;
+    g_global_fast_req        = g_session_files[i].req_fast ? 1 : 0;
+    char fs_path[512], arc_path[512];
+    snprintf(fs_path,  sizeof(fs_path),  "%s", g_session_files[i].fs_path);
+    snprintf(arc_path, sizeof(arc_path), "%s", g_session_files[i].arc_path);
+    uint32_t seq_no = g_session_files[i].seq_no;
+    pthread_mutex_unlock(&g_session_mutex);
+
+    struct stat st;
+    if ((deref_symlinks ? stat(fs_path, &st) : lstat(fs_path, &st)) != 0) {
+      fprintf(stderr, "[neobyter] error: cannot stat [#%u] '%s': %s\n", seq_no, fs_path, strerror(errno));
+      free(io_buf);
+      return 0;
+    }
+
+    nbz_tar_entry_meta_t m;
+    memset(&m, 0, sizeof(m));
+    m.seq_no = seq_no;
+    m.mode   = no_meta ? (S_ISDIR(st.st_mode) ? 0755U : 0644U) : (uint32_t)(st.st_mode & 07777U);
+    m.uid    = no_meta ? 0U : (uint32_t)st.st_uid;
+    m.gid    = no_meta ? 0U : (uint32_t)st.st_gid;
+    m.mtime  = no_meta ? 0  : (int64_t)st.st_mtime;
+    snprintf(m.path, sizeof(m.path), "%s", arc_path);
+
+    FILE *fp = NULL;
+    if (S_ISDIR(st.st_mode)) {
+      m.typeflag = '5';
+      m.size     = 0ULL;
+    } else if (S_ISLNK(st.st_mode)) {
+      m.typeflag = '2';
+      m.size     = 0ULL;
+      ssize_t rl = readlink(fs_path, m.linkname, sizeof(m.linkname) - 1U);
+      if (rl < 0) {
+        fprintf(stderr, "[neobyter] error: cannot readlink [#%u] '%s': %s\n", seq_no, fs_path, strerror(errno));
+        free(io_buf);
+        return 0;
+      }
+      m.linkname[rl] = '\0';
+    } else if (S_ISREG(st.st_mode)) {
+      m.typeflag = '0';
+      m.size     = (uint64_t)st.st_size;
+      fp = fopen(fs_path, "rb");
+      if (!fp) {
+        fprintf(stderr, "[neobyter] error: cannot open [#%u] '%s': %s\n", seq_no, fs_path, strerror(errno));
+        free(io_buf);
+        return 0;
+      }
+    } else {
+      continue;
+    }
+
+    uint64_t member_off = enc->total_in_bytes;
+    uint8_t hdrs[3072];
+    size_t hlen = nbz_build_tar_member_headers(&m, no_meta, hdrs);
+    if (!nbz_enc_write(enc, hdrs, hlen)) {
+      if (fp) fclose(fp);
+      free(io_buf);
+      return 0;
+    }
+    m.tar_offset = (m.typeflag == '0') ? enc->total_in_bytes : member_off;
+
+    if (fp) {
+      uint64_t rem = m.size;
+      while (rem > 0ULL) {
+        nbz_poll_hotkeys();
+        if (g_abort_signal) { fclose(fp); free(io_buf); return 0; }
+        size_t want = (rem > (uint64_t)io_cap) ? io_cap : (size_t)rem;
+        size_t got  = fread_full(io_buf, want, fp);
+        if (got > 0U) {
+          if (!nbz_enc_write(enc, io_buf, got)) { fclose(fp); free(io_buf); return 0; }
+          rem -= (uint64_t)got;
+        }
+        if (got < want) {
+          if (ferror(fp)) {
+            fprintf(stderr, "[neobyter] error: read error on [#%u] '%s'\n", seq_no, fs_path);
+            fclose(fp); free(io_buf);
+            return 0;
+          }
+          /* File truncated concurrently on disk: zero-pad to preserve USTAR alignment */
+          memset(io_buf, 0, want - got);
+          if (!nbz_enc_write(enc, io_buf, want - got)) { fclose(fp); free(io_buf); return 0; }
+          rem -= (uint64_t)(want - got);
+          break;
+        }
+      }
+      fclose(fp);
+      size_t pad = (size_t)(((m.size + 511ULL) & ~511ULL) - m.size);
+      if (pad > 0U) {
+        uint8_t z[512];
+        memset(z, 0, pad);
+        if (!nbz_enc_write(enc, z, pad)) { free(io_buf); return 0; }
+      }
+    }
+
+    if (!nbz_tar_index_push(tlist, &m)) { free(io_buf); return 0; }
+
+    pthread_mutex_lock(&g_session_mutex);
+    int was_fast = g_session_files[i].req_fast || g_global_fast_req;
+    g_session_files[i].state = was_fast ? NBZ_SF_FAST : NBZ_SF_DONE;
+    g_global_fast_req        = 0;
+    pthread_mutex_unlock(&g_session_mutex);
+
+    if (g_opt_verbose && !g_opt_quiet) {
+      fprintf(stderr, "\r\033[2K  added [#%-4u] %s (%" PRIu64 " B)\n", seq_no, m.path, m.size);
+    }
+  }
+
+  free(io_buf);
+  uint8_t z1024[1024];
+  memset(z1024, 0, sizeof(z1024));
+  return nbz_enc_write(enc, z1024, sizeof(z1024));
+}
+
+/* ---------------- Built-in Fast Self-Test (`./neobyter --test` with no archive) ---------------- */
+
+static int nbz_selftest_mem_sink(const uint8_t *data, size_t len, void *ctx) {
+  nbz_lz_planes_t *acc = (nbz_lz_planes_t *)ctx;
+  if (acc->cmd_len + len > acc->cmd_cap) return 0;
+  memcpy(acc->cmd + acc->cmd_len, data, len);
+  acc->cmd_len += len;
+  return 1;
+}
+
+static int nbz_run_builtin_selftest(int num_threads) {
+  printf("neobyter %s — running built-in codec & streaming container self-test...\n", NBZ_VERSION_STR);
+  fflush(stdout);
+
+  /* 1. FIPS 180-4 SHA-256 vector ("abc") + 65,536-word Rainbow Dictionary bijection */
+  printf("  [1/5] FIPS 180-4 SHA-256 & 16-bit Rainbow Dictionary bijection... ");
+  fflush(stdout);
+  {
+    static const uint8_t k_abc[3] = { 'a', 'b', 'c' };
+    static const uint8_t k_exp[32] = {
+      0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
+      0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad
+    };
+    uint8_t dig[32];
+    nbz_sha256_buf(k_abc, 3U, dig);
+    if (memcmp(dig, k_exp, 32U) != 0) { printf("FAIL (SHA-256 vector)\n"); return 1; }
+    const nbz_sha256_dict_t *d = nbz_get_sha256_dict();
+    if (d->occupied_buckets < 40000U || d->occupied_buckets > 43000U || d->num_singletons < 20000U) { printf("FAIL (dict stats %u)\n", d->occupied_buckets); return 1; }
+    for (uint32_t w = 0U; w < 65536U; ++w) {
+      uint16_t r = d->input_to_rank[w];
+      uint16_t b = d->rank_to_bucket[r];
+      uint8_t  o = d->input_to_ord[w];
+      if (b != d->input_to_bucket[w] || d->colliding_inputs[d->bucket_head[b] + o] != (uint16_t)w) {
+        printf("FAIL (word %u)\n", w);
+        return 1;
+      }
+    }
+  }
+  printf("PASS\n");
+
+  /* 2. Default SHA-256 Multi-Round + Lookahead + 16 Sequences (including BF16 .safetensors pattern) */
+  printf("  [2/5] Default SHA-256 multi-round + lookahead + BF16 tensor split... ");
+  fflush(stdout);
+  {
+    const size_t n = 196608U;
+    uint8_t *bf16 = (uint8_t *)malloc(n);
+    if (!bf16) return 1;
+    uint32_t rng = 0x12345678U;
+    for (size_t i = 0U; i < n / 2U; ++i) {
+      rng = rng * 1664525U + 1013904223U;
+      uint8_t exp_b = (uint8_t)(122U + (rng & 3U)); /* Realistic narrow BF16 weight exponent */
+      uint8_t man_b = (uint8_t)((rng >> 16U) & 0xFFU);
+      bf16[2U * i]      = (uint8_t)(((exp_b & 1U) << 7U) | (man_b & 0x7FU));
+      bf16[2U * i + 1U] = (uint8_t)((man_b & 0x80U) | (exp_b >> 1U));
+    }
+    uint16_t rounds = 0U;
+    uint8_t top_c = 0U;
+    size_t clen = 0U;
+    uint8_t *comp = nbz_compress_block_multiround(bf16, n, 6, 0, NULL, &rounds, &top_c, &clen);
+    if (!comp || rounds == 0U || clen >= (n * 78U) / 100U) {
+      free(comp); free(bf16);
+      printf("FAIL (ratio %zu/%zu)\n", clen, n);
+      return 1;
+    }
+    uint8_t *dec = nbz_decompress_block_multiround_safe(comp, clen, (uint32_t)n, rounds);
+    int eq = (dec && memcmp(dec, bf16, n) == 0);
+    free(dec); free(comp); free(bf16);
+    if (!eq) { printf("FAIL (round-trip)\n"); return 1; }
+  }
+  printf("PASS\n");
+
+  /* 3. Bounded-Memory Streaming Gear + 256-Bit SHA-256 CDC Ring Deduplication */
+  printf("  [3/5] Streaming Gear + 256-bit SHA-256 CDC ring deduplication... ");
+  fflush(stdout);
+  {
+    const size_t n = 131072U;
+    uint8_t *dup_in = (uint8_t *)malloc(n);
+    if (!dup_in) return 1;
+    uint32_t s = 0xCAFEBABEU;
+    for (size_t i = 0U; i < 32768U; ++i) {
+      s ^= s << 13U; s ^= s >> 17U; s ^= s << 5U;
+      dup_in[i] = (uint8_t)(s & 0xFFU);
+    }
+    memcpy(dup_in + 32768U, dup_in, 32768U);
+    memcpy(dup_in + 65536U, dup_in, 65536U);
+
+    nbz_cdc_ring_t enc_r, dec_r;
+    if (!nbz_cdc_ring_init(&enc_r, 4U * 1024U * 1024U, 1) ||
+        !nbz_cdc_ring_init(&dec_r, 4U * 1024U * 1024U, 0)) {
+      free(dup_in); return 1;
+    }
+    uint8_t *canon = NULL, *rcp = NULL;
+    size_t canon_len = 0U, rcp_len = 0U;
+    int hit = nbz_cdc_dedup_slice(&enc_r, dup_in, n, &canon, &canon_len, &rcp, &rcp_len);
+    uint8_t *rest = hit ? nbz_cdc_restore_slice_safe(&dec_r, canon, canon_len, rcp, rcp_len, n) : NULL;
+    int ok = (hit && canon_len < (n / 2U) && rest && memcmp(rest, dup_in, n) == 0);
+    free(canon); free(rcp); free(rest); free(dup_in);
+    nbz_cdc_ring_free(&enc_r); nbz_cdc_ring_free(&dec_r);
+    if (!ok) { printf("FAIL\n"); return 1; }
+  }
+  printf("PASS\n");
+
+  /* 4. Ultra (-u) 8-Codec Tournament Round-Trip */
+  printf("  [4/5] Ultra (-u) 8-codec tournament & sub-block split... ");
+  fflush(stdout);
+  {
+    const size_t n = 140000U;
+    uint8_t *mix = (uint8_t *)malloc(n);
+    if (!mix) return 1;
+    for (size_t i = 0U; i < n / 2U; ++i) {
+      mix[i] = (uint8_t)("const int sha256_round = 16; /* structured text */\n"[i % 51U]);
+    }
+    for (size_t i = n / 2U; i < n; ++i) {
+      mix[i] = (uint8_t)((i * 7U + (i >> 5U)) & 0xFFU);
+    }
+    uint16_t rounds = 0U;
+    uint8_t top_c = 0U;
+    size_t clen = 0U;
+    uint8_t *comp = nbz_compress_block_multiround(mix, n, 6, 1, NULL, &rounds, &top_c, &clen);
+    uint8_t *dec  = comp ? nbz_decompress_block_multiround_safe(comp, clen, (uint32_t)n, rounds) : NULL;
+    int ok = (comp && dec && clen < n / 3U && memcmp(dec, mix, n) == 0);
+    free(comp); free(dec); free(mix);
+    if (!ok) { printf("FAIL\n"); return 1; }
+  }
+  printf("PASS\n");
+
+  /* 5. Streaming NBZ3 Container + Parallel Decode + Bit-Rot Detection */
+  printf("  [5/5] Streaming NBZ3 container & SHA-256 bit-rot detection... ");
+  fflush(stdout);
+  {
+    FILE *tfp = tmpfile();
+    if (!tfp) { printf("FAIL (tmpfile)\n"); return 1; }
+    const size_t n = 300000U;
+    uint8_t *src = (uint8_t *)malloc(n);
+    uint8_t *dst = (uint8_t *)malloc(n);
+    if (!src || !dst) { fclose(tfp); free(src); free(dst); return 1; }
+    for (size_t i = 0U; i < n; ++i) src[i] = (uint8_t)((i % 97U) ^ ((i >> 8U) & 0x3FU));
+
+    nbz_stream_encoder_t enc;
+    uint64_t written = 0ULL;
+    int eok = nbz_enc_init(&enc, tfp, 65536U, 5, 0, num_threads, 0, 1, NULL, n) &&
+              nbz_enc_write(&enc, src, 111111U) &&
+              nbz_enc_write(&enc, src + 111111U, n - 111111U) &&
+              nbz_enc_finish(&enc, NULL, 0U, &written);
+    if (!eok) { fclose(tfp); free(src); free(dst); printf("FAIL (encode)\n"); return 1; }
+
+    rewind(tfp);
+    nbz_lz_planes_t sink_acc;
+    memset(&sink_acc, 0, sizeof(sink_acc));
+    sink_acc.cmd     = dst;
+    sink_acc.cmd_cap = n;
+    nbz_archive_info_t info;
+    int dok = nbz_stream_decode_nbz3(tfp, "<selftest>", 1, 1, num_threads,
+                                     nbz_selftest_mem_sink, &sink_acc, &info);
+    nbz_free_archive_info(&info);
+    if (!dok || sink_acc.cmd_len != n || memcmp(src, dst, n) != 0) {
+      fclose(tfp); free(src); free(dst);
+      printf("FAIL (decode)\n");
+      return 1;
+    }
+
+    /* Flip 1 bit inside first BLK3 payload and confirm checksum rejection */
+    if (fseeko(tfp, 72, SEEK_SET) == 0) {
+      uint8_t b = 0U;
+      if (fread(&b, 1U, 1U, tfp) == 1U && fseeko(tfp, 72, SEEK_SET) == 0) {
+        b ^= 0x01U;
+        (void)fwrite(&b, 1U, 1U, tfp);
+      }
+    }
+    rewind(tfp);
+    sink_acc.cmd_len = 0U;
+    int saved_q = g_opt_quiet;
+    g_opt_quiet = 2;
+    int rot_ok = nbz_stream_decode_nbz3(tfp, "<selftest-corrupt>", 1, 1, 1,
+                                        nbz_selftest_mem_sink, &sink_acc, &info);
+    g_opt_quiet = saved_q;
+    nbz_free_archive_info(&info);
+    fclose(tfp);
+    free(src);
+    free(dst);
+    if (rot_ok != 0) { printf("FAIL (bit-rot undetected)\n"); return 1; }
+  }
+  printf("PASS\n");
+  printf("All 5 built-in self-tests PASSED. (Tip: pass a file path — 'neobyter -t <archive.nbz>' — to verify an archive.)\n");
+  return 0;
+}
+
+/* ============================================================================
+ * 11. High-Level CLI Parser & Streaming Operations
+ * ============================================================================ */
+
+static int is_dir_path(const char *p) {
+  struct stat st;
+  return (p && stat(p, &st) == 0 && S_ISDIR(st.st_mode)) ? 1 : 0;
+}
+
+static int has_tar_nbz_ext(const char *p) {
+  if (!p) return 0;
+  size_t l = strlen(p);
+  return ((l > 8U && strcasecmp(p + l - 8U, ".tar.nbz") == 0) ||
+          (l > 5U && strcasecmp(p + l - 5U, ".tnbz") == 0)) ? 1 : 0;
+}
+
+static int has_any_nbz_ext(const char *p) {
+  if (!p) return 0;
+  size_t l = strlen(p);
+  return (has_tar_nbz_ext(p) || (l > 4U && strcasecmp(p + l - 4U, ".nbz") == 0)) ? 1 : 0;
+}
+
+static int same_file_on_disk(const char *a, const char *b) {
+  if (!a || !b || strcmp(a, "-") == 0 || strcmp(b, "-") == 0) return 0;
+  struct stat sa, sb;
+  if (stat(a, &sa) == 0 && stat(b, &sb) == 0) {
+    return (sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino) ? 1 : 0;
+  }
+  return (strcmp(a, b) == 0) ? 1 : 0;
+}
+
+static int parse_byte_size_arg(const char *s, size_t *out_bytes) {
+  if (!s || !*s) return 0;
+  errno = 0;
+  char *endp = NULL;
+  unsigned long long v = strtoull(s, &endp, 10);
+  if (errno != 0 || endp == s || v == 0ULL) return 0;
+  uint64_t mult = 1024ULL * 1024ULL;
+  if (*endp != '\0') {
+    if (strcasecmp(endp, "b") == 0) mult = 1ULL;
+    else if (strcasecmp(endp, "k") == 0 || strcasecmp(endp, "kb") == 0 || strcasecmp(endp, "kib") == 0) mult = 1024ULL;
+    else if (strcasecmp(endp, "m") == 0 || strcasecmp(endp, "mb") == 0 || strcasecmp(endp, "mib") == 0) mult = 1024ULL * 1024ULL;
+    else return 0;
+  }
+  uint64_t bytes = v * mult;
+  if (bytes < NBZ_MIN_BLOCK_SIZE || bytes > NBZ_MAX_BLOCK_SIZE) return 0;
+  *out_bytes = (size_t)bytes;
+  return 1;
+}
+
+static int parse_byte_range_spec(const char *s, uint64_t *off_out, uint64_t *len_out) {
+  const char *col = strchr(s, ':');
+  if (!col || col == s || col[1] == '\0') return 0;
+  char *e1 = NULL, *e2 = NULL;
+  errno = 0;
+  unsigned long long o = strtoull(s, &e1, 10);
+  unsigned long long l = strtoull(col + 1, &e2, 10);
+  if (errno != 0 || e1 != col || *e2 != '\0') return 0;
+  *off_out = (uint64_t)o;
+  *len_out = (uint64_t)l;
+  return 1;
 }
 
 static void print_usage(const char *prog) {
-  printf("neobyter - 64-algorithm multi-license tournament & 48-sequence prime-variant (+p_a - p_b) archiver\n");
-  printf("usage:\n");
-  printf("  %s -a <input_path> <archive.nbz|archive.tar.nbz> [options]\n", prog);
-  printf("  %s -x <archive.nbz|archive.tar.nbz> <output_path> [options]\n", prog);
-  printf("  %s -i <file_or_archive>\n", prog);
-  printf("  %s --test [-t <threads>]\n\n", prog);
-  printf("options:\n");
-  printf("  -o,  --overdrive           enable deep combinatorial bit-shifting & 48-sequence (+p_a - p_b) tournament\n");
-  printf("                             with auto-skip when compression rate drops below --slow-kb per 10 min\n");
-  printf("  -om, --overdrive-max       exhaustive overdrive until no further bit reduction is possible\n");
-  printf("  --slow-kb <min[-max]>      set slow compression auto-skip threshold in KB per 10 min (default: 1-16)\n");
-  printf("  -b,  --block-size <MB>     set block size in MB up to 64 MB (default: 64 MB)\n");
-  printf("  -t,  --threads <n>         number of worker threads\n");
-  printf("  --skip-seq <0..47|name>    select mathematical/prime skip sequence (0..47, e.g. prime, twin, sophie, fib)\n");
-  printf("  --skip-n <stride>          set base bit-skip stride\n");
-  printf("  --plus-y <list|seq:id>     set +y bit offsets or prime variant (e.g. 1,3,5 or seq:2)\n");
-  printf("  --minus-z <list|seq:id>    set -z bit offsets or prime variant (e.g. 1,2 or seq:5)\n");
-  printf("  --rem-stages <1..12>       recursive remainder-of-bits extraction stages (default: 6)\n");
-  printf("  --sieve-mode <mode>        bit-sieve mode: auto (both compete), reducing (scenario a), refill (scenario b)\n");
-  printf("  --min-rem-bits <bits>      minimum remaining bits before stopping reducing sieve (default: 256)\n");
-  printf("  --refill-win-kb <KB>       target active window in KB (up to 65536 KB = 64 MB) for scenario b refill\n");
+  printf("neobyter v%s — Streaming SHA-256 Multi-Round & Ultra-Tournament Archiver (.nbz / .tar.nbz)\n\n", NBZ_VERSION_STR);
+  printf("Usage:\n");
+  printf("  %s -c [options] <inputs...> [-o <archive.nbz|archive.tar.nbz>]\n", prog);
+  printf("  %s -a [options] <inputs...> [<archive.tar.nbz>]\n", prog);
+  printf("  %s -x [options] <archive> [-o <dest> | -C <dir>]\n", prog);
+  printf("  %s -l [options] <archive>\n", prog);
+  printf("  %s -t [options] [<archive>...]   (no <archive> runs built-in codec self-test)\n", prog);
+  printf("  %s --remove <glob> <archive.tar.nbz>\n\n", prog);
+  printf("Modes:\n");
+  printf("  -c, --create               Create a new .nbz or .tar.nbz archive\n");
+  printf("  -a, --add, --append        Create archive or append inputs to an existing .tar.nbz\n");
+  printf("  -x, --extract              Extract files from an archive\n");
+  printf("  -l, --list                 List archive metadata and indexed member contents\n");
+  printf("  -t, --test                 Verify archive SHA-256 integrity (or run self-test if no archive given)\n");
+  printf("      --remove <glob>        Remove matching member(s) from an existing .tar.nbz archive\n\n");
+  printf("Compression & Performance:\n");
+  printf("      (default)              Streaming SHA-256 multi-round engine + lookahead + 16 sequences + CDC dedup\n");
+  printf("  -u, --ultra                Race all 8 distinct compression algorithms across rounds until convergence\n");
+  printf("  -1 .. -9, --fast, --best   Compression effort / lookahead depth (default: -6)\n");
+  printf("  -j, --threads <N>          Max worker threads for compression & decompression (0 = auto cores)\n");
+  printf("  -b, --block-size <SIZE>    Block size: 64K..64M (bare integer = MiB; default: 4M)\n\n");
+  printf("Input / Output & Filtering:\n");
+  printf("  -o, --output <PATH>        Explicit output archive or extraction target path\n");
+  printf("  -C, --directory <DIR>      Change to <DIR> before archiving or extracting\n");
+  printf("      --stdout               Write compressed or extracted stream to standard output\n");
+  printf("  -f, --force                Overwrite existing output files without prompting\n");
+  printf("  -n, --no-clobber           Do not overwrite existing files during extraction\n");
+  printf("      --extract-file <GLOB>  Extract only matching member(s) from a .tar.nbz archive\n");
+  printf("      --byte-range <OFF:LEN> Extract only byte range [OFF, OFF+LEN) of matched data\n");
+  printf("  -r, --recursive            Recurse into directories (default; --no-recursive to disable)\n");
+  printf("  -P, --no-dereference       Store symbolic links as links (default)\n");
+  printf("  -L, --dereference          Follow symbolic links (with cycle protection)\n");
+  printf("      --include <GLOB>       Include only matching paths (comma-separated or repeatable)\n");
+  printf("      --exclude <GLOB>       Exclude matching paths (comma-separated or repeatable)\n");
+  printf("      --no-hidden            Exclude hidden dot-files and dot-directories\n");
+  printf("      --no-metadata          Omit uid/gid/permissions/timestamps on create or extract\n");
+  printf("      --no-checksum          Skip SHA-256 verification during extraction\n");
+  printf("      --dry-run              Show sequential [#1..#N] plan without modifying disk\n");
+  printf("  -q, --quiet                Suppress progress and non-error messages\n");
+  printf("  -v, --verbose              Verbose per-file [#seq] and per-block codec diagnostics\n");
+  printf("  -h, --help                 Display this help message and exit\n");
+  printf("  -V, --version              Display version information and exit\n");
+}
+
+enum {
+  OPT_NO_RECURSIVE = 1000,
+  OPT_STDOUT,
+  OPT_REMOVE,
+  OPT_EXTRACT_FILE,
+  OPT_BYTE_RANGE,
+  OPT_INCLUDE,
+  OPT_EXCLUDE,
+  OPT_NO_HIDDEN,
+  OPT_NO_METADATA,
+  OPT_NO_CHECKSUM,
+  OPT_DRY_RUN
+};
+
+typedef struct {
+  const nbz_archive_info_t *info;
+  nbz_tar_sink_t           *ts;
+} nbz_test_sink_ctx_t;
+
+static int nbz_test_sink_cb(const uint8_t *data, size_t len, void *ctx) {
+  nbz_test_sink_ctx_t *tc = (nbz_test_sink_ctx_t *)ctx;
+  if (tc->info && (tc->info->flags & NBZ_FLAG_IS_TAR)) {
+    return nbz_tar_sink_cb(data, len, tc->ts);
+  }
+  return 1;
 }
 
 int main(int argc, char **argv) {
-  nbz_install_sigwinch_handler();
-  nbz_install_sigint_handler();
-  if (argc < 2) { print_usage(argv[0]); return 1; }
+#ifdef __GLIBC__
+  /* Return >= 128 KiB block scratch directly to Linux via munmap; cap thread arenas */
+  (void)mallopt(M_ARENA_MAX, 2);
+  (void)mallopt(M_MMAP_THRESHOLD, 131072);
+#endif
+  if (argc < 2) {
+    print_usage(argv[0]);
+    return 1;
+  }
 
-  int mode_add = 0, mode_ext = 0, mode_id = 0, mode_test = 0;
-  int threads = 4;
-  long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
-  if (ncpu > 0 && ncpu <= 64) threads = (int)ncpu;
-  size_t block_size = DEFAULT_BLOCK_SIZE;
-  uint32_t custom_passes = 0U;
-  const char *in_path = NULL;
-  const char *out_path = NULL;
+  int mode_create = 0, mode_append = 0, mode_extract = 0, mode_list = 0, mode_test = 0;
+  int ultra_mode  = 0;
+  int level       = 6;
+  long hw_cores   = sysconf(_SC_NPROCESSORS_ONLN);
+  int num_threads = (hw_cores > 0 && hw_cores <= 64) ? (int)hw_cores : 4;
+  size_t block_size = NBZ_DEFAULT_BLOCK_SIZE;
 
-  for (int i = 1; i < argc; i++) {
-    const char *a = argv[i];
-    if (strcmp(a, "-a") == 0 || strcmp(a, "--add") == 0) {
-      mode_add = 1;
-      if (i + 1 < argc && argv[i + 1][0] != '-') {
-        in_path = argv[++i];
-        if (i + 1 < argc && argv[i + 1][0] != '-') {
-          out_path = argv[++i];
+  const char *opt_output    = NULL;
+  const char *opt_chdir     = NULL;
+  int opt_to_stdout         = 0;
+  int opt_force             = 0;
+  int opt_no_clobber        = 0;
+  int opt_recursive         = 1;
+  int opt_deref             = 0;
+  int opt_no_hidden         = 0;
+  int opt_no_metadata       = 0;
+  int opt_verify_checksum   = 1;
+  int opt_dry_run           = 0;
+  int has_byte_range        = 0;
+  uint64_t range_off        = 0ULL;
+  uint64_t range_len        = 0ULL;
+
+  nbz_str_list_t remove_globs       = { NULL, 0U };
+  nbz_str_list_t extract_file_globs = { NULL, 0U };
+  nbz_str_list_t include_globs      = { NULL, 0U };
+  nbz_str_list_t exclude_globs      = { NULL, 0U };
+
+  static const struct option long_opts[] = {
+    { "create",         no_argument,       NULL, 'c' },
+    { "add",            no_argument,       NULL, 'a' },
+    { "append",         no_argument,       NULL, 'a' },
+    { "extract",        no_argument,       NULL, 'x' },
+    { "list",           no_argument,       NULL, 'l' },
+    { "test",           no_argument,       NULL, 't' },
+    { "self-test",      no_argument,       NULL, 't' },
+    { "ultra",          no_argument,       NULL, 'u' },
+    { "fast",           no_argument,       NULL, '1' },
+    { "best",           no_argument,       NULL, '9' },
+    { "threads",        required_argument, NULL, 'j' },
+    { "block-size",     required_argument, NULL, 'b' },
+    { "output",         required_argument, NULL, 'o' },
+    { "directory",      required_argument, NULL, 'C' },
+    { "stdout",         no_argument,       NULL, OPT_STDOUT },
+    { "force",          no_argument,       NULL, 'f' },
+    { "no-clobber",     no_argument,       NULL, 'n' },
+    { "remove",         required_argument, NULL, OPT_REMOVE },
+    { "extract-file",   required_argument, NULL, OPT_EXTRACT_FILE },
+    { "byte-range",     required_argument, NULL, OPT_BYTE_RANGE },
+    { "recursive",      no_argument,       NULL, 'r' },
+    { "no-recursive",   no_argument,       NULL, OPT_NO_RECURSIVE },
+    { "no-dereference", no_argument,       NULL, 'P' },
+    { "dereference",    no_argument,       NULL, 'L' },
+    { "include",        required_argument, NULL, OPT_INCLUDE },
+    { "exclude",        required_argument, NULL, OPT_EXCLUDE },
+    { "no-hidden",      no_argument,       NULL, OPT_NO_HIDDEN },
+    { "no-metadata",    no_argument,       NULL, OPT_NO_METADATA },
+    { "no-checksum",    no_argument,       NULL, OPT_NO_CHECKSUM },
+    { "dry-run",        no_argument,       NULL, OPT_DRY_RUN },
+    { "quiet",          no_argument,       NULL, 'q' },
+    { "verbose",        no_argument,       NULL, 'v' },
+    { "help",           no_argument,       NULL, 'h' },
+    { "version",        no_argument,       NULL, 'V' },
+    { NULL,             0,                 NULL, 0   }
+  };
+
+  int opt;
+  while ((opt = getopt_long(argc, argv, "caxltu123456789j:b:o:C:fnrPLqvhV", long_opts, NULL)) != -1) {
+    switch (opt) {
+      case 'c': mode_create = 1; break;
+      case 'a': mode_append = 1; break;
+      case 'x': mode_extract = 1; break;
+      case 'l': mode_list = 1; break;
+      case 't': mode_test = 1; break;
+      case 'u': ultra_mode = 1; break;
+      case '1': case '2': case '3': case '4': case '5':
+      case '6': case '7': case '8': case '9':
+        level = opt - '0';
+        break;
+      case 'j': {
+        char *ep = NULL;
+        errno = 0;
+        long v = strtol(optarg, &ep, 10);
+        if (errno != 0 || ep == optarg || *ep != '\0' || v < 0L || v > 256L) {
+          fprintf(stderr, "[neobyter] error: invalid thread count '%s' (expected 0..256).\n", optarg);
+          goto cleanup_fail;
+        }
+        num_threads = (v == 0L) ? ((hw_cores > 0 && hw_cores <= 64) ? (int)hw_cores : 4) : (int)v;
+        break;
+      }
+      case 'b':
+        if (!parse_byte_size_arg(optarg, &block_size)) {
+          fprintf(stderr, "[neobyter] error: invalid block size '%s' (expected 64K..64M, e.g. 4M or 16).\n", optarg);
+          goto cleanup_fail;
+        }
+        break;
+      case 'o': opt_output = optarg; break;
+      case 'C': opt_chdir = optarg; break;
+      case OPT_STDOUT: opt_to_stdout = 1; break;
+      case 'f': opt_force = 1; opt_no_clobber = 0; break;
+      case 'n': opt_no_clobber = 1; opt_force = 0; break;
+      case OPT_REMOVE:
+        nbz_str_list_push(&remove_globs, optarg);
+        break;
+      case OPT_EXTRACT_FILE:
+        mode_extract = 1;
+        nbz_str_list_push(&extract_file_globs, optarg);
+        break;
+      case OPT_BYTE_RANGE:
+        if (!parse_byte_range_spec(optarg, &range_off, &range_len)) {
+          fprintf(stderr, "[neobyter] error: invalid --byte-range '%s' (expected OFFSET:LENGTH).\n", optarg);
+          goto cleanup_fail;
+        }
+        has_byte_range = 1;
+        break;
+      case 'r': opt_recursive = 1; break;
+      case OPT_NO_RECURSIVE: opt_recursive = 0; break;
+      case 'P': opt_deref = 0; break;
+      case 'L': opt_deref = 1; break;
+      case OPT_INCLUDE: nbz_str_list_push(&include_globs, optarg); break;
+      case OPT_EXCLUDE: nbz_str_list_push(&exclude_globs, optarg); break;
+      case OPT_NO_HIDDEN: opt_no_hidden = 1; break;
+      case OPT_NO_METADATA: opt_no_metadata = 1; break;
+      case OPT_NO_CHECKSUM: opt_verify_checksum = 0; break;
+      case OPT_DRY_RUN: opt_dry_run = 1; break;
+      case 'q': g_opt_quiet = 1; break;
+      case 'v': g_opt_verbose = 1; break;
+      case 'h':
+        print_usage(argv[0]);
+        goto cleanup_ok;
+      case 'V':
+        printf("neobyter %s (NBZ3 streaming format v%u, FIPS 180-4 SHA-256 multi-round + 8-codec ultra)\n",
+               NBZ_VERSION_STR, NBZ_FORMAT_VERSION);
+        goto cleanup_ok;
+      default:
+        fprintf(stderr, "Run '%s --help' for usage.\n", argv[0]);
+        goto cleanup_fail;
+    }
+  }
+
+  int mode_remove = (remove_globs.count > 0U && !mode_create && !mode_append) ? 1 : 0;
+  int mode_sum = (mode_create || mode_append ? 1 : 0) + mode_extract + mode_list + mode_test + mode_remove;
+  if (mode_sum == 0) {
+    fprintf(stderr, "[neobyter] error: specify an operation mode (-c, -a, -x, -l, -t, or --remove).\n");
+    goto cleanup_fail;
+  }
+  if (mode_sum > 1) {
+    fprintf(stderr, "[neobyter] error: conflicting operation modes specified.\n");
+    goto cleanup_fail;
+  }
+
+  int n_pos = argc - optind;
+  char **pos_args = argv + optind;
+
+  /* --------------------------------------------------------------------------
+   * MODE 1: LIST (-l) or TEST (-t / --test)
+   * -------------------------------------------------------------------------- */
+  if (mode_list || mode_test) {
+    /* `./neobyter --test` with no archive argument unconditionally runs the built-in self-test!
+     * (Use `./neobyter -t -` to verify an archive piped from standard input.) */
+    if (mode_test && n_pos == 0) {
+      nbz_setup_signals_and_tty(0);
+      int rc = nbz_run_builtin_selftest(num_threads);
+      if (rc != 0) goto cleanup_fail;
+      goto cleanup_ok;
+    }
+    if (mode_list && n_pos == 0 && isatty(STDIN_FILENO)) {
+      fprintf(stderr, "[neobyter] error: missing archive path for -l (pass '-' to read from standard input).\n");
+      goto cleanup_fail;
+    }
+
+    if (opt_chdir && chdir(opt_chdir) != 0) {
+      fprintf(stderr, "[neobyter] error: cannot chdir to '%s': %s\n", opt_chdir, strerror(errno));
+      goto cleanup_fail;
+    }
+    nbz_setup_signals_and_tty(0);
+
+    int count_targets = (n_pos > 0) ? n_pos : 1;
+    for (int ti = 0; ti < count_targets; ++ti) {
+      const char *in_p = (n_pos > 0) ? pos_args[ti] : "-";
+      FILE *fp = (strcmp(in_p, "-") == 0) ? stdin : fopen(in_p, "rb");
+      if (!fp) {
+        fprintf(stderr, "[neobyter] error: cannot open '%s': %s\n", in_p, strerror(errno));
+        goto cleanup_fail;
+      }
+
+      nbz_archive_info_t info;
+      nbz_tar_sink_t ts_val;
+      memset(&ts_val, 0, sizeof(ts_val));
+      ts_val.verify_only = 1;
+      ts_val.pax_size    = UINT64_MAX;
+
+      if (mode_test) {
+        nbz_test_sink_ctx_t tctx = { &info, &ts_val };
+        int ok = nbz_stream_decode_nbz3(fp, in_p, 1, opt_verify_checksum, num_threads,
+                                        nbz_test_sink_cb, &tctx, &info);
+        if (fp != stdin) fclose(fp);
+        if (!ok) {
+          nbz_tar_sink_cleanup(&ts_val);
+          goto cleanup_fail;
+        }
+        if ((info.flags & NBZ_FLAG_IS_TAR) && !nbz_tar_sink_finalize(&ts_val)) {
+          nbz_tar_sink_cleanup(&ts_val);
+          nbz_free_archive_info(&info);
+          fprintf(stderr, "[neobyter] error: corrupted inner TAR structure in '%s'.\n", in_p);
+          goto cleanup_fail;
+        }
+        nbz_tar_sink_cleanup(&ts_val);
+        if (!g_opt_quiet) {
+          char orig_s[32];
+          format_bytes(info.orig_total_bytes, orig_s, sizeof(orig_s));
+          printf("OK: %s (%u block%s, %s uncompressed, SHA-256 verified)\n",
+                 in_p, info.num_blocks, (info.num_blocks == 1U) ? "" : "s", orig_s);
+        }
+        nbz_free_archive_info(&info);
+        continue;
+      }
+
+      /* List mode (-l): O(1) memory metadata & NBZI read */
+      int ok = nbz_stream_decode_nbz3(fp, in_p, 0, opt_verify_checksum, 1, NULL, NULL, &info);
+      if (fp != stdin) fclose(fp);
+      if (!ok) goto cleanup_fail;
+
+      char orig_s[32], bsz_s[32];
+      format_bytes(info.orig_total_bytes, orig_s, sizeof(orig_s));
+      format_bytes(info.block_size,       bsz_s,  sizeof(bsz_s));
+      printf("Archive: %s | format=NBZ3 v%u | type=%s | mode=%s (-%u) | blocks=%u (%s) | orig=%s%s\n",
+             in_p, NBZ_FORMAT_VERSION,
+             (info.flags & NBZ_FLAG_IS_TAR) ? "tar.nbz" : "single-file",
+             (info.flags & NBZ_FLAG_ULTRA_MODE) ? "ultra-8algo" : "sha256-multiround",
+             info.level, info.num_blocks, bsz_s, orig_s,
+             (info.flags & NBZ_FLAG_HAS_CDC) ? " | CDC-dedup" : "");
+
+      if (g_opt_verbose && info.blk_meta_list) {
+        for (uint32_t b = 0U; b < info.num_blocks; ++b) {
+          nbz_dec_blk_t *bi = &info.blk_meta_list[b];
+          printf("  [block %u] %u B -> %u B | rounds=%u | codec=%s%s\n",
+                 b, bi->raw_slice_len, bi->comp_len, bi->rounds,
+                 (bi->rounds == 0U) ? "raw-stored" : nbz_codec_name(bi->top_codec),
+                 (bi->blk_flags & NBZ_BLK_FLAG_CDC) ? "+cdc" : "");
         }
       }
-    } else if (strcmp(a, "-x") == 0 || strcmp(a, "--extract") == 0) {
-      mode_ext = 1;
-      if (i + 1 < argc && argv[i + 1][0] != '-') {
-        in_path = argv[++i];
-        if (i + 1 < argc && argv[i + 1][0] != '-') {
-          out_path = argv[++i];
+      if (info.flags & NBZ_FLAG_IS_TAR) {
+        for (uint32_t i = 0U; i < info.tar_index_cnt; ++i) {
+          nbz_tar_entry_meta_t *e = &info.tar_index[i];
+          char tc = (e->typeflag == '5') ? 'd' : ((e->typeflag == '2') ? 'l' : '-');
+          printf("  [#%-4u] %c%04o  %10" PRIu64 " B  %s%s%s\n",
+                 e->seq_no, tc, e->mode & 07777U, e->size, e->path,
+                 (e->typeflag == '2') ? " -> " : "",
+                 (e->typeflag == '2') ? e->linkname : "");
+        }
+      } else if (info.smeta.present) {
+        printf("  [#1   ] -%04o  %10" PRIu64 " B  %s\n",
+               info.smeta.mode & 07777U, info.orig_total_bytes, info.smeta.name);
+      }
+      nbz_free_archive_info(&info);
+    }
+    goto cleanup_ok;
+  }
+
+  /* --------------------------------------------------------------------------
+   * MODE 2: STREAMING REMOVE (--remove <glob> <archive.tar.nbz>)
+   * -------------------------------------------------------------------------- */
+  if (mode_remove) {
+    const char *arch_p = opt_output ? opt_output : ((n_pos >= 1) ? pos_args[0] : NULL);
+    if (!arch_p || strcmp(arch_p, "-") == 0) {
+      fprintf(stderr, "[neobyter] error: --remove requires a .tar.nbz archive file path.\n");
+      goto cleanup_fail;
+    }
+    if (opt_chdir && chdir(opt_chdir) != 0) {
+      fprintf(stderr, "[neobyter] error: cannot chdir to '%s': %s\n", opt_chdir, strerror(errno));
+      goto cleanup_fail;
+    }
+    nbz_setup_signals_and_tty(1);
+
+    /* Quick header/NBZI pass to verify archive is IS_TAR and inspect block_size/flags */
+    FILE *ifp = fopen(arch_p, "rb");
+    if (!ifp) {
+      fprintf(stderr, "[neobyter] error: cannot open '%s': %s\n", arch_p, strerror(errno));
+      goto cleanup_fail;
+    }
+    nbz_archive_info_t hinfo;
+    if (!nbz_stream_decode_nbz3(ifp, arch_p, 0, opt_verify_checksum, 1, NULL, NULL, &hinfo)) {
+      fclose(ifp);
+      goto cleanup_fail;
+    }
+    if (!(hinfo.flags & NBZ_FLAG_IS_TAR)) {
+      fclose(ifp);
+      nbz_free_archive_info(&hinfo);
+      fprintf(stderr, "[neobyter] error: '%s' is a single-file archive, not a .tar.nbz archive.\n", arch_p);
+      goto cleanup_fail;
+    }
+    rewind(ifp);
+
+    if (opt_dry_run) {
+      nbz_tar_sink_t ts;
+      memset(&ts, 0, sizeof(ts));
+      ts.repack_mode  = 1;
+      ts.dry_run      = 1;
+      ts.remove_globs = &remove_globs;
+      ts.pax_size     = UINT64_MAX;
+      nbz_archive_info_t dinfo;
+      int dok = nbz_stream_decode_nbz3(ifp, arch_p, 1, opt_verify_checksum, num_threads,
+                                       nbz_tar_sink_cb, &ts, &dinfo);
+      fclose(ifp);
+      nbz_free_archive_info(&hinfo);
+      nbz_free_archive_info(&dinfo);
+      uint32_t removed = ts.matched_cnt;
+      nbz_tar_sink_cleanup(&ts);
+      if (!dok) goto cleanup_fail;
+      if (removed == 0U) {
+        fprintf(stderr, "[neobyter] error: no archive members matched --remove pattern.\n");
+        goto cleanup_fail;
+      }
+      goto cleanup_ok;
+    }
+
+    char tmp_p[PATH_MAX + 32];
+    snprintf(tmp_p, sizeof(tmp_p), "%.4000s.nbztmp.%d", arch_p, (int)getpid());
+    snprintf(g_temp_unlink_path, sizeof(g_temp_unlink_path), "%s", tmp_p);
+    FILE *ofp = fopen(tmp_p, "wb");
+    if (!ofp) {
+      fclose(ifp);
+      nbz_free_archive_info(&hinfo);
+      fprintf(stderr, "[neobyter] error: cannot create temporary file '%s': %s\n", tmp_p, strerror(errno));
+      goto cleanup_fail;
+    }
+
+    nbz_stream_encoder_t enc;
+    nbz_tar_index_list_t tlist = { NULL, 0U, 0U };
+    int use_ultra = ultra_mode || ((hinfo.flags & NBZ_FLAG_ULTRA_MODE) != 0U);
+    int use_nometa = opt_no_metadata || ((hinfo.flags & NBZ_FLAG_NO_METADATA) != 0U);
+    if (!nbz_enc_init(&enc, ofp, hinfo.block_size, level, use_ultra, num_threads, 1, use_nometa, NULL, 0ULL)) {
+      fclose(ifp); fclose(ofp); (void)unlink(tmp_p); g_temp_unlink_path[0] = '\0';
+      nbz_free_archive_info(&hinfo);
+      goto cleanup_fail;
+    }
+
+    nbz_tar_sink_t ts;
+    memset(&ts, 0, sizeof(ts));
+    ts.repack_mode  = 1;
+    ts.repack_enc   = &enc;
+    ts.repack_idx   = &tlist;
+    ts.remove_globs = &remove_globs;
+    ts.no_meta      = use_nometa;
+    ts.pax_size     = UINT64_MAX;
+
+    nbz_archive_info_t dinfo;
+    int ok = nbz_stream_decode_nbz3(ifp, arch_p, 1, opt_verify_checksum, num_threads,
+                                    nbz_tar_sink_cb, &ts, &dinfo) &&
+             nbz_tar_sink_finalize(&ts);
+    fclose(ifp);
+    nbz_free_archive_info(&hinfo);
+    nbz_free_archive_info(&dinfo);
+    uint32_t removed = ts.matched_cnt;
+    nbz_tar_sink_cleanup(&ts);
+
+    if (!ok || removed == 0U) {
+      nbz_enc_abort(&enc);
+      free(tlist.items);
+      fclose(ofp);
+      (void)unlink(tmp_p);
+      g_temp_unlink_path[0] = '\0';
+      if (ok && removed == 0U) {
+        fprintf(stderr, "[neobyter] error: no archive members matched --remove pattern.\n");
+      }
+      goto cleanup_fail;
+    }
+
+    uint8_t z1024[1024];
+    memset(z1024, 0, sizeof(z1024));
+    uint64_t written = 0ULL;
+    ok = nbz_enc_write(&enc, z1024, sizeof(z1024)) &&
+         nbz_enc_finish(&enc, tlist.items, tlist.count, &written);
+    free(tlist.items);
+    if (fclose(ofp) != 0) ok = 0;
+    if (!ok || rename(tmp_p, arch_p) != 0) {
+      (void)unlink(tmp_p);
+      g_temp_unlink_path[0] = '\0';
+      fprintf(stderr, "[neobyter] error: failed updating archive '%s'.\n", arch_p);
+      goto cleanup_fail;
+    }
+    g_temp_unlink_path[0] = '\0';
+    goto cleanup_ok;
+  }
+
+  /* --------------------------------------------------------------------------
+   * MODE 3: STREAMING EXTRACT (-x)
+   * -------------------------------------------------------------------------- */
+  if (mode_extract) {
+    if (n_pos == 0 && isatty(STDIN_FILENO)) {
+      fprintf(stderr, "[neobyter] error: missing archive operand for -x (pass '-' to read from standard input).\n");
+      goto cleanup_fail;
+    }
+    const char *in_p = (n_pos >= 1) ? pos_args[0] : "-";
+    const char *dest_p = opt_output ? opt_output : (opt_to_stdout ? "-" : ((n_pos >= 2) ? pos_args[1] : NULL));
+
+    FILE *in_fp = NULL;
+    if (strcmp(in_p, "-") == 0) {
+      in_fp = stdin;
+    } else {
+      in_fp = fopen(in_p, "rb");
+      if (!in_fp) {
+        fprintf(stderr, "[neobyter] error: cannot open '%s': %s\n", in_p, strerror(errno));
+        goto cleanup_fail;
+      }
+    }
+    if (dest_p && same_file_on_disk(in_p, dest_p)) {
+      if (in_fp != stdin) fclose(in_fp);
+      fprintf(stderr, "[neobyter] error: input and output refer to the same file ('%s').\n", in_p);
+      goto cleanup_fail;
+    }
+
+    nbz_setup_signals_and_tty(0);
+
+    /* Peek first 32+META bytes on seekable files OR detect IS_TAR from header */
+    uint8_t peek_hdr[32];
+    if (fread_full(peek_hdr, 32U, in_fp) != 32U) {
+      if (in_fp != stdin) fclose(in_fp);
+      fprintf(stderr, "[neobyter] error: '%s' is empty or truncated.\n", in_p);
+      goto cleanup_fail;
+    }
+    if (read_be32(peek_hdr) != NBZ_MAGIC_HDR || peek_hdr[4] != NBZ_FORMAT_VERSION) {
+      if (in_fp != stdin) fclose(in_fp);
+      fprintf(stderr, "[neobyter] error: '%s' is not a valid NBZ3 v%u archive.\n", in_p, NBZ_FORMAT_VERSION);
+      goto cleanup_fail;
+    }
+    uint8_t hdig[32];
+    nbz_sha256_buf(peek_hdr, 24U, hdig);
+    if (memcmp(hdig, peek_hdr + 24U, 8U) != 0) {
+      if (in_fp != stdin) fclose(in_fp);
+      fprintf(stderr, "[neobyter] error: '%s' has a corrupted NBZ3 header checksum.\n", in_p);
+      goto cleanup_fail;
+    }
+    uint8_t peek_flags = peek_hdr[5];
+
+    nbz_single_meta_t peek_smeta;
+    memset(&peek_smeta, 0, sizeof(peek_smeta));
+    const uint8_t *pre_hdr_ptr = peek_hdr;
+
+    if (fseeko(in_fp, 0, SEEK_SET) == 0) {
+      pre_hdr_ptr = NULL;
+      if (!(peek_flags & NBZ_FLAG_IS_TAR)) {
+        (void)fskip_bytes(in_fp, 32ULL);
+        uint8_t tag_b[8];
+        if (fread_full(tag_b, 8U, in_fp) == 8U && read_be32(tag_b) == NBZ_MAGIC_META) {
+          uint32_t mlen = read_be32(tag_b + 4U);
+          uint8_t mf[320];
+          if (mlen >= 22U && mlen <= 300U && fread_full(mf + 8U, mlen + 8U, in_fp) == mlen + 8U) {
+            uint16_t nl = read_be16(mf + 28U);
+            if (22U + (uint32_t)nl == mlen) {
+              peek_smeta.mode  = read_be32(mf + 8U);
+              peek_smeta.mtime = (int64_t)read_be64(mf + 20U);
+              memcpy(peek_smeta.name, mf + 30U, nl);
+              peek_smeta.name[nl] = '\0';
+              peek_smeta.present = 1;
+            }
+          }
+        }
+        (void)fseeko(in_fp, 0, SEEK_SET);
+      }
+    }
+
+    if (opt_chdir) {
+      (void)mkdir_parents(opt_chdir, 0755U);
+      (void)mkdir(opt_chdir, 0755U);
+      if (chdir(opt_chdir) != 0) {
+        if (in_fp != stdin) fclose(in_fp);
+        fprintf(stderr, "[neobyter] error: cannot chdir to '%s': %s\n", opt_chdir, strerror(errno));
+        goto cleanup_fail;
+      }
+    }
+
+    if (!(peek_flags & NBZ_FLAG_IS_TAR)) {
+      char auto_dest[1024];
+      if (!dest_p) {
+        if (strcmp(in_p, "-") == 0) {
+          dest_p = "-";
+        } else if (peek_smeta.present && peek_smeta.name[0] != '\0') {
+          if (!nbz_sanitize_arc_path(peek_smeta.name, auto_dest, sizeof(auto_dest))) {
+            snprintf(auto_dest, sizeof(auto_dest), "extracted.out");
+          }
+          dest_p = auto_dest;
+        } else {
+          const char *b = strrchr(in_p, '/');
+          b = b ? (b + 1) : in_p;
+          snprintf(auto_dest, sizeof(auto_dest), "%s", b);
+          size_t l = strlen(auto_dest);
+          if (l > 4U && strcasecmp(auto_dest + l - 4U, ".nbz") == 0) auto_dest[l - 4U] = '\0';
+          else snprintf(auto_dest, sizeof(auto_dest), "%s.out", b);
+          dest_p = auto_dest;
+        }
+      } else if (strcmp(dest_p, "-") != 0 && is_dir_path(dest_p)) {
+        const char *fname = (peek_smeta.present && peek_smeta.name[0] != '\0') ? peek_smeta.name : "extracted.out";
+        char clean_n[512];
+        if (!nbz_sanitize_arc_path(fname, clean_n, sizeof(clean_n))) snprintf(clean_n, sizeof(clean_n), "extracted.out");
+        snprintf(auto_dest, sizeof(auto_dest), "%s/%s", dest_p, clean_n);
+        dest_p = auto_dest;
+      }
+
+      FILE *ofp = NULL;
+      char tmp_dst[1060];
+      tmp_dst[0] = '\0';
+      if (!opt_dry_run) {
+        if (strcmp(dest_p, "-") == 0) {
+          ofp = stdout;
+        } else {
+          struct stat st_ex;
+          if (lstat(dest_p, &st_ex) == 0) {
+            if (opt_no_clobber) {
+              if (!g_opt_quiet) fprintf(stderr, "[neobyter] skipping existing '%s' (--no-clobber).\n", dest_p);
+              if (in_fp != stdin) fclose(in_fp);
+              goto cleanup_ok;
+            }
+            if (!opt_force && S_ISREG(st_ex.st_mode) && same_file_on_disk(in_p, dest_p)) {
+              if (in_fp != stdin) fclose(in_fp);
+              fprintf(stderr, "[neobyter] error: refusing to overwrite source '%s'.\n", dest_p);
+              goto cleanup_fail;
+            }
+          }
+          (void)mkdir_parents(dest_p, 0755U);
+          snprintf(tmp_dst, sizeof(tmp_dst), "%.1020s.nbzext.%d", dest_p, (int)getpid());
+          snprintf(g_temp_unlink_path, sizeof(g_temp_unlink_path), "%s", tmp_dst);
+          ofp = fopen(tmp_dst, "wb");
+          if (!ofp) {
+            if (in_fp != stdin) fclose(in_fp);
+            g_temp_unlink_path[0] = '\0';
+            fprintf(stderr, "[neobyter] error: cannot write '%s': %s\n", dest_p, strerror(errno));
+            goto cleanup_fail;
+          }
         }
       }
-    } else if (strcmp(a, "-i") == 0 || strcmp(a, "--identify") == 0) {
-      mode_id = 1;
-      if (i + 1 < argc) in_path = argv[++i];
-    } else if (strcmp(a, "--test") == 0) {
-      mode_test = 1;
-    } else if (strcmp(a, "-v") == 0 || strcmp(a, "--verbose") == 0) {
-      g_verbose = 1;
-    } else if (strcmp(a, "-q") == 0 || strcmp(a, "--quiet") == 0) {
-      g_quiet = 1;
-    } else if (strcmp(a, "-o") == 0 || strcmp(a, "--overdrive") == 0 || strcmp(a, "-overdrive") == 0) {
-      g_enable_overdrive_100 = 1;
-      g_overdrive_max_mode   = 0;
-      g_slow_rate_auto_skip  = 1;
-    } else if (strcmp(a, "-om") == 0 || strcmp(a, "--overdrive-max") == 0) {
-      g_enable_overdrive_100 = 1;
-      g_overdrive_max_mode   = 1;
-      g_slow_rate_auto_skip  = 0;
-    } else if (strcmp(a, "--slow-kb") == 0 && i + 1 < argc) {
-      const char *val = argv[++i];
-      const char *dash = strchr(val, '-');
-      if (dash) {
-        g_slow_rate_min_kb_10m = strtod(val, NULL);
-        g_slow_rate_max_kb_10m = strtod(dash + 1, NULL);
-      } else {
-        g_slow_rate_min_kb_10m = strtod(val, NULL);
-        g_slow_rate_max_kb_10m = g_slow_rate_min_kb_10m;
+
+      /* Re-feed peek_hdr if stream was non-seekable by rewinding or passing via custom wrapper */
+      nbz_single_extract_sink_t ssink;
+      memset(&ssink, 0, sizeof(ssink));
+      ssink.ofp       = ofp;
+      ssink.dry_run   = opt_dry_run;
+      ssink.has_range = has_byte_range;
+      ssink.range_off = range_off;
+      ssink.range_len = range_len;
+
+      nbz_archive_info_t info;
+      int ok = nbz_stream_decode_nbz3_ex(in_fp, in_p, pre_hdr_ptr, 1, opt_verify_checksum, num_threads,
+                                         nbz_single_extract_sink_cb, &ssink, &info);
+      if (in_fp != stdin) fclose(in_fp);
+
+      if (opt_dry_run) {
+        if (ok) printf("[dry-run extract] [#1] -> %s (%" PRIu64 " B)\n", dest_p, info.orig_total_bytes);
+        nbz_free_archive_info(&info);
+        if (!ok) goto cleanup_fail;
+        goto cleanup_ok;
       }
-    } else if ((strcmp(a, "-t") == 0 || strcmp(a, "--threads") == 0) && i + 1 < argc) {
-      int t = atoi(argv[++i]);
-      if (t >= 1 && t <= 128) threads = t;
-    } else if ((strcmp(a, "-b") == 0 || strcmp(a, "--block-size") == 0) && i + 1 < argc) {
-      long mb = strtol(argv[++i], NULL, 10);
-      if (mb >= 1 && mb <= 64) block_size = (size_t)mb * 1024ULL * 1024ULL;
-    } else if (strcmp(a, "--max-ram") == 0 && i + 1 < argc) {
-      long rmb = strtol(argv[++i], NULL, 10);
-      if (rmb >= 16 && rmb <= 1048576) g_max_ram_bytes = (uint64_t)rmb * 1024ULL * 1024ULL;
-    } else if (strcmp(a, "--skip-seq") == 0 && i + 1 < argc) {
-      g_nth_skip_seq_override = parse_skip_seq_arg(argv[++i]);
-    } else if (strcmp(a, "--skip-n") == 0 && i + 1 < argc) {
-      g_nth_bit_stride_override = (uint32_t)atoi(argv[++i]);
-    } else if (strcmp(a, "--plus-y") == 0 && i + 1 < argc) {
-      g_nth_plus_y_override = parse_offset_mask_or_seq(argv[++i]);
-    } else if (strcmp(a, "--minus-z") == 0 && i + 1 < argc) {
-      g_nth_minus_z_override = parse_offset_mask_or_seq(argv[++i]);
-    } else if (strcmp(a, "--rem-stages") == 0 && i + 1 < argc) {
-      g_nth_max_rem_stages = (uint32_t)atoi(argv[++i]);
-    } else if (strcmp(a, "--sieve-mode") == 0 && i + 1 < argc) {
-      const char *sm = argv[++i];
-      if (strcasecmp(sm, "reducing") == 0 || strcmp(sm, "1") == 0 || strcasecmp(sm, "a") == 0) {
-        g_sieve_mode_override = 1U;
-      } else if (strcasecmp(sm, "refill") == 0 || strcmp(sm, "2") == 0 || strcasecmp(sm, "b") == 0) {
-        g_sieve_mode_override = 2U;
-      } else {
-        g_sieve_mode_override = 0U;
+
+      if (ofp == stdout) {
+        fflush(stdout);
+      } else if (ofp) {
+        if (fclose(ofp) != 0) ok = 0;
+        if (!ok || rename(tmp_dst, dest_p) != 0) {
+          (void)unlink(tmp_dst);
+          g_temp_unlink_path[0] = '\0';
+          nbz_free_archive_info(&info);
+          goto cleanup_fail;
+        }
+        g_temp_unlink_path[0] = '\0';
+        if (!opt_no_metadata && info.smeta.present && !has_byte_range) {
+          nbz_apply_entry_times_and_mode(dest_p, info.smeta.mode, info.smeta.mtime, 0);
+        }
       }
-    } else if (strcmp(a, "--min-rem-bits") == 0 && i + 1 < argc) {
-      int mbits = atoi(argv[++i]);
-      if (mbits >= 32 && mbits <= 1048576) g_sieve_min_worthwhile_bits = (uint32_t)mbits;
-    } else if (strcmp(a, "--refill-win-kb") == 0 && i + 1 < argc) {
-      long wkb = strtol(argv[++i], NULL, 10);
-      if (wkb >= 1 && wkb <= 65536) g_sieve_refill_win_bits = (uint64_t)wkb * 1024ULL * 8ULL;
-    } else if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) {
-      print_usage(argv[0]);
-      return 0;
-    } else if (!in_path) {
-      in_path = a;
-    } else if (!out_path) {
-      out_path = a;
+      nbz_free_archive_info(&info);
+      if (!ok) goto cleanup_fail;
+      goto cleanup_ok;
     }
+
+    /* Multi-file .tar.nbz streaming extraction */
+    nbz_tar_sink_t ts;
+    memset(&ts, 0, sizeof(ts));
+    ts.base_dir      = (dest_p && strcmp(dest_p, "-") != 0) ? dest_p : ".";
+    ts.to_stdout     = (opt_to_stdout || (dest_p && strcmp(dest_p, "-") == 0)) ? 1 : 0;
+    ts.dry_run       = opt_dry_run;
+    ts.no_clobber    = opt_no_clobber;
+    ts.no_meta       = opt_no_metadata || ((peek_flags & NBZ_FLAG_NO_METADATA) != 0U);
+    ts.no_hidden     = opt_no_hidden;
+    ts.has_range     = has_byte_range;
+    ts.range_off     = range_off;
+    ts.range_len     = range_len;
+    ts.extract_globs = &extract_file_globs;
+    ts.include_globs = &include_globs;
+    ts.exclude_globs = &exclude_globs;
+    ts.pax_size      = UINT64_MAX;
+
+    nbz_archive_info_t info;
+    int ok = nbz_stream_decode_nbz3_ex(in_fp, in_p, pre_hdr_ptr, 1, opt_verify_checksum, num_threads,
+                                       nbz_tar_sink_cb, &ts, &info) &&
+             nbz_tar_sink_finalize(&ts);
+    if (in_fp != stdin) fclose(in_fp);
+    if (ts.to_stdout) fflush(stdout);
+
+    uint32_t extracted_cnt = ts.matched_cnt;
+    nbz_tar_sink_cleanup(&ts);
+    nbz_free_archive_info(&info);
+
+    if (!ok) goto cleanup_fail;
+    if (extract_file_globs.count > 0U && extracted_cnt == 0U) {
+      fprintf(stderr, "[neobyter] error: no archive member matched --extract-file pattern.\n");
+      goto cleanup_fail;
+    }
+    goto cleanup_ok;
   }
 
-  if (mode_test) return run_self_test(threads);
-  if (mode_id && in_path) return nbz_identify_file(in_path) ? 0 : 1;
+  /* --------------------------------------------------------------------------
+   * MODE 4: STREAMING CREATE (-c) or ADD/APPEND (-a)
+   * -------------------------------------------------------------------------- */
+  {
+    if (n_pos == 0 && isatty(STDIN_FILENO)) {
+      fprintf(stderr, "[neobyter] error: missing input file operand (pass '-' to read from standard input).\n");
+      goto cleanup_fail;
+    }
 
-  char auto_out_path[1024];
-  if (mode_add && in_path && !out_path) {
-    snprintf(auto_out_path, sizeof(auto_out_path), "%s%s",
-             in_path, is_dir_path(in_path) ? ".tar.nbz" : ".nbz");
-    out_path = auto_out_path;
-  } else if (mode_ext && in_path && !out_path) {
-    size_t il = strlen(in_path);
-    if (il > 8U && strcmp(in_path + il - 8U, ".tar.nbz") == 0) {
-      snprintf(auto_out_path, sizeof(auto_out_path), ".");
-    } else if (il > 4U && strcmp(in_path + il - 4U, ".nbz") == 0) {
-      snprintf(auto_out_path, sizeof(auto_out_path), "%.*s", (int)(il - 4U), in_path);
+    const char *out_path = opt_output;
+    int n_inputs = n_pos;
+    char auto_out[1024];
+
+    if (opt_to_stdout && !out_path) {
+      out_path = "-";
+    }
+    if (!out_path) {
+      if (n_pos == 0) {
+        out_path = "-";
+      } else if (n_pos == 1) {
+        if (strcmp(pos_args[0], "-") == 0) {
+          out_path = "-";
+        } else {
+          snprintf(auto_out, sizeof(auto_out), "%.1000s%s",
+                   pos_args[0], is_dir_path(pos_args[0]) ? ".tar.nbz" : ".nbz");
+          out_path = auto_out;
+        }
+      } else {
+        out_path = pos_args[n_pos - 1];
+        n_inputs = n_pos - 1;
+        struct stat st_last;
+        if (strcmp(out_path, "-") != 0 && stat(out_path, &st_last) == 0 &&
+            !has_any_nbz_ext(out_path) && !opt_force) {
+          fprintf(stderr,
+                  "[neobyter] error: '%s' exists and does not end in .nbz/.tar.nbz; "
+                  "use -o <archive> to specify an output path or -f to overwrite.\n",
+                  out_path);
+          goto cleanup_fail;
+        }
+      }
+    }
+
+    char resolved_out[PATH_MAX];
+    resolved_out[0] = '\0';
+    if (strcmp(out_path, "-") != 0) {
+      if (out_path[0] == '/') {
+        snprintf(resolved_out, sizeof(resolved_out), "%s", out_path);
+      } else {
+        char cwd[PATH_MAX];
+        if (getcwd(cwd, sizeof(cwd)) && strlen(cwd) + 1U + strlen(out_path) < sizeof(resolved_out)) {
+          memcpy(resolved_out, cwd, strlen(cwd));
+          resolved_out[strlen(cwd)] = '/';
+          strcpy(resolved_out + strlen(cwd) + 1U, out_path);
+        } else {
+          snprintf(resolved_out, sizeof(resolved_out), "%s", out_path);
+        }
+      }
+      out_path = resolved_out;
+    }
+
+    if (opt_chdir && chdir(opt_chdir) != 0) {
+      fprintf(stderr, "[neobyter] error: cannot chdir to '%s': %s\n", opt_chdir, strerror(errno));
+      goto cleanup_fail;
+    }
+
+    for (int i = 0; i < n_inputs; ++i) {
+      if (same_file_on_disk(pos_args[i], out_path)) {
+        fprintf(stderr, "[neobyter] error: input and output refer to the same file ('%s').\n", pos_args[i]);
+        goto cleanup_fail;
+      }
+    }
+
+    struct stat st_out;
+    int out_exists = (strcmp(out_path, "-") != 0 && stat(out_path, &st_out) == 0 && st_out.st_size > 0);
+    int is_tar_mode = (n_inputs > 1 || has_tar_nbz_ext(out_path) ||
+                       (n_inputs == 1 && strcmp(pos_args[0], "-") != 0 && is_dir_path(pos_args[0])));
+
+    if (out_exists && (mode_create || (!is_tar_mode && mode_append)) && !opt_force && !opt_dry_run) {
+      if (opt_no_clobber) {
+        if (!g_opt_quiet) fprintf(stderr, "[neobyter] skipping existing '%s' (--no-clobber).\n", out_path);
+        goto cleanup_ok;
+      }
+      fprintf(stderr, "[neobyter] error: '%s' already exists (use -f to overwrite, or use a .tar.nbz archive to append).\n", out_path);
+      goto cleanup_fail;
+    }
+
+    /* Streaming Stdin or Single-File .nbz Mode (O(1) bounded memory on multi-GB files!) */
+    if (!is_tar_mode) {
+      const char *in_p = (n_inputs >= 1) ? pos_args[0] : "-";
+      nbz_single_meta_t smeta;
+      memset(&smeta, 0, sizeof(smeta));
+      uint64_t expected_sz = 0ULL;
+      FILE *ifp = NULL;
+
+      if (strcmp(in_p, "-") == 0) {
+        (void)nbz_session_register_file("<stdin>", "<stdin>", 0ULL, '0');
+        if (opt_dry_run) {
+          printf("[dry-run create] [#1] <stdin> -> %s\n", out_path);
+          goto cleanup_ok;
+        }
+        nbz_setup_signals_and_tty(0);
+        ifp = stdin;
+      } else {
+        struct stat st_in;
+        if ((opt_deref ? stat(in_p, &st_in) : lstat(in_p, &st_in)) != 0) {
+          fprintf(stderr, "[neobyter] error: cannot stat '%s': %s\n", in_p, strerror(errno));
+          goto cleanup_fail;
+        }
+        if (!S_ISREG(st_in.st_mode)) {
+          is_tar_mode = 1;
+        } else {
+          expected_sz = (uint64_t)st_in.st_size;
+          (void)nbz_session_register_file(in_p, in_p, expected_sz, '0');
+          if (opt_dry_run) {
+            printf("[dry-run create] [#1] %s (%" PRIu64 " B) -> %s\n", in_p, expected_sz, out_path);
+            goto cleanup_ok;
+          }
+          nbz_setup_signals_and_tty(1);
+          g_session_files[0].state = NBZ_SF_ACTIVE;
+          g_active_seq_no = 1U;
+
+          const char *bname = strrchr(in_p, '/');
+          bname = bname ? (bname + 1) : in_p;
+          smeta.mode    = (uint32_t)(st_in.st_mode & 07777U);
+          smeta.uid     = (uint32_t)st_in.st_uid;
+          smeta.gid     = (uint32_t)st_in.st_gid;
+          smeta.mtime   = (int64_t)st_in.st_mtime;
+          snprintf(smeta.name, sizeof(smeta.name), "%s", bname);
+          smeta.present = 1;
+
+          ifp = fopen(in_p, "rb");
+          if (!ifp) {
+            fprintf(stderr, "[neobyter] error: cannot open '%s': %s\n", in_p, strerror(errno));
+            goto cleanup_fail;
+          }
+        }
+      }
+
+      if (!is_tar_mode) {
+        char tmp_p[PATH_MAX + 32];
+        tmp_p[0] = '\0';
+        FILE *ofp = NULL;
+        if (strcmp(out_path, "-") == 0) {
+          ofp = stdout;
+        } else {
+          (void)mkdir_parents(out_path, 0755U);
+          snprintf(tmp_p, sizeof(tmp_p), "%.4000s.nbztmp.%d", out_path, (int)getpid());
+          snprintf(g_temp_unlink_path, sizeof(g_temp_unlink_path), "%s", tmp_p);
+          ofp = fopen(tmp_p, "wb");
+          if (!ofp) {
+            if (ifp != stdin) fclose(ifp);
+            g_temp_unlink_path[0] = '\0';
+            fprintf(stderr, "[neobyter] error: cannot write '%s': %s\n", out_path, strerror(errno));
+            goto cleanup_fail;
+          }
+        }
+
+        if (g_opt_verbose && !g_opt_quiet) {
+          char sz_s[32], bs_s[32];
+          format_bytes(expected_sz, sz_s, sizeof(sz_s));
+          format_bytes((uint64_t)block_size, bs_s, sizeof(bs_s));
+          fprintf(stderr, "[neobyter] archiving [#1] %s (%s) | mode=%s (-%d) | block=%s\n",
+                  in_p, (ifp == stdin) ? "stream" : sz_s,
+                  ultra_mode ? "ultra-8algo" : "sha256-multiround", level, bs_s);
+        }
+
+        nbz_stream_encoder_t enc;
+        if (!nbz_enc_init(&enc, ofp, block_size, level, ultra_mode, num_threads,
+                          0, opt_no_metadata, &smeta, expected_sz)) {
+          if (ifp != stdin) fclose(ifp);
+          if (ofp != stdout) { fclose(ofp); (void)unlink(tmp_p); g_temp_unlink_path[0] = '\0'; }
+          goto cleanup_fail;
+        }
+
+        const size_t io_cap = 262144U;
+        uint8_t *io_buf = (uint8_t *)malloc(io_cap);
+        int wok = (io_buf != NULL);
+        while (wok && !g_stop_and_save) {
+          nbz_poll_hotkeys();
+          if (g_abort_signal) { wok = 0; break; }
+          size_t r = fread(io_buf, 1U, io_cap, ifp);
+          if (r > 0U) {
+            if (!nbz_enc_write(&enc, io_buf, r)) { wok = 0; break; }
+          }
+          if (r < io_cap) {
+            if (ferror(ifp)) {
+              if (errno == EINTR) { clearerr(ifp); continue; }
+              wok = 0;
+            }
+            break;
+          }
+        }
+        free(io_buf);
+        if (ifp != stdin) fclose(ifp);
+
+        uint64_t written = 0ULL;
+        if (wok) {
+          wok = nbz_enc_finish(&enc, NULL, 0U, &written);
+        } else {
+          nbz_enc_abort(&enc);
+        }
+
+        if (ofp == stdout) {
+          fflush(stdout);
+        } else {
+          if (fclose(ofp) != 0) wok = 0;
+          if (!wok || rename(tmp_p, out_path) != 0) {
+            (void)unlink(tmp_p);
+            g_temp_unlink_path[0] = '\0';
+            fprintf(stderr, "[neobyter] error: failed writing '%s'.\n", out_path);
+            goto cleanup_fail;
+          }
+          g_temp_unlink_path[0] = '\0';
+        }
+        if (g_session_count > 0U) g_session_files[0].state = NBZ_SF_DONE;
+        if (!wok) goto cleanup_fail;
+        goto cleanup_ok;
+      }
+    }
+
+    /* Streaming Multi-File / Directory .tar.nbz Mode (supports new create & -a append in O(1) RAM!) */
+    if (n_inputs == 0) {
+      fprintf(stderr, "[neobyter] error: no input paths specified for .tar.nbz archive.\n");
+      goto cleanup_fail;
+    }
+
+    int append_existing = (mode_append && out_exists && !opt_force) ? 1 : 0;
+    nbz_archive_info_t old_info;
+    memset(&old_info, 0, sizeof(old_info));
+    if (append_existing) {
+      FILE *efp = fopen(out_path, "rb");
+      if (!efp) {
+        fprintf(stderr, "[neobyter] error: cannot open existing archive '%s': %s\n", out_path, strerror(errno));
+        goto cleanup_fail;
+      }
+      if (!nbz_stream_decode_nbz3(efp, out_path, 0, opt_verify_checksum, 1, NULL, NULL, &old_info)) {
+        fclose(efp);
+        goto cleanup_fail;
+      }
+      fclose(efp);
+      if (!(old_info.flags & NBZ_FLAG_IS_TAR)) {
+        nbz_free_archive_info(&old_info);
+        fprintf(stderr, "[neobyter] error: cannot append multiple files to single-file archive '%s' (use -f to replace).\n", out_path);
+        goto cleanup_fail;
+      }
+      for (uint32_t i = 0U; i < old_info.tar_index_cnt; ++i) {
+        nbz_tar_entry_meta_t *e = &old_info.tar_index[i];
+        if (remove_globs.count > 0U && nbz_matches_any_glob(&remove_globs, e->path)) continue;
+        uint32_t sid = nbz_session_register_file(e->path, e->path, e->size, e->typeflag);
+        if (sid > 0U) g_session_files[sid - 1U].state = NBZ_SF_DONE;
+      }
+    }
+
+    uint32_t new_files_start = g_session_count;
+
+    nbz_walk_ctx_t wctx;
+    memset(&wctx, 0, sizeof(wctx));
+    wctx.recursive      = opt_recursive;
+    wctx.deref_symlinks = opt_deref;
+    wctx.no_hidden      = opt_no_hidden;
+    wctx.no_meta        = opt_no_metadata;
+    wctx.dry_run        = opt_dry_run;
+    wctx.include_globs  = include_globs;
+    wctx.exclude_globs  = exclude_globs;
+    wctx.out_abs_path   = (strcmp(out_path, "-") != 0) ? out_path : NULL;
+    if (out_exists) {
+      wctx.has_out_id = 1;
+      wctx.out_dev    = st_out.st_dev;
+      wctx.out_ino    = st_out.st_ino;
+    }
+
+    for (int i = 0; i < n_inputs; ++i) {
+      if (!nbz_collect_path_for_session(pos_args[i], pos_args[i], &wctx)) {
+        nbz_free_archive_info(&old_info);
+        goto cleanup_fail;
+      }
+    }
+
+    if (opt_dry_run) {
+      for (uint32_t i = new_files_start; i < g_session_count; ++i) {
+        nbz_session_file_t *sf = &g_session_files[i];
+        printf("[dry-run archive] [#%-4u] %c  %10" PRIu64 " B  %s\n",
+               sf->seq_no, sf->typeflag, sf->size_bytes, sf->arc_path);
+      }
+      nbz_free_archive_info(&old_info);
+      goto cleanup_ok;
+    }
+
+    uint64_t est_total = append_existing ? old_info.orig_total_bytes : 1024ULL;
+    for (uint32_t i = new_files_start; i < g_session_count; ++i) {
+      est_total += 512ULL + ((g_session_files[i].size_bytes + 511ULL) & ~511ULL);
+    }
+
+    char tmp_p[PATH_MAX + 32];
+    tmp_p[0] = '\0';
+    FILE *ofp = NULL;
+    if (strcmp(out_path, "-") == 0) {
+      ofp = stdout;
     } else {
-      snprintf(auto_out_path, sizeof(auto_out_path), "%s.extracted", in_path);
-    }
-    out_path = auto_out_path;
-  }
-
-  if ((mode_add || mode_ext) && in_path && out_path) {
-    rainbow_dict_t dict;
-    if (!init_rainbow_dict_ex(&dict, g_verbose, 32U, 24U, NULL, 0)) return 1;
-    int ok = 0;
-    if (mode_add) {
-      struct stat st_out;
-      int out_exists = (stat(out_path, &st_out) == 0 && st_out.st_size > 0);
-      size_t olen = strlen(out_path);
-      int is_tar_nbz = (olen > 8 && strcmp(out_path + olen - 8, ".tar.nbz") == 0);
-      if (out_exists && is_tar_nbz) {
-        const char *in_list[1] = { in_path };
-        ok = nbz_append_to_tar_archive(&dict, out_path, in_list, 1, NULL, 0, g_verbose, threads, block_size, custom_passes, NULL, 0);
-      } else {
-        ok = nbz_add_streaming(&dict, in_path, out_path, threads, block_size, custom_passes);
+      (void)mkdir_parents(out_path, 0755U);
+      snprintf(tmp_p, sizeof(tmp_p), "%.4000s.nbztmp.%d", out_path, (int)getpid());
+      snprintf(g_temp_unlink_path, sizeof(g_temp_unlink_path), "%s", tmp_p);
+      ofp = fopen(tmp_p, "wb");
+      if (!ofp) {
+        nbz_free_archive_info(&old_info);
+        g_temp_unlink_path[0] = '\0';
+        fprintf(stderr, "[neobyter] error: cannot create '%s': %s\n", out_path, strerror(errno));
+        goto cleanup_fail;
       }
-    } else {
-      ok = nbz_extract_streaming(&dict, in_path, out_path, threads, 1);
     }
-    free_rainbow_dict(&dict);
-    return ok ? 0 : 1;
+
+    nbz_setup_signals_and_tty(1);
+
+    nbz_stream_encoder_t enc;
+    nbz_tar_index_list_t tlist = { NULL, 0U, 0U };
+    if (!nbz_enc_init(&enc, ofp, block_size, level, ultra_mode, num_threads,
+                      1, opt_no_metadata, NULL, est_total)) {
+      nbz_free_archive_info(&old_info);
+      if (ofp != stdout) { fclose(ofp); (void)unlink(tmp_p); g_temp_unlink_path[0] = '\0'; }
+      goto cleanup_fail;
+    }
+
+    int wok = 1;
+    if (append_existing) {
+      FILE *efp = fopen(out_path, "rb");
+      if (!efp) {
+        wok = 0;
+      } else {
+        nbz_tar_sink_t ts;
+        memset(&ts, 0, sizeof(ts));
+        ts.repack_mode  = 1;
+        ts.repack_enc   = &enc;
+        ts.repack_idx   = &tlist;
+        ts.remove_globs = &remove_globs;
+        ts.no_meta      = opt_no_metadata;
+        ts.pax_size     = UINT64_MAX;
+        nbz_archive_info_t dinfo;
+        wok = nbz_stream_decode_nbz3(efp, out_path, 1, opt_verify_checksum, num_threads,
+                                     nbz_tar_sink_cb, &ts, &dinfo) &&
+              nbz_tar_sink_finalize(&ts);
+        fclose(efp);
+        nbz_free_archive_info(&dinfo);
+        nbz_tar_sink_cleanup(&ts);
+      }
+    }
+    nbz_free_archive_info(&old_info);
+
+    if (wok) {
+      wok = nbz_stream_session_files_to_tar(&enc, &tlist, new_files_start, opt_deref, opt_no_metadata);
+    }
+
+    uint64_t written = 0ULL;
+    if (wok) {
+      wok = nbz_enc_finish(&enc, tlist.items, tlist.count, &written);
+    } else {
+      nbz_enc_abort(&enc);
+    }
+    free(tlist.items);
+
+    if (ofp == stdout) {
+      fflush(stdout);
+    } else {
+      if (fclose(ofp) != 0) wok = 0;
+      if (!wok || rename(tmp_p, out_path) != 0) {
+        (void)unlink(tmp_p);
+        g_temp_unlink_path[0] = '\0';
+        fprintf(stderr, "[neobyter] error: failed finalizing archive '%s'.\n", out_path);
+        goto cleanup_fail;
+      }
+      g_temp_unlink_path[0] = '\0';
+    }
+    if (!wok) goto cleanup_fail;
   }
 
-  print_usage(argv[0]);
+cleanup_ok:
+  nbz_restore_tty();
+  nbz_str_list_free(&remove_globs);
+  nbz_str_list_free(&extract_file_globs);
+  nbz_str_list_free(&include_globs);
+  nbz_str_list_free(&exclude_globs);
+  free(g_session_files);
+  return 0;
+
+cleanup_fail:
+  nbz_restore_tty();
+  nbz_str_list_free(&remove_globs);
+  nbz_str_list_free(&extract_file_globs);
+  nbz_str_list_free(&include_globs);
+  nbz_str_list_free(&exclude_globs);
+  free(g_session_files);
   return 1;
-}
