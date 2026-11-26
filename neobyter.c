@@ -6833,3 +6833,4 @@ cleanup_fail:
   nbz_str_list_free(&exclude_globs);
   free(g_session_files);
   return 1;
+}
