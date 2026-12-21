@@ -1,107 +1,310 @@
 # neobyter
 
-`neobyter` (version `5.0.0`) is a single-file, 100% pure-`C` cross-platform streaming archiver, multi-codec compressor, content-defined & content-addressed clone deduplicator, multi-`GPU` compute engine, and bit-exact 30-format nested archive recompressor using the `NBZ3` container format (version 3). it combines whole-file/archive-capsule zero-payload `SHA-256` clone deduplication (`'C'` / `'c'`) with compact `USTAR` + `NBZI` V2 front-coded path metadata (adding `< 100 B` for identical files or nested archives of any size), 1024-bit `FIPS` 202 `SHAKE-256` content-defined chunking (`CDC`), `SHA-256` and `SHA-512` rainbow dictionaries (16-bit, 20-bit, and 24-bit `mmap` tables with `BF16` and `FP8` floating-point submodes), 64-bit big-hash `LZ` with `ARM64` and x86 executable filters, `BWT` + `MTF` + `rANS`, an 11-model context mixer (`CM`), live multi-level embedded filename progress (`outer.iso > pkg.rar > inner.zip > ...`), configurable 5-layer default or unlimited embedded archive depth, and zero-`SDK` heterogeneous multi-`GPU` compute acceleration in bounded `O(1)` streaming `RAM`.
+`neobyter` (version `5.1.0`) is a single-file pure-c cross-platform archiver and
+16-codec compressor, content-addressed clone deduplicator, multi-g.p.u. compute,
+and bit-exact 30-format nested archive recompressor using the n.b.z.3 container.
+it pairs whole-file, capsule, and inner s.h.a.-256 clone deduplication (`'C'` or
+`'c'`) with compact u.s.t.a.r.-512 coding and n.b.z.i. v2 front-coded path lists
+(adding `+19..86` bytes for duplicate files or archives), 1-byte shift-invariant
+1024-bit f.i.p.s. 202 s.h.a.k.e.-256 content-defined chunking (c.d.c.) on edited
+large files, measure-first recompression with an n.b.z.c. deferred index, paired
+truncated s.h.a.-256 inner-loop and dyadic collision brute-force coding (`8k` to
+`64m` candidate sets in `sha256-dyadic-bf` up to `27` tag bits), s.h.a.-256 plus
+s.h.a.-512 rainbow dictionaries (16-bit, 20-bit, and 24-bit `mmap` tables, using
+b.f.16 and f.p.8 float submodes), 64-bit big-hash l.z. with a.r.m.64 and x86/x64
+branch filters, b.w.t. + m.t.f. + r.a.n.s., an 11-model context mixer (c.m.), or
+un-gated 32-round `--round-robin` convergence. it draws wrap-free `[xx.x%]` live
+progress across 5 or unlimited embedded archive layers on a.n.s.i., v.t., win32,
+`TERM=dumb`, narrow panes, detached p.t.y.s, and pipes, with two-stage `ctrl+c`,
+hotkeys, and zero-s.d.k. multi-g.p.u. compute offloads (with w.s.l.2 `/dev/dxg`,
+native direct3d 12, and mesa dozen drivers) within bounded o(1) streaming r.a.m.
 
 ## table of contents.
 
-1. [building from source (linux, macos, and windows).](#building-from-source-linux-macos-and-windows)
-2. [quick start examples.](#quick-start-examples)
-3. [operation modes.](#operation-modes)
-4. [compression levels, codecs, gpu pool, and tuning flags.](#compression-levels-codecs-gpu-pool-and-tuning-flags)
-5. [input, output, filtering, and random-access flags.](#input-output-filtering-and-random-access-flags)
-6. [bit-exact 30-format nested archive recompression & multi-level depth.](#bit-exact-30-format-nested-archive-recompression--multi-level-depth)
-7. [multi-gpu, industrial, and chinese gpu acceleration.](#multi-gpu-industrial-and-chinese-gpu-acceleration)
-8. [interactive terminal hotkeys.](#interactive-terminal-hotkeys)
-9. [environment variables and exit status.](#environment-variables-and-exit-status)
-10. [copyright and license of neobyter.](#copyright-and-license-of-neobyter)
-11. [third-party external archive utilities: copyright and copyleft notices.](#third-party-external-archive-utilities-copyright-and-copyleft-notices)
+1. [building and precompiled binaries.](#building-and-precompiled-binaries)
+2. [optional drivers and archive tools.](#optional-drivers-and-archive-tools)
+3. [quick start examples.](#quick-start-examples)
+4. [operation modes.](#operation-modes)
+5. [levels, codecs, g.p.u., and tuning.](#levels-codecs-gpu-and-tuning)
+6. [input, output, and filtering flags.](#input-output-and-filtering-flags)
+7. [clone deduplication (n.b.z.i. v2).](#clone-deduplication-nbzi-v2)
+8. [truncated s.h.a.-256 dyadic codec.](#truncated-sha-256-dyadic-codec)
+9. [nested archive recompression.](#nested-archive-recompression)
+10. [multi-g.p.u. compute acceleration.](#multi-gpu-compute-acceleration)
+11. [interactive hotkeys and consoles.](#interactive-hotkeys-and-consoles)
+12. [environment and exit status.](#environment-and-exit-status)
+13. [copyright and license of neobyter.](#copyright-and-license-of-neobyter)
+14. [third-party archive utility notices.](#third-party-archive-utility-notices)
 
-## building from source (linux, macos, and windows).
+## building and precompiled binaries.
 
-`neobyter` is 100% pure `C` (zero embedded `Python` code or runtime scripting dependencies) and self-contained in a single file `neobyter.c`. no external compression headers or `GPU` `SDK` headers are required at compile time (`zlib`/`bz2`/`zstd` and all 13 `GPU` compute driver `API`s are resolved dynamically at runtime via `dlopen` / `LoadLibraryA`, with built-in pure-`C` `RFC` 1951 `inflate`/`deflate`, `CRC-32`, `Adler-32`, and `LZW` fallbacks).
+`neobyter` is 100% pure c (zero embedded python or runtime scripting engines) in
+one single file `neobyter.c`. no external codec headers or g.p.u. s.d.k. headers
+are required at build time (`zlib`, `bz2`, `zstd`, and all 13 g.p.u. a.p.i.s are
+loaded dynamically at runtime via `dlopen` or `LoadLibraryA`, with pure-c r.f.c.
+1951 `inflate` and `deflate`, c.r.c.-32, adler-32, and l.z.w. built-in support).
 
-- **linux and `BSD`/`POSIX` (`GCC` or `Clang`):**
-
-```sh
-gcc -O3 -Wall -Wextra -Wpedantic -pthread neobyter.c -o neobyter -lm
-```
-
-- **macOS (`Apple Silicon` `M1`–`M4` and `Intel` `x86_64`):**
-
-```sh
-clang -O3 -Wall -Wextra -Wpedantic -pthread neobyter.c -o neobyter -lm
-```
-
-- **windows (`MinGW-w64`, `Clang`, or `MSVC` `cl.exe` — zero external `SDK`s required):**
+- linux, w.s.l.2 (a.r.m.64 and `x86_64`), and b.s.d. or p.o.s.i.x. (g.c.c. 10 or
+  clang 14+; build without `-static` so `dlopen` loads g.p.u. and codec `.so`s):
 
 ```sh
-x86_64-w64-mingw32-gcc -O3 -Wall -Wextra neobyter.c -o neobyter.exe
-cl /O2 /W3 neobyter.c /Fe:neobyter.exe
+gcc -O3 -Wall -Wextra -Wpedantic -Werror=frame-larger-than=32768 -pthread \
+  neobyter.c -o neobyter -lm -ldl
+# or compile with clang:
+clang -O3 -Wall -Wextra -Wpedantic -pthread neobyter.c -o neobyter -lm -ldl
+# on w.s.l.2 (/dev/dxg), inspect native direct3d 12 and mesa dozen adapters:
+./neobyter --gpu-info
 ```
 
-on `x86`/`x86_64` and `ARM64` hosts across linux, macOS, and windows, `neobyter.c` automatically detects hardware `SHA-256` instructions at runtime (`x86` `SHA-NI` via `CPUID` and `ARMv8` `FEAT_SHA256` via `getauxval`, `sysctlbyname`, or `IsProcessorFeaturePresent`), enables 64-bit large-file offsets (`_FILE_OFFSET_BITS = 64` / `_stat64`), and falls back cleanly to portable scalar `C` on all other architectures.
+- macos (apple silicon `m1..m4`, intel `x86_64`, and 16-kib universal2 bundles):
 
-to run all 13 built-in codec, `CDC`, container bit-rot, pure-`C` archive recompression, and multi-`GPU` compute pool self-tests after building:
+```sh
+clang -O3 -Wall -Wextra -Wpedantic -Wl,-stack_size,0x1000000 -pthread \
+  neobyter.c -o neobyter -lm
+# cross-compile arm64 and x86_64 slices into a 16-kib universal2 fat binary:
+zig cc -target aarch64-macos -O3 -Wall -Wextra -Wpedantic -pthread \
+  neobyter.c -o neobyter-macos-arm64
+zig cc -target x86_64-macos  -O3 -Wall -Wextra -Wpedantic -pthread \
+  neobyter.c -o neobyter-macos-x86_64
+lipo -create -segalign arm64 0x4000 -segalign x86_64 0x4000 \
+  neobyter-macos-arm64 neobyter-macos-x86_64 -output neobyter-macos-universal
+```
+
+- windows (mingw-w64, clang, `zig cc`, and m.s.v.c. `cl.exe` on `x86_64`, `x86`,
+  and a.r.m.64, needing zero external s.d.k. headers or static import archives):
+
+```sh
+x86_64-w64-mingw32-gcc -O3 -Wall -Wextra -Wpedantic -Wl,--subsystem,console \
+  -Wl,--stack,16777216 neobyter.c -o neobyter-windows-x86_64.exe
+zig cc -target aarch64-windows-gnu -O3 -Wall -Wextra -Wpedantic \
+  -Wl,--subsystem,console -Wl,--stack,16777216 neobyter.c \
+  -o neobyter-windows-arm64.exe
+zig cc -target x86-windows-gnu -O3 -Wall -Wextra -Wpedantic \
+  -Wl,--subsystem,console -Wl,--stack,8388608 neobyter.c \
+  -o neobyter-windows-x86.exe
+cl /O2 /W3 /F16777216 neobyter.c /Fe:neobyter.exe
+```
+
+- portable dynamic (`glibc 2.28+`) and zero-dependency `-static` (`musl`) builds
+  cross-compiled across linux c.p.u. targets using `zig cc` version `0.13` plus:
+
+```sh
+# dynamic glibc 2.28+ builds (retain dlopen() for runtime g.p.u. drivers):
+zig cc -target x86_64-linux-gnu.2.28 -O3 -Wall -Wextra -Wpedantic -pthread \
+  neobyter.c -o neobyter-linux-x86_64 -lm -ldl
+zig cc -target aarch64-linux-gnu.2.28 -O3 -Wall -Wextra -Wpedantic -pthread \
+  neobyter.c -o neobyter-linux-arm64 -lm -ldl
+zig cc -target powerpc64le-linux-gnu.2.28 -O3 -Wall -Wextra -Wpedantic \
+  -pthread neobyter.c -o neobyter-linux-ppc64le -lm -ldl
+zig cc -target mips64-linux-gnuabi64.2.28 -O3 -Wall -Wextra -Wpedantic \
+  -pthread neobyter.c -o neobyter-linux-mips64 -lm -ldl
+
+# static musl builds (zero dependencies; use dynamic builds for g.p.u.s):
+zig cc -target x86_64-linux-musl -static -O3 -Wall -Wextra -Wpedantic \
+  -pthread neobyter.c -o neobyter-linux-x86_64-static -lm
+zig cc -target aarch64-linux-musl -static -O3 -Wall -Wextra -Wpedantic \
+  -pthread neobyter.c -o neobyter-linux-arm64-static -lm
+zig cc -target riscv64-linux-musl -static -O3 -Wall -Wextra -Wpedantic \
+  -pthread neobyter.c -o neobyter-linux-riscv64-static -lm
+zig cc -target arm-linux-musleabihf -static -O3 -Wall -Wextra -Wpedantic \
+  -pthread neobyter.c -o neobyter-linux-armhf-static -lm
+```
+
+- sanitizer and white-box unit-test builds (a.s.a.n. + u.b.s.a.n. via macro gate
+  `#define NBZ_NO_MAIN` to embed `neobyter.c` directly inside c test harnesses):
+
+```sh
+# standalone c.l.i. under a.s.a.n. and u.b.s.a.n.:
+gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall \
+  -Wextra -Wpedantic -pthread neobyter.c -o neobyter-asan -lm -ldl
+# include neobyter.c directly in a white-box c unit test suite:
+gcc -O1 -g -fsanitize=address,undefined -DNBZ_NO_MAIN my_unit_tests.c \
+  -lpthread -ldl -lm -o my_unit_tests
+```
+
+on `x86`, `x86_64`, and a.r.m.64 hosts across linux, macos, and windows, runtime
+checks detect hardware s.h.a.-256 instructions (`x86` s.h.a.-n.i. via c.p.u.i.d.
+and a.r.m.v8 `FEAT_SHA256` through `getauxval`, `sysctlbyname`, and win32 kernel
+feature queries), enable 64-bit offsets (`_FILE_OFFSET_BITS=64` + `_stat64`), or
+fall back cleanly to portable scalar c code on all other hardware architectures.
+
+to execute all 14 built-in codec, c.d.c., truncated s.h.a.-256 dyadic collision,
+container bit-rot, pure-c archive recompression, and g.p.u. pool self-tests now:
 
 ```sh
 ./neobyter --test
 ./neobyter --gpu=all --test
 ```
 
+precompiled release binaries across 21 platform and architecture targets, listed
+inside `SHA256SUMS` and packed in `neobyter-bin.tar.nbz`, reside under `./bin/`:
+
+- linux (`glibc 2.28+` dynamic with `dlopen` g.p.u. offload and static `musl` on
+  8 little- and big-endian c.p.u. architectures): `neobyter-linux-arm64` and its
+  `-static` twin, `neobyter-linux-x86_64` and `-static`, `neobyter-linux-x86` or
+  `-static` (32-bit `i686`), `neobyter-linux-armhf` plus `-static` for a.r.m.v7,
+  `neobyter-linux-riscv64-static`, `neobyter-linux-ppc64le` and `-static`, along
+  with `neobyter-linux-mips64el`, `neobyter-linux-mips64`, and `-static` builds.
+- windows (p.e.32 and p.e.32+ console binaries for windows terminal, powershell,
+  `cmd.exe`, legacy `conhost.exe`, conemu, `ansicon`, m.s.y.s.2, plus `mintty`):
+  in native a.r.m.64 `neobyter-windows-arm64.exe`, `neobyter-windows-x86_64.exe`
+  for 64-bit `x64`, plus 32-bit `x86` console binary `neobyter-windows-x86.exe`.
+- macos (64-bit mach-o binaries for `terminal.app`, `iterm2`, `ghostty`, `tmux`,
+  `kitty`, `alacritty`, `wezterm`, plus `screen`): `neobyter-macos-arm64` (apple
+  silicon), `neobyter-macos-x86_64` (intel), and `neobyter-macos-universal` fat.
+- universal terminal rendering (`--term <auto|ansi|dumb|plain>` and `NBZ_TERM`):
+  adapts across a.n.s.i. and v.t. consoles, narrow split panes (`>= 20` columns,
+  with live `SIGWINCH` resize), detached container p.t.y.s (`docker`, `kubectl`,
+  plus `tmux` hotkey fallback), `TERM=dumb`, `NO_ANSI=1`, legacy `conhost` (`\r`
+  space-wiped rows with zero a.n.s.i. escape bytes), and non-t.t.y. pipes, using
+  monotonic `[xx.x%]` progress on `-c`, `-x`, `-t`, and `-v` without file loops.
+
+## optional drivers and archive tools.
+
+`neobyter` needs zero external drivers, helper tools, or shared libraries to run
+its 16-codec compressor, content-addressed `'C'` plus `'c'` clone deduplication,
+s.h.a.k.e.-256 fast c.d.c. engine, built-in pure-c container decomposers (`.tar`
+and `.gz`, `.zlib`, `.zip`/z.i.p.64, `.cpio`, `.ar`/`.deb`, `.rpm`, `.xar`, `.Z`
+streams, `.warc`, and `.iso`/u.d.f.), or `--test` suite. optional runtime g.p.u.
+drivers, i.c.d. loaders, and external archivers load dynamically when installed:
+
+### 1. g.p.u. compute drivers, i.c.d. manifests, and kernel device nodes.
+
+to enable g.p.u. offload (`auto` by default, or inspected via `--gpu-info`), run
+a dynamically linked build (`neobyter-linux-*` on linux/w.s.l.2, windows `.exe`,
+or `neobyter-macos-*` on macos; `-static` `musl` stubs out `dlopen()`) alongside
+any one or more of the userspace compute drivers and kernel device nodes listed:
+
+- nvidia c.u.d.a. (`--gpu=cuda`): loads `libcuda.so.1` or `libcuda.so` on linux,
+  and `nvcuda.dll` on windows `System32`, over `nvidia` and `nvidia_uvm` modules
+  exposing `/dev/nvidiactl`, `/dev/nvidia0..n`, plus `/dev/nvidia-uvm`. headless
+  linux hosts without `nvidia-persistenced` should call `nvidia-smi` one time or
+  run `nvidia-modprobe -u -c=0` at boot so `/dev/nvidia-uvm` exists for compute.
+- a.m.d. r.o.c.m. and h.i.p. (`--gpu=hip`): loads `libamdhip64.so.6` or `.so` on
+  linux (normally `/opt/rocm/lib`) or `amdhip64_6.dll` and `amdhip64.dll` on x64
+  hosts, backed by `amdgpu` nodes `/dev/kfd` and `/dev/dri/renderD128+` with the
+  account added to `render` and `video` (`usermod -aG render,video $USER` once).
+- vulkan `1.0` and `1.1+` compute (`--gpu=vulkan`): loads `libvulkan.so.1`, host
+  windows `vulkan-1.dll`, or `libvulkan.1.dylib` and `libMoltenVK.dylib` from an
+  i.c.d. j.s.o.n. manifest in `/usr/share/vulkan/icd.d` or `/etc/vulkan/icd.d/`,
+  windows registry `Vulkan\Drivers`, or `VK_ICD_FILENAMES`. on linux w.s.l.2, it
+  defines `DZN_DEBUG=experimental` into `vkCreateInstance` so mesa dozen exposes
+  paravirtualised direct3d 12 adapters without requiring manual shell variables.
+- direct3d 12 compute (`--gpu=d3d12` on windows and linux w.s.l.2): loads native
+  `d3d12.dll` plus `dxgi.dll` or `dxcore.dll` (`D3D12Core.dll`) with signed s.m.
+  `6.0` d.x.i.l. blobs embedded inside the binary (needing zero f.x.c. or d.x.c.
+  s.d.k. files) and 4-level win32 s.e.h. shim guards. on linux w.s.l.2 with host
+  w.d.d.m. `2.9+` driver with `/dev/dxg`, it preloads `/usr/lib/wsl/lib/*.so` by
+  absolute path (`libdxcore.so`, `libd3d12.so`, `libd3d12core.so`) at init time.
+- open-c.l. `1.2..3.0` (`--gpu=opencl`): loads `libOpenCL.so.1` or `OpenCL.dll`,
+  or macos `OpenCL.framework` using `/etc/OpenCL/vendors/*.icd` vendor manifests
+  (`intel-opencl-icd` n.e.o., `rocm-opencl-runtime`, `nvidia.icd`, `pocl`, along
+  with mesa `rusticl.icd` `RUSTICL_ENABLE=radeonsi,iris,panfrost,asahi`) or host
+  windows `OpenCL\Vendors` keys (covering qualcomm adreno and openclon12 `1.2`).
+- apple metal (`--gpu=metal`): binds macos `Metal.framework`, `libobjc.A.dylib`,
+  and `Foundation.framework`, compiling metal compute kernels in-process on init
+  through `MTLDevice newLibraryWithSource:` on every apple silicon or intel mac.
+- chinese and industrial g.p.u. runtimes (`--gpu=musa|ixuca|dlgpu|maca|supa|dtk`
+  or `tops`): moore threads m.u.s.a. (`libmusa.so` or `musa.dll` + `/dev/mtgpu*`
+  device nodes), iluvatar corex i.x.u.c.a. (`/usr/local/corex/lib64/libcuda.so`,
+  + `/dev/iluvatar*`), denglin d.l.g.p.u. (`libdlgpu.so` or `libdlcuda.so`), the
+  metax m.a.c.a. runtime (`/opt/maca/lib/libmcruntime.so`), biren s.u.p.a. using
+  `libbr_runtime.so` plus `/dev/biren*`, hygon d.c.u. d.t.k. (`libgalaxyhip.so`,
+  `/opt/dtk/lib/libamdhip64.so`, `/dev/kfd`), and enflame tops (`libtopsrt.so`).
+
+### 2. optional codec libraries, archive tools, and r.a.m. shim helpers.
+
+- optional in-process c codec libraries (`dlopen` or `LoadLibraryA`): loads host
+  `libz.so.1`, `zlib1.dll`, or `libz.1.dylib` (accelerates `libz` grid scans for
+  `.gz`, `.zlib`, `.zip`, and m.s.z.i.p. `.cab`, falling back to built-in pure-c
+  r.f.c. 1951 `inflate` and deterministic l.z.77 fixed-huffman or stored deflate
+  on stock windows and `-static` `musl`), `libbz2.so.1.0` and `libbz2-1.dll` for
+  z.i.p. method-12 `bzip2`, and `libzstd.so.1` or `libzstd.dll` for z.i.p. zstd.
+- optional external archiver tools (probed in `NBZ_TOOLS_DIR`, `./tools/bin`, or
+  `$PATH` and checked for host e.l.f., p.e. m.z., or mach-o headers before run):
+  stream codecs `xz`, `lzma`, `zstd`, `bzip2`, `pbzip2`, `lbzip2`, `gzip`, `lz4`
+  plus `pigz`, `lzip`, `plzip`, `lzop`, `brotli`, `compress` (`.Z`), `lrzip`, or
+  `rzip`; container and image utilities `7zz`, `7z`, `zip`, `unrar`, `rar`, plus
+  `bsdtar`, `cabextract`, `lcab`, `arj`, `lha`, `lhasa`, `zpaq`, `wimlib-imagex`
+  on `.wim`/`.esd`, `fsck.erofs` + `mkfs.erofs`, `unsquashfs`, and `mksquashfs`.
+- optional linux `LD_PRELOAD` r.a.m. and c.p.u. shim: when probing memory-capped
+  external encoders (`xz -9 -M ...`, `7zz`, `plzip`) on linux, `neobyter` spawns
+  `cc` or `gcc` (`-shared -fPIC -ldl`) once per session inside `$TMPDIR` to make
+  a small shim emulating `sysconf`, `sysinfo`, `sched_getaffinity`, plus `/proc`
+  `meminfo` (falling back to plain c.l.i. flag scans when no c compiler exists).
+- ephemeral `.nb5_cache` folder lifecycle: temporary 20- or 24-bit `mmap` tables
+  placed under `<exe_dir>/.nb5_cache` (or `--disk-cache <dir>`) are unmapped and
+  unlinked automatically before exit across normal runs, `--test`, `--gpu-info`,
+  error paths, `SIGINT`, `SIGTERM`, or win32 console events, while leaving other
+  pre-existing user files untouched whenever a shared cache folder is specified.
+
 ## quick start examples.
 
-- compress a single file into `report.pdf.nbz` at default level `-6`:
+- compress one input file into `report.pdf.nbz` using default effort level `-6`:
 
 ```sh
 ./neobyter -c report.pdf
 ```
 
-- archive a directory tree into `project.tar.nbz` using level `-9` and 8 worker threads:
+- archive a folder tree into `project.tar.nbz` at level `-9` with 8 c.p.u. jobs:
 
 ```sh
 ./neobyter -9 -j 8 -c -o project.tar.nbz ./project
 ```
 
-- archive multiple directories and package files using ultra 15-codec tournament mode (`-u`):
+- archive multiple trees and packages using ultra 16-codec tournament mode `-u`:
 
 ```sh
 ./neobyter -u -9 -c -o release.tar.nbz ./src ./docs ./packages
 ```
 
-- list archive contents (`-l`), or include per-block codec and `CDC` diagnostics (`-l -v`):
+- compress with the truncated s.h.a.-256 inner-loop and dyadic brute-force codec
+  (`--sha-bf`, including planar base-16 nibble submode 4) or exhaustive 32-round
+  16-codec `--round-robin` convergence using a `1m` (`1,048,576`) search budget:
+
+```sh
+./neobyter --sha-bf --sha-bf-budget 1M -v -c dataset.bin -o dataset.nbz
+./neobyter --round-robin -9 -v -c dataset.iso -o dataset.iso.nbz
+```
+
+- list archive members (`-l`), or print per-block codec and c.d.c. stats (`-v`):
 
 ```sh
 ./neobyter -l release.tar.nbz
 ./neobyter -l -v release.tar.nbz
 ```
 
-- verify archive integrity (`SHA-256` header, per-block `SHA-256` digests, global stream `SHA-256`, `USTAR`/`PAX` headers, and nested recompression capsules) without writing to disk:
+- verify archive integrity (header, per-block, and stream s.h.a.-256, u.s.t.a.r.
+  and p.a.x. headers, plus nested recompression capsules) with zero disk writes:
 
 ```sh
 ./neobyter -t release.tar.nbz
 ```
 
-- extract an archive into a target directory (`-C`):
+- extract an archive into a chosen destination directory via `-C <target_path>`:
 
 ```sh
 ./neobyter -x release.tar.nbz -C ./unpacked
 ```
 
-- stream data from standard input to standard output in `O(1)` `RAM`:
+- stream data from standard input to standard output in bounded o(1) r.a.m. use:
 
 ```sh
 cat dataset.bin | ./neobyter -3 -c - --stdout > dataset.bin.nbz
 ./neobyter -x dataset.bin.nbz --stdout > dataset.restored.bin
 ```
 
-- extract a single matching member (`--extract-file`) or a specific byte slice (`--byte-range` in `offset:length` bytes) directly to standard output:
+- extract a matching archive member (`--extract-file`) or a specific byte window
+  (`--byte-range` as `offset:length` byte counts) directly to `stdout` or files:
 
 ```sh
 ./neobyter --extract-file "src/*.c" release.tar.nbz --stdout > combined.c
-./neobyter --extract-file "packages/image.iso" --byte-range 32768:2048 release.tar.nbz -o pvd.bin
+./neobyter --extract-file "packages/image.iso" --byte-range 32768:2048 \
+  release.tar.nbz -o pvd.bin
 ```
 
-- append new files to an existing `.tar.nbz` archive (`-a`) while deduplicating against existing `CDC` chunks, or remove members (`--remove`):
+- append new files to an existing `.tar.nbz` archive (`-a`) with c.d.c. or `'C'`
+  clone deduplication against stored blocks, or discard members with `--remove`:
 
 ```sh
 ./neobyter -a -o project.tar.nbz ./new_module
@@ -110,153 +313,373 @@ cat dataset.bin | ./neobyter -3 -c - --stdout > dataset.bin.nbz
 
 ## operation modes.
 
-exactly one primary operation mode must be selected per invocation:
+exactly one primary operation mode must be selected for each command invocation:
 
-- `-c`, `--create`: create a new `.nbz` (single regular file or `stdin` stream) or `.tar.nbz` (directory or multi-file `USTAR`/`PAX` archive). if `-o <path>` is omitted:
-  - with one input `<file>`, output defaults to `<file>.nbz` (or `<dir>.tar.nbz` for a directory).
-  - with multiple positional arguments, the final argument is treated as the output archive path; `neobyter` refuses to overwrite an existing non-`.nbz` file unless `-f` is supplied.
-- `-a`, `--add`, `--append`: add a single file or `.iso` image to `<file>.nbz` (`./neobyter -a image.iso`), or append one or more files or directories (`-a <archive.tar.nbz> <inputs...>` or `-a -o <archive.tar.nbz> <inputs...>`) to a `.tar.nbz` archive, preserving cross-archive `CDC` deduplication, nested archive recompression, and atomic `NBZI` footer updates.
-- `-x`, `--extract`: extract all or selected members from an `.nbz` or `.tar.nbz` archive, verifying `SHA-256` digests on every block and reconstructing any recompressed nested archives bit-for-bit.
-- `-l`, `--list`: list archive header metadata, compression settings, and member entries in `O(1)` `RAM` using the `NBZI` trailer index (supports both compact V2 front-coded delta indexes and legacy V1 indexes). combine with `-v` to inspect `[recompressed]` capsules, `[dedup-clone]` zero-payload content-addressed duplicates, and each block's uncompressed size, compressed size, round count, and winning codec.
-- `-t`, `--test`, `--self-test`:
-  - when invoked with no archive path (`./neobyter --test`), runs the 13 built-in internal codec, `CDC`, recompression, and `GPU` pool self-tests.
-  - when invoked with one or more archive paths (`./neobyter -t archive.tar.nbz` or `./neobyter -t -` for `stdin`), performs a full streaming decompression and `SHA-256` integrity check without modifying the filesystem.
-- `--remove <glob>`: stream-repack an existing `.tar.nbz` archive atomically while removing all members matching `<glob>` (repeatable). if a removed member is the primary source of one or more surviving `[dedup-clone]` entries, `neobyter` automatically promotes the first surviving clone into a full primary member and retargets any remaining clones so the archive stays 100% self-contained.
+- `-c`, `--create`: create a new `.nbz` file for one file or stream, or build an
+  `n.b.z.3` `.tar.nbz` container for directories and multi-file inputs. omitting
+  `-o <path>` selects `<file>.nbz` or `<dir>.tar.nbz`, or uses the last argument
+  as the archive path and refuses non-`.nbz` overwrites unless `-f` is supplied.
+- `-a`, `--add`, `--append`: add a file or `.iso` image to `<file>.nbz`, or tack
+  files and trees onto `<archive.tar.nbz>`. `-a` scans prior u.s.t.a.r. / p.a.x.
+  entries and s.h.a.-256 digests so identical new files or nested archives write
+  zero-payload `[dedup-clone]` entries (`< 100` bytes) while retaining cross-run
+  c.d.c. deduplication, capsule recompression, and atomic n.b.z.i. v2 rewriting.
+- `-x`, `--extract`: extract all or matched members from an `.nbz` or `.tar.nbz`
+  archive, verifying s.h.a.-256 digests on every block and rebuilding any nested
+  recompressed archive capsules bit-for-bit prior to writing final output files.
+- `-l`, `--list`: print header metadata, codec flags, and member entries in o(1)
+  r.a.m. from the n.b.z.i. trailer index (v2 front-coded delta and legacy v1). a
+  `-v` flag adds `[recompressed]` capsules, `[dedup-clone]` duplicates, and each
+  block's original size, compressed size, round count, and winning codec string.
+- `-t`, `--test`, `--self-test`: with no path (`./neobyter --test`), runs all 14
+  internal codec, c.d.c., truncated s.h.a.-256 dyadic brute-force, capsules, and
+  multi-g.p.u. pool self-tests; given archive paths (or `-` for `stdin`), runs a
+  full streaming decompression and s.h.a.-256 digest checks without disk writes.
+- `--remove <glob>`: atomically stream-repack an existing `.tar.nbz` archive and
+  exclude every member matching `<glob>` (repeatable). whenever a removed file's
+  content backs surviving `[dedup-clone]` entries, `neobyter` promotes the first
+  surviving clone into a full primary member and retargets all remaining clones.
 
-## compression levels, codecs, gpu pool, and tuning flags.
+## levels, codecs, g.p.u., and tuning.
 
-`neobyter` always attempts compression on every block first (even when zero-order entropy `H0` is near `8.0` bits/B, such as byte-shuffled or `XOR`/floating-point data) and stores a block uncompressed (raw stored, `rounds = 0`) if and only if no enabled codec reduces its byte length below the input block size.
+`neobyter` attempts compression on every block first (even when order-0 entropy,
+`h0`, nears `8.0` bits per byte on byte-shuffled, x.o.r., or float payloads) and
+stores a block uncompressed (`rounds = 0`) only when no active codec shrinks it.
 
-- `-1` .. `-9` (`--fast` = `-1`, `--best` = `-9`; default: `-6`): select compression effort, search depth, and active codecs:
-  - `-1` .. `-3`: fast `SHA-512` / `SHA-256` rainbow passes and 64-bit big-hash `LZ` with adaptive `rANS` / huffman back-ends.
-  - `-4` .. `-7`: adds 24-bit `SHAKE-256` rainbow (`BF16`, `FP8`, and 24-bit tuple submodes), x86 `E8`/`E9` and `ARM64` `BL`+`ADRP` executable filters (`-5`+), and clustered order-1 / big-hash order-2 context `rANS` with 64-bit order-8 `LZP`.
-  - `-8` .. `-9`: adds 4 `MiB` large-window `BWT` + `MTF` + bijective run-a/run-b context `rANS` (`-8`+) and the 11-model big-hash context mixer (`CM`) with match model (`-9`).
-- `-u`, `--ultra`: enable the full 15-codec tournament (`SHA-512` rainbow, 24-bit `SHAKE-256` rainbow, `SHA-256` rainbow, big-hash `LZ` across raw/executable/2B/4B/8B/16B byte-plane shuffles, order-2/`LZP` context `rANS`, 4 `MiB` `BWT`, `BWT`+`MTF`+`rANS`, `LZ77`-fast, `LZ`-huffman, order-1 `rANS`, bit-tuple sieve, and 11-model big-hash `CM`) plus 256 `KiB` heterogeneous sub-block splitting.
-- `-b`, `--block-size <size>`: set uncompressed block size from `64K` (`64 KiB`) up to `64M` (`64 MiB`); bare integers denote `MiB` (default: `4M`, i.e., `4 MiB`).
-- `-j`, `--threads <n>`: set worker thread count (`0` = auto-detect online `CPU` cores, `1..256` explicit; default: auto-detected cores).
-- `--cdc-avg <size>`: set average `SHAKE-256` gear `CDC` chunk size (`1K`, `2K`, `4K`, `8K`, or `16K`; default: `4K`, i.e., `4 KiB`).
-- `--hash-bits <16..29>`: override context-mixer hash table log2 size (`2^16` to `2^29` slots).
-- `--digest-bits <256..4096>`: set `SHAKE-256` `CDC` chunk fingerprint width in bits (must be a multiple of 8; default: `1024`).
-- `--disk-cache <dir>`: directory used for persistent `mmap` rainbow lookup tables and helper caches (default: `.nb5_cache` or `$HOME/.cache/neobyter`).
-- `--recompress` / `--no-recompress`: enable (default) or disable unpacking and bit-exact recompression of recognized nested archive, package, and filesystem formats.
-- `--archive-depth <N|unlimited>` (alias `--embed-depth <N|unlimited>`): maximum embedded archive recursion depth inside outer archives (default: `5` embedded archive layers deep; `0` = unpack outer archive only; `unlimited` / `inf` / `-1` = unlimited depth).
-- `--unlimited-depth`: shorthand for `--archive-depth=unlimited`, recursing through arbitrarily deep embedded archive hierarchies backed by a dynamic heap capsule stack.
-- `--gpu[=SPEC]`: configure the `GPU` compute pool (`auto` default, `all`, `metal`, `cuda`, `musa`, `ixuca`, `dlgpu`, `hip`, `dtk`, `maca`, `supa`, `tops`, `vulkan`, `opencl`, `d3d12`, or heterogeneous combinations such as `--gpu=cuda+vulkan`, `--gpu=musa+opencl`, `--gpu=vulkan+opencl`).
-- `--gpu-devices <LIST>`: select specific active `GPU` pool device indices (e.g., `--gpu-devices 0,1,2`).
-- `--no-gpu`: disable `GPU` compute offload and use pure `SIMD` multi-threaded `CPU` execution.
-- `--gpu-info`: display detected `GPU`s/accelerators (consumer, workstation, datacenter, and Chinese `GPU`s), `VRAM`, compute units, load-balance weights, and `NIST` canary status, then exit.
+- `-1` .. `-9` (`--fast` = `-1`, `--best` = `-9`, default `-6`): sets lookahead,
+  search depth, and active codecs: `-1..-3` run s.h.a.-512 + s.h.a.-256 rainbows
+  plus 64-bit big-hash l.z. with r.a.n.s. or huffman coding; `-4..-7` add 24-bit
+  s.h.a.k.e.-256 rainbow (b.f.16, f.p.8, 24-bit tuples), `sha256-dyadic-bf`, x86
+  `e8`/`e9` plus a.r.m.64 `bl`+`adrp` branch filters (`-5`+), and order-1/2 plus
+  l.z.p. context r.a.n.s.; `-8..-9` add `4m` b.w.t., m.t.f., + bijective `run-a`
+  and run-b r.a.n.s., two-stage l.z.->b.w.t./c.m., and 11-model big-hash mixing.
+- `-u`, `--ultra`: activates the 16-codec tournament (s.h.a.-512, s.h.a.k.e.-256
+  24-bit, and s.h.a.-256 rainbows, `sha256-dyadic-bf` up to `64m` possibilities,
+  big-hash l.z. across raw, executable, and 2/4/8/16-byte shuffles, stride/delta
+  into order-2 and l.z.p. context r.a.n.s., 4-mib b.w.t., b.w.t.+m.t.f.+r.a.n.s.
+  l.z.77-fast, l.z.-huffman, order-1 r.a.n.s., bit-tuple sieve, and 25-bit c.m.)
+  plus 3-regime and `512`-byte u.s.t.a.r.-aligned heterogeneous sub-block split.
+- `--round-robin`: activates un-gated 32-round 16-codec round-robin convergence,
+  disabling fast white-noise skips, single-round early exits, and `.xz` or `.gz`
+  prefix pre-screen cutoffs up to `2` gib so every block iterates to a fixpoint.
+- `--sha-bf`: prioritizes and races the truncated s.h.a.-256 inner-loop + dyadic
+  collision brute-force codec (`sha256-dyadic-bf`) over `8k..64m` possibilities,
+  using 16-round inner-loop `h1` (`8..14` bits) + round-60 f.i.p.s. 180-4 `H[3]`
+  plus `H[7]` `h2` (`8..13` bits, up to `27` tag bits), planar base-16 no-escape
+  nibble submode 4, and dyadic byte disambiguation (`0%`, `100%`, `50%`, `25%`).
+- `--sha-bf-budget <8k..64m>`: sets per-block brute-force search budgets between
+  `8,192` up to `67,108,864` (default: auto-scaled by level and active g.p.u.s).
+- `-b`, `--block-size <size>`: sets uncompressed block sizes between `64k` (`64`
+  kib) and `64m` (`64` mib); bare integers denote mib (`4m` = `4` mib, default).
+- `-j`, `--threads <n>`: sets worker thread count (`0` = auto-detect online host
+  c.p.u. cores, or `1..256` explicit threads; default uses online host c.p.u.s).
+- `--cdc-avg <size>`: sets average s.h.a.k.e.-256 gear c.d.c. chunk target sizes
+  to `1k`, `2k`, `4k`, `8k`, or `16k` (defaults to `4k`, giving `4` kib chunks).
+- `--hash-bits <16..29>`: selects context-mixer table log2 width (`2^16..2^29`).
+- `--digest-bits <256..4096>`: sets s.h.a.k.e.-256 c.d.c. digest width (`1024`).
+- `--disk-cache <dir>`: routes temporary runtime workspace for 20-bit and 24-bit
+  `mmap` rainbow tables (defaults: `<exe_dir>/.nb5_cache`, local `TEMP` over any
+  u.n.c. network shares, or `$HOME/.cache/neobyter`), unmapping and deleting all
+  `nbz_*.bin` files and `.nb5_cache` folders automatically on exit or on signal.
+- `--recompress` / `--no-recompress`: enables (by default) or disables unpacking
+  and bit-exact recompression across 30 recognized nested archive/image formats.
+- `--archive-depth <n|unlimited>` (`--embed-depth`) or `--unlimited-depth` flag:
+  sets maximum embedded archive recursion depth (default `5`; `0` = outer only).
+- `--gpu[=spec]`, `--gpu-devices <list>`, `--no-gpu`, and `--gpu-info`: controls
+  g.p.u. backends (`auto`, `all`, `metal`, `cuda`, `musa`, `ixuca`, `dlgpu`, and
+  `hip`, `dtk`, `maca`, `supa`, `tops`, `vulkan`, `opencl`, `d3d12`, plus hybrid
+  pools like `--gpu=cuda+vulkan`), device indices, pure s.i.m.d. c.p.u. mode, or
+  prints detected accelerators, v.r.a.m., weights, and n.i.s.t. canary statuses.
 
-## input, output, filtering, and random-access flags.
+## input, output, and filtering flags.
 
-- `-o`, `--output <path>`: explicit output archive path (for `-c` / `-a`) or destination file/directory path (for `-x`; pass `-` for standard output).
-- `-C`, `--directory <dir>`: change working directory to `<dir>` before reading inputs or extracting outputs.
-- `--stdout`: write compressed archive bytes or extracted file data to standard output (`stdout`).
-- `-f`, `--force`: overwrite existing destination files or archives without prompting.
-- `-n`, `--no-clobber`: skip existing files during extraction or creation instead of overwriting them.
-- `--extract-file <glob>`: extract only archive member(s) matching `<glob>` (implies `-x`; repeatable or comma-separated).
-- `--byte-range <off:len>`: output only the half-open byte interval `[off, off + len)` (in bytes, `B`) of the extracted file or matched `--extract-file` member. uses the `NBZI` block index to skip unrelated blocks in `O(1)` time.
-- `-r`, `--recursive` / `--no-recursive`: recurse into input directories (default: enabled) or store directory entries without descending.
-- `-P`, `--no-dereference`: store symbolic links as symbolic links (default).
-- `-L`, `--dereference`: follow symbolic links and archive their target files (with filesystem cycle detection).
-- `--include <glob>`: archive or extract only paths matching `<glob>` (repeatable or comma-separated).
-- `--exclude <glob>`: skip paths matching `<glob>` (repeatable or comma-separated).
-- `--no-hidden`: skip hidden dot-files and dot-directories (names starting with `.`).
-- `--no-metadata`: omit `UID`, `GID`, ownership names, file modes, and modification timestamps (`mtime` = `0`) for deterministic reproducible archives, or skip restoring permissions/timestamps on extraction.
-- `--no-checksum`: skip `SHA-256` block digest verification during extraction (not recommended except for benchmarking).
-- `--dry-run`: print the numbered `[#1..#n]` execution plan without creating or modifying any files on disk.
-- `-q`, `--quiet`: suppress progress indicators and non-error diagnostic output.
-- `-v`, `--verbose`: print per-file `[#seq]` progress and per-block codec selection diagnostics.
-- `-h`, `--help`: display command-line usage summary and exit.
-- `-V`, `--version`: display `neobyter` version, `NBZ3` protocol version, and copyright notice, then exit.
+- `-o`, `--output <path>`: sets explicit output archive paths (for `-c` or `-a`)
+  or extraction target path (for `-x`; pass `-` to stream directly to `stdout`).
+- `-C`, `--directory <dir>`: switches working folder to `<dir>` before file i.o.
+- `--stdout`: writes compressed archive bytes or extracted payloads to `stdout`.
+- `-f`, `--force` / `-n`, `--no-clobber`: overwrites or preserves existing data.
+- `--extract-file <glob>`: extracts only archive members matching `<glob>` (sets
+  `-x` implicitly; repeatable or comma-separated across multiple glob patterns).
+- `--byte-range <off:len>`: outputs only half-open byte slice `[off, off + len)`
+  of the extracted file or `--extract-file` match, skipping blocks in o(1) time.
+- `-r`, `--recursive` / `--no-recursive`, `-P`, `--no-dereference` (default), or
+  `-L`, `--dereference`: governs directory descent and cycle-safe symlink reads.
+- `--include <glob>`, `--exclude <glob>`, and `--no-hidden`: filters archived or
+  extracted paths by repeatable globs or omits dot-files starting with `.` char.
+- `--no-metadata` and `--no-checksum`: clears u.i.d., g.i.d., owner names, modes
+  and `mtime` for reproducible outputs, or skips s.h.a.-256 verification checks.
+- `--dry-run`: prints the `[#1..#n]` plan without creating or editing disk data.
+- `--term <auto|ansi|dumb|plain>`: controls live progress modes (`auto` default;
+  `ansi` forces `\r\033[2K` c.s.i. clears through c.i. or `mintty` pipes; `dumb`
+  uses `\r` space-wiped rows with zero a.n.s.i. escapes; `plain` disables `\r`).
+- `-q`, `--quiet`, `-v`, `--verbose`, `-h`, `--help`, and `-V`, `--version`: set
+  quiet or per-block diagnostic output, print c.l.i. help, or show n.b.z.3 info.
 
-## bit-exact 30-format nested archive recompression & multi-level depth.
+## clone deduplication (n.b.z.i. v2).
 
-unless `--no-recompress` is specified, `neobyter` inspects input files (up to `1 TiB` for streaming `.iso` optical images and `32 GiB` for other archive formats) by magic header and transparently unpacks **30** archive, compressed-stream, package, and read-only filesystem formats into `NBZR` recompression capsules. by default, `neobyter` traverses **5 layers of embedded archives** deep inside any outer archive (e.g., `outer.iso > box.rar > mod.zip > pkg.deb > data.tar.xz > bundle.tar`), configurable to any chosen depth `--archive-depth=<N>` or `--unlimited-depth`.
+when archiving folder trees, multi-file sets, nested capsules, or appending with
+`-a` to `.tar.nbz` containers, `neobyter` tracks 256-bit s.h.a.-256 digests over
+every regular file, recompressed archive capsule, and inner decomposed payloads:
 
-as compression progresses, `neobyter` continuously displays the currently compressing filename — including full multi-level embedded archive breadcrumbs (`a.iso > b.tar.gz > c.af > d.z.z > d.z`) — across live `TTY` progress bars, `[recompress]` announcements, and verbose `[block N]` diagnostics. inner files with restrictive modes (such as `0000` or `0007`) are safely staged with owner read/write permissions on scratch storage while preserving their exact original `POSIX` mode bits in the container metadata.
+- whole-file and whole-capsule clones (`NBZ_TAR_TYPE_CLONE` `'C'`): any repeated
+  identical file (`256` bytes to `128+` mib) or identical nested archive (`.zip`
+  and `.tar.gz`, `.7z`, `.squashfs`, `.iso`) writes a zero-payload `'C'` pointer
+  to its primary member, avoiding duplicate storage and redundant trial probing.
+- intra-capsule clone deduplication (`NBZ_TAR_TYPE_INNER_CLONE` `'c'`): repeated
+  identical files inside the same nested archive or `.iso` image emit `'c'` refs
+  during decomposition and rebuild bit-for-bit prior to outer capsule re-encode.
+- sub-100-byte duplicate overhead: combining u.s.t.a.r.-512 filter `18`, aligned
+  `512`-byte header/payload splitting, mode-3 bitpacking, plus n.b.z.i. v2 delta
+  `5/9/13`-bit front-coded path indexes (backward-compatible with v1 indexes), a
+  second identical copy adds `+19..20` bytes (`256` bytes..`64` kib), `+72..74`,
+  bytes (`5..128` mib), or `+85..86` bytes (`afio_2.5.2.orig.tar.gz`), while any
+  third or subsequent identical copy adds `+23..37` extra archive bytes overall.
+- 1-byte shift-invariant fast c.d.c. across modified files: 1-byte rolling gears
+  (`0x07FF000000000000ULL`, `4` kib average) plus a 64-byte block-tail cut point
+  resynchronize right after non-8-byte edits across multi-block files and nested
+  archives, plus trailing `/` or `\` c.l.i. directory slashes normalize cleanly.
+- self-contained lifecycle safety: `--extract-file`, `--exclude`, `--no-clobber`
+  (even when a modified file occupies the primary disk location), `--stdout`, or
+  `--byte-range`, and non-seekable `stdin` pipes stage primary clone payloads in
+  isolated scratch space, while `--remove` promotes the first surviving clone if
+  a primary member is deleted so the archive always remains 100% self-contained.
 
-supported formats (with pure-`C` in-process `@nbz-c` analyzers/builders and cryptographically verified tools in `./tools/bin`):
+## truncated s.h.a.-256 dyadic codec.
 
-1. `.gz` / `.tgz` / `.svgz` / `.zabw` (100% pure-`C` `NGM1` `RFC` 1952 `zlib` window-bits/memory-level/strategy analyzer & rebuilder + `gzip` 1.14 / `pigz` 2.8).
-2. `.zlib` / `.zz` (100% pure-`C` `NZL1` `RFC` 1950 raw `zlib` stream + `Adler-32` analyzer & rebuilder).
-3. `.bz2` / `.tbz2` (`bzip2` 1.0.8, `pbzip2` 1.1.13, `lbzip2` 2.5, and dynamic `libbz2`).
-4. `.xz` / `.txz` (`xz` 5.8.5 single-stream, multi-threaded `-T`, and low-`RAM` `-M` streams).
-5. `.lzma` / `.tlz` (standalone `LZMA` streams via `xz` 5.8.5).
-6. `.zst` / `.tzst` (`zstd` 1.6.0 standard, `--ultra`, and `--long` frames).
-7. `.lz4` / `.tlz4` (`lz4` 1.11.1 `RFC` 8878 and legacy frames).
-8. `.Z` / `.taz` (100% pure-`C` `LZW` decoder + `ncompress` 5.0).
-9. `.lz` (`lzip` 1.25 and `plzip` 1.12 members).
-10. `.lzo` / `.tzo` (`lzop` 1.04 `LZO1X` streams).
-11. `.br` / `.tbr` (`brotli` 1.1.0 streams across window sizes `10..24` and qualities `0..11`).
-12. `.lrz` (`lrzip` 0.660 long-range `ZIP` across `lzma`/`bzip2`/`gzip`/`lzo`/`zpaq` back-ends).
-13. `.rz` (`rzip` 2.1 large-window dictionary streams).
-14. `.tar` / `.ustar` / `.pax` / `.gnutar` (100% pure-`C` standalone `TAR` decomposer & skeleton rebuilder).
-15. `.zip` / `.jar` / `.war` / `.apk` / `.whl` / `.nupkg` / `.epub` / `.docx` / `.odt` (100% pure-`C` `NZM2` `ZIP`/`ZIP64` analyzer & rebuilder supporting `stored`, `deflate`, `bzip2`, `LZMA`, and `zstd` + Info-`ZIP` 3.0).
-16. `.rar` / `.cbr` (100% pure-`C` `RAR4` and `RAR5` `NRR1` stored-extent splicer for `-m0` and mixed multimedia/archive `RAR`s + `unrar` 7.3.2 / `bsdtar` 3.8.11 + `rar` candidate search).
-17. `.cab` / `.msu` / `.diagcab` (100% pure-`C` `NCB1` Microsoft Cabinet `Stored` and `MSZIP` `RFC` 1951 analyzer & rebuilder + `cabextract` 1.11 / `lcab` 1.0b12).
-18. `.7z` (`7zz` 26.06 solid and non-solid `LZMA2`, `LZMA`, `bzip2`, `PPMd`, and `BCJ2` archives).
-19. `.cpio` / `.af` (100% pure-`C` `NCM1` `SVR4` `newc`/`crc`, `POSIX` `odc`, and binary `0x71C7` `cpio` & `afio` 2.5.2 containers).
-20. `.deb` / `.udeb` / `.ipk` / `.ar` / `.a` (100% pure-`C` `NAM1` `Unix` `!<arch>` and `BSD` `#1/` extended-name analyzer & rebuilder).
-21. `.rpm` / `.srpm` (100% pure-`C` `NRM1` `RPM` v3/v4 lead/signature/header + compressed `cpio` payload splicer).
-22. `.xar` / `.pkg` (100% pure-`C` `NXR1` `XAR` `zlib`-compressed `XML` `TOC` + heap extent splicer).
-23. `.warc` (100% pure-`C` `NWC1` `ISO` 28500 `WARC/1.0` & `WARC/1.1` record payload splicer).
-24. `.arj` (100% pure-`C` `NAJ1` stored-extent splicer + `arj` 3.10.22 `-m1..-m4` search).
-25. `.lzh` / `.lha` (100% pure-`C` `NLH1` `-lh0-`/`-lz4-` stored-extent splicer + `lhasa` 0.5.0).
-26. `.zpaq` (`zpaq` 7.15 journaling/deduplicating archives across `-m1..-m5`).
-27. `.wim` / `.esd` / `.swm` (Windows Imaging Format via `wimlib-imagex`).
-28. `.erofs` (Linux Enhanced Read-Only File System via `fsck.erofs` / `mkfs.erofs`).
-29. `.squashfs` / `.sfs` / `.snap` (`squashfs-tools` 4.7.5 across `gzip`, `xz`, `lzo`, `lz4`, and `zstd`).
-30. `.iso` / `.udf` (100% pure-`C` `NISO\x02` streaming `ISO` 9660 / Joliet / Rock Ridge / El Torito / `UDF` extent decomposition).
+codec `15` (`NBZ_CODEC_SHA256_DYADIC_BF`, logged as `sha256-dyadic-bf` via `-v`)
+compresses multi-byte chunks without persistent disk rainbow tables by combining
+an exhaustive bounded search (`8k..64m` possibilities) and a two-stage truncated
+s.h.a.-256 filter, planar nibble transposition, plus dyadic byte disambiguation:
 
-during creation (`-c` / `-a`), `neobyter` extracts inner payloads so identical data shared across different archive formats deduplicates globally via `SHAKE-256` `CDC` and `NBZ3` block codecs, probes pure-`C` `@nbz-c` builders or external tool flags + `LD_PRELOAD`-emulated `RAM`/`CPU` budgets for a bit-exact reconstruction recipe (while maintaining full backward compatibility on extraction with legacy `__NBZ_HELPER__` archives without needing `python3`), and stores a compact `LZ` byte-delta patch whenever minor encoder drift remains. during verification (`-t`) or extraction (`-x`), `neobyter` reconstructs every nested layer and verifies its 256-bit `SHA-256` digest before emitting a single byte.
+1. exhaustive `8k..64m` search space (`--sha-bf-budget`): splits blocks into `l`
+   symbols (`l = 2..26`) over radix `a` (`2 <= a <= 16`) so `a^l` stays within a
+   block budget (`2^13` at `-1` to `2^26` at `-9`/`-u`). submode `0` maps `<=16`
+   unique raw bytes directly; submodes `1..3` clamp order-1/2 m.t.f. ranks under
+   `a = 2, 4, 8` using an escape subplane; submode `4` runs planar base-16 upper
+   and lower nibble transposition (`a <= 16`, zero escapes) on 256-value inputs,
+   packing all five output subplanes via big-hash l.z. + mode-4 context r.a.n.s.
+2. two-stage paired truncated s.h.a.-256 (`t1 + t2 <= 27` bits) with early exit:
+   stage 1 runs rounds `0..15` over `W[0..15]` (zero `W[16..63]` word schedule),
+   4-wide via a.r.m.64 n.e.o.n. and x86 s.s.e.2 s.i.m.d., rejecting non-matching
+   `h1` (`8..14`b) in l.1. cache; stage 2 runs rounds `16..60` over `h1` hits to
+   extract f.i.p.s. 180-4 words `H[3]` and `H[7]` three rounds early for `h2` in
+   `8..13` bits, holding expected false collisions `<= ~0.5` per chunk at `64m`.
+3. dyadic fractional collision disambiguation: when candidates in `[0, a^l)` tie
+   on `(h1, h2)`, the encoder outputs literal symbols in dyadic bisection order,
+   (`0%`, `100%`, `50%` or `+1`, `25%`, `75%`, `12.5%`, `87.5%`), stopping after
+   the minimal count `k` uniquely isolates the target preimage, letting decoders
+   prune fixed positions (`a^(l - k)`) or sweep 4-wide s.i.m.d. compute threads.
 
-## multi-gpu, industrial, and chinese gpu acceleration.
+## nested archive recompression.
 
-`neobyter` includes a zero-`SDK` dynamic multi-`GPU` compute pool engine (`NBZ_MAX_GPU_DEVS = 32`) that accelerates 24-bit `SHAKE-256` and 20-bit `SHA-512` rainbow generation, batch 1024-bit `SHAKE-256` `CDC` chunk hashing, batch per-block `SHA-256` digests, and 16-sequence multi-window byte-plane transforms while producing 100% bit-exact `NBZ3` streams identical to `CPU`-only builds:
+unless `--no-recompress` is given, `neobyter` scans inputs (up to `1` tib `.iso`
+optical images and `32` gib for other formats) by magic bytes and unpacks all 30
+archive, stream, package, and read-only filesystem formats into n.b.z.r. capsule
+records. by default, it descends 5 embedded archive layers deep inside any outer
+container (configurable via `--archive-depth=<n>` or `--unlimited-depth` flags).
 
-- **compute `API`s (dynamically loaded at runtime):** Apple `Metal`, `NVIDIA` `CUDA`, Moore Threads `MUSA`, Iluvatar CoreX `IXUCA`, Denglin `DLGPU`, `AMD` `HIP`/`ROCm`, Hygon `DTK`, MetaX `MACA`, Biren `SUPA`, Enflame `Tops`, `Vulkan` 1.0+, `OpenCL` 1.2+, and Windows `Direct3D 12`.
-- **industrial, workstation, and consumer `GPU`s:** `NVIDIA` (`Tesla`, `A100`, `H100`, `H200`, `B200`, `L40S`, `RTX`), `AMD` (`Instinct` `MI100`/`MI250X`/`MI300X`, `Radeon Pro`/`RX`), `Intel` (`Data Center GPU Max`/`Flex`, `Arc`), `Apple` (`M1`–`M4` `Ultra`), `ARM` `Mali`/`Immortalis`, `Qualcomm` `Adreno`, and `Imagination` `PowerVR`.
-- **chinese `GPU`s and datacenter accelerators:** Moore Threads (`MTT` `S4000`/`S3000`/`S80`), MetaX (`MXC500`/`C550`/`N260`), Biren (`BR100`/`BR104`/`BR106`), Iluvatar CoreX (`Tiangai` `BI-V100`/`V150`, `Zhikai` `MR-V100`), Hygon `DCU` (`Z100`/`K100`), Enflame (`CloudBlazer` `T20`/`S60`), Denglin (`Goldwasser`), Zhaoxin/Glenfly (`Arise`), Jingjia Micro (`JM9`/`JM7`), Innosilicon (`Fenghua`), Loongson (`LG100`/`LG200`), Huawei (`Maleoon`/`Ascend`), Cambricon (`MLU`), Kunlunxin (`XPU`), and Vastai.
-- **heterogeneous multi-`GPU` pooling:** multiple `GPU`s — including mixed vendors and mixed `API`s simultaneously (e.g., `--gpu=cuda+vulkan`, `--gpu=musa+opencl`, `--gpu=vulkan+opencl`) — are deduplicated by `PCI` bus/domain or `UUID`, verified individually on startup against `NIST` `SHA-256`, `SHA-512`, and 1024-bit `SHAKE-256` hardware canary vectors, and striped proportionally across worker threads by compute-unit weight with instant transparent `CPU` fallback.
+during compression, `neobyter` draws an instant `[0.0%]` or `[0.00%]` first line
+(selecting two-decimal `[xx.xx%]` precision on inputs `>= 1` gib so large `.iso`
+images progress every ~`2` mib), reports true original input byte counts instead
+of unpacked stream sizes, and renders a wrap-free single-line status bar (`cols`
+minus `2` safety margin with single-column a.s.c.i.i. sanitization and monotonic
+high-water clamping) displaying per-layer `[xx.x%]` completion with uniform `..`
+path truncation. restrictive inner modes (`0000` or `0007`) stage safely on temp
+storage with owner read/write access while keeping exact p.o.s.i.x. header bits.
 
-## interactive terminal hotkeys.
+for small standalone archives (`<= 4` mib), `neobyter` gauges recompression with
+compressibility-weighted trial scaling before committing: whenever recompression
+is strictly smaller (standalone or with cross-file c.d.c. overlap), the n.b.z.r.
+capsule is committed; otherwise the file is stored raw with 64-bit c.d.c. hashes
+in an n.b.z.c. deferred catalog for automatic promotion on subsequent `-a` runs.
+for `.iso` images and larger archives (`> 4` mib), `neobyter` streams `NISO\x02`
+and n.b.z.r. decomposition in a single pass (pre-screening large `.xz` and `.gz`
+slices up to `1.5..2` gib and pairing multi-version package siblings), and keeps
+nested `> 32`-file `.tar` streams contiguous for u.s.t.a.r.-512 filter `18`, and
+aborts unmatched candidate re-encoders right at the first `8` kib byte mismatch.
 
-when running interactively in a terminal (`TTY`) during `-c`, `-a`, or `--remove`, `neobyter` listens on `/dev/tty` for non-destructive single-keystroke controls (optionally prefixed by a file sequence number `<n>`, e.g., typing `12f` targets file `[#12]`):
+supported formats (with pure-c in-process `@nbz-c` builders and optional tools):
 
-- `p`: pause or resume worker threads cleanly between operations.
-- `[n]f`: switch the active file (or queued file `#n`) to fast single-round completion.
-- `<n>k`: skip queued file `#n` before it begins archiving.
-- `l`: print the current session file table (`#1..#n`) and each entry's status.
-- `s`: stop reading further queued files after active blocks finish and save a valid, finalized `.nbz` / `.tar.nbz` archive.
-- `h` or `?`: display the interactive hotkey summary on `stderr`.
+1. `.gz`, `.tgz`, `.svgz`, `.zabw`: pure-c `ngm1` r.f.c. 1952 `zlib` stream flag
+   analyzer and builder plus `gzip` `1.14` and multi-threaded `pigz` `2.8` runs.
+2. `.zlib`, `.zz`: pure-c `nzl1` r.f.c. 1950 raw `zlib` frame and adler-32 check
+   analyzer and deterministic rebuilder with optional dynamic `libz` grid scans.
+3. `.bz2`, `.tbz2`: `bzip2` `1.0.8`, `pbzip2` `1.1.13`, `lbzip2` `2.5`, plus in-
+   process dynamic `libbz2` block-size `100k..900k` candidate stream rebuilding.
+4. `.xz`, `.txz`: `xz` `5.8.5` single-stream, multi-threaded `-T`, plus clamped-
+   memory `-M` l.z.m.a.2 dictionary streams with o(1) header dictionary pruning.
+5. `.lzma`, `.tlz`: standalone legacy l.z.m.a. streams reconstructed bit-exactly
+   across dictionary sizes and preset levels via external `xz` `5.8.5` / `lzma`.
+6. `.zst`, `.tzst`: zstandard `1.6.0` standard, `--ultra`, and `--long` windowed
+   frames probed across compression levels with optional `libzstd` acceleration.
+7. `.lz4`, `.tlz4`: `lz4` `1.11.1` r.f.c. 8878 standard and legacy frame streams
+   reconstructed across fast and high-compression block-checksum configurations.
+8. `.Z`, `.taz`: built-in pure-c l.z.w. stream decompressor paired with external
+   `ncompress` `5.0` (`compress`) code-width `9..16`-bit bit-exact stream tests.
+9. `.lz`: `lzip` `1.25` single-member plus `plzip` `1.12` multi-member l.z.m.a.1
+   containers with dictionary-size and match-length parameter grid verification.
+10. `.lzo`, `.tzo`: `lzop` `1.04` l.z.o.1x compressed frame streams unpacked and
+    reconstructed bit-for-bit across levels `-1..-9` plus header checksum modes.
+11. `.br`, `.tbr`: `brotli` `1.1.0` compressed payloads probed over sliding l.z.
+    window widths from `10..24` bits plus encoder quality levels `0` up to `11`.
+12. `.lrz`: `lrzip` `0.660` long-range z.i.p. archives supporting `lzma`/`zpaq`,
+    `bzip2`, `gzip`, plus `lzo` back-ends using large-window rzip preprocessing.
+13. `.rz`: `rzip` `2.1` large-window rolling-hash dictionary plus `bzip2` stream
+    containers unpacked for c.d.c. deduplication and verified while re-encoding.
+14. `.tar`, `.ustar`, `.pax`, `.gnutar`: pure-c standalone t.a.r. header scanner
+    and sparse-span decomposer with deterministic byte-exact skeleton rebuilder.
+15. `.zip`, `.jar`, `.war`, `.apk`, `.whl`, `.nupkg`, `.epub`, `.docx`, `.pptx`,
+    plus `.odt`: pure-c `nzm2` z.i.p./z.i.p.64 (`stored`, `deflate`, `bzip2`, or
+    `lzma` and `zstd`) with info-z.i.p. `3.0` matching without external scripts.
+16. `.rar`, `.cbr`: pure-c `nrr1` r.a.r.4 plus r.a.r.5 stored-extent `-m0` media
+    splicer paired with `unrar` `7.3.2`, `bsdtar` `3.8.11`, plus `rar` rebuilds.
+17. `.cab`, `.msu`, `.diagcab`: pure-c `ncb1` microsoft cabinet `stored` streams
+    and m.s.z.i.p. r.f.c. 1951 builder with `cabextract` `1.11` + `lcab` probes.
+18. `.7z`: `7zz` `26.06` solid plus non-solid l.z.m.a.2, l.z.m.a., `bzip2`, with
+    p.p.m.d. and b.c.j.2 executable-filtered multi-stream archive rebuild grids.
+19. `.cpio`, `.af`: pure-c `ncm1` s.v.r.4 `newc` and `crc`, p.o.s.i.x. `odc`, or
+    binary `0x71c7` `cpio` plus `afio` `2.5.2` archive decomposer and rebuilder.
+20. `.deb`, `.udeb`, `.ipk`, `.ar`, `.a`: pure-c `nam1` unix `!<arch>` or b.s.d.
+    `#1/` extended-filename archive splicer for nested `control` + `data.tar.*`.
+21. `.rpm`, `.srpm`: pure-c `nrm1` r.p.m. v3 and v4 lead, signature, plus header
+    splicer unpacking and recompressing inner compressed `cpio` payload streams.
+22. `.xar`, `.pkg`: pure-c `nxr1` x.a.r. `zlib`-compressed x.m.l. t.o.c. scanner
+    and heap extent splicer across macos installer packages and nested payloads.
+23. `.warc`: pure-c `nwc1` i.s.o. 28500 `warc/1.0` plus `warc/1.1` web container
+    record payload splicer exposing inner h.t.t.p. bodies and gzipped responses.
+24. `.arj`: pure-c `naj1` stored-extent splicer working alongside external `arj`
+    (`3.10.22`) `-m1..-m4` compression method search and delta fallback patches.
+25. `.lzh`, `.lha`: pure-c `nlh1` `-lh0-` plus `-lz4-` stored-extent splicer run
+    with `lhasa` `0.5.0` and `lha` extraction for compressed l.z.h. member sets.
+26. `.zpaq`: `zpaq` `7.15` journaling and deduplicating context-mixing archives,
+    probed and rebuilt bit-for-bit across journaled method presets `-m1`..`-m5`.
+27. `.wim`, `.esd`, `.swm`: windows imaging format containers decomposed cleanly
+    and reconstructed through `wimlib-imagex` or `7zz` using s.h.a.-256 digests.
+28. `.erofs`: linux enhanced read-only filesystem images unpacked and re-encoded
+    bit-identically using `fsck.erofs` and `mkfs.erofs` with delta-patch backup.
+29. `.squashfs`, `.sfs`, `.snap`: `squashfs-tools` `4.7.5` images unpacked, then
+    reconstructed over `gzip`, `xz`, `lzo`, `lz4`, and `zstd` block compressors.
+30. `.iso`, `.udf`: pure-c `NISO\x02` streaming i.s.o. 9660, joliet, rock ridge,
+    el torito, and hybrid u.d.f. optical extent decomposer up to `1` tib images.
 
-## environment variables and exit status.
+during `-c` and `-a`, `neobyter` extracts inner payloads so shared data spanning
+distinct archive formats deduplicates globally through s.h.a.k.e.-256 c.d.c. and
+n.b.z.3 block codecs, probes pure-c `@nbz-c` builders or external tool flags and
+`LD_PRELOAD` r.a.m. and c.p.u. shims for bit-exact rebuilds (retaining v1 legacy
+`__NBZ_HELPER__` extraction compatibility without `python3`), and writes a small
+l.z. byte-delta patch whenever minor encoder drift remains. on `-t` or `-x`, all
+nested capsules rebuild and verify against their 256-bit s.h.a.-256 file hashes.
 
-- `NBZ_TOOLS_DIR`: optional path to a directory containing external archiver binaries (checked first before `<binary_dir>/tools/bin` and standard `$PATH`).
-- `TMPDIR`: directory used for temporary isolated workspaces during nested archive probing and reconstruction (cleaned automatically on exit or signal).
-- `HOME`: used to locate `$HOME/.cache/neobyter` when `--disk-cache` is not specified and local `.nb5_cache` is unavailable.
+## multi-g.p.u. compute acceleration.
+
+`neobyter` includes a zero-s.d.k. dynamic multi-g.p.u. compute pool (`32` active
+devices max) accelerating 24-bit s.h.a.k.e.-256 plus 20-bit s.h.a.-512 rainbows,
+batch 1024-bit s.h.a.k.e.-256 c.d.c. hashing, per-block s.h.a.-256 digests, plus
+16-sequence planar transforms while producing bit-exact n.b.z.3 streams matching
+pure c.p.u. builds across all 21 supported operating systems and c.p.u. targets:
+
+- compute a.p.i.s (loaded dynamically at runtime): apple metal, nvidia c.u.d.a.,
+  moore threads m.u.s.a., iluvatar corex i.x.u.c.a., denglin d.l.g.p.u., a.m.d.,
+  h.i.p. + r.o.c.m., hygon d.t.k., metax m.a.c.a., biren s.u.p.a., enflame tops,
+  vulkan `1.0+` (automatically setting `DZN_DEBUG=experimental` on w.s.l.2) plus
+  open-c.l. `1.2+` and direct3d 12 (windows d.x.g.i., `dxcore`, or linux w.s.l.2
+  `/dev/dxg` with embedded signed s.m. `6.0` d.x.i.l. shaders and zero s.d.k.s).
+- industrial, workstation, and consumer g.p.u.s: nvidia (`tesla`, `a100`, `h100`
+  to `b200`, `l40s`, `rtx`), a.m.d. (`instinct` `mi100..mi300x`, `radeon pro` or
+  `rx`), intel (`data center max`/`flex`, `arc`), apple (`m1..m4` `ultra`), plus
+  a.r.m. `mali`/`immortalis`, qualcomm `adreno`, and imagination `powervr` dies.
+- chinese g.p.u.s and datacenter accelerators: moore threads (`mtt` `s4000` plus
+  `s3000`/`s80`), metax (`mxc500`/`c550`/`n260`), biren (`br100..br106`), corex,
+  (`tiangai` `bi-v100`/`v150`, `zhikai` `mr-v100`), hygon d.c.u. (`z100`/`k100`)
+  plus enflame (`t20`/`s60`), denglin (`goldwasser`), zhaoxin/glenfly (`arise`),
+  jingjia (`jm9`/`jm7`), innosilicon (`fenghua`), loongson (`lg100`/`lg200`), or
+  huawei (`maleoon`, `ascend`), cambricon m.l.u., kunlunxin x.p.u., plus vastai.
+- seven unified zero-s.d.k. compute kernels (`op 0` through `op 6`): `op 0` plus
+  `op 1` build 2-slot pipelined 24-bit s.h.a.k.e.-256 (`16.7m`) plus 20-bit `1m`
+  s.h.a.-512 rainbow tables; `op 2` and `op 3` batch 1024-bit s.h.a.k.e.-256 and
+  s.h.a.-256 c.d.c. or block digests; `op 4` runs 16-sequence planar shuffles on
+  `64` kib..`4` mib blocks; `op 5` sweeps truncated s.h.a.-256 16-round/round-60
+  `sha256-dyadic-bf` preimages (`8k..64m`); `op 6` runs massively parallel dense
+  local l.z.77 match-finding across `2m` threads feeding 64-bit big-hash l.z.77.
+- full-device queue and v.r.a.m. scheduling: direct3d 12 stages buffers directly
+  into `D3D12_HEAP_TYPE_DEFAULT` v.r.a.m. via `DIRECT` command queues and vulkan
+  binds primary `graphics+compute` queues for full s.m. plus c.u. occupancy free
+  of secondary a.c.e. throttling; `-v` logs per-device dispatches and lane sums.
+- heterogeneous multi-g.p.u. pooling: mixed vendors plus mixed a.p.i.s together,
+  such as `--gpu=cuda+vulkan` and `--gpu=musa+opencl`, deduplicate by p.c.i. bus
+  or u.u.i.d., verify at start against n.i.s.t. s.h.a.-256, s.h.a.-512, 1024-bit
+  s.h.a.k.e.-256, transform, and l.z.77 canaries, and stripe jobs by c.u. share.
+
+## interactive hotkeys and consoles.
+
+when running interactively on a t.t.y. during `-c`, `-a`, or `--remove`, hotkeys
+are polled on `/dev/tty` (falling back to non-blocking `dup(STDIN_FILENO)` under
+detached container p.t.y.s like `docker exec -it`, `kubectl exec -it`, `setsid`,
+and restoring `termios` `ICANON | ECHO` plus `O_NONBLOCK` on exit or signals; on
+windows, `_kbhit()` and `_getch()` verify real console handles) using single-key
+controls optionally prefixed by a sequence number `<n>` (e.g., `12f` for `#12`):
+
+- `p`: pause or resume all active background worker threads cleanly mid-session.
+- `[n]f`: switch the active file (or queued `#n`) into fast single-round finish.
+- `<n>k`: skip queued file `#n` cleanly before it begins entering the container.
+- `l`: print the current session file table (`#1..#n`) and each member's status.
+- `s`: stop reading new queued files once active blocks finish and write a valid
+  finalized `.nbz` or `.tar.nbz` archive with complete n.b.z.i. trailer indexes.
+- `h` or `?`: display the interactive single-keystroke hotkey guide on `stderr`.
+- `ctrl+c` (two-stage `SIGINT` on interactive t.t.y.s): first press displays the
+  `[h]` hotkey banner without aborting (`s` to save, or `ctrl+c` twice); the 2nd
+  press aborts immediately, removes temporary scratch dirs, and exits via `130`.
+
+## environment and exit status.
+
+- `NBZ_TOOLS_DIR`: optional directory searched first for external archiver tools
+  ahead of `<binary_dir>/tools/bin` and standard `$PATH` executable search dirs.
+- `NBZ_TERM` and `NO_ANSI`: override terminal modes (`auto`, `ansi`, `dumb`, and
+  `plain`, matching `--term`) or suppress a.n.s.i. c.s.i. escapes when non-zero.
+- `COLUMNS`: explicit terminal column width (`20..1000`) overriding `TIOCGWINSZ`
+  plus win32 console screen-buffer width queries for single-line bar truncation.
+- `TMPDIR` and `HOME`: scratch workspaces for nested archive probing (preferring
+  `/mnt/n/scratch`, output volume, or `/mnt/n` on `>= 32` mib jobs if unset) and
+  fallback root for `$HOME/.cache/neobyter`; every `nbz_rcmp_*` and `.nb5_cache`
+  directory is unmapped and unlinked automatically on normal exit or interrupts.
 
 exit codes:
 
-- `0`: success (all requested archive, test, list, or extraction operations completed and all `SHA-256` checks passed).
-- `1`: error (invalid arguments, `I/O` failure, path-traversal rejection, missing member, or `SHA-256` corruption/bit-rot detected).
+- `0`: success (all requested archive, test, list, or extract tasks finished and
+  every block, header, and stream s.h.a.-256 integrity verification check held).
+- `1`: error (invalid flags, i.o. failure, path-traversal block, missing member,
+  or s.h.a.-256 bit-rot or corrupted container frame discovered while decoding).
+- `130`: interrupted (`SIGINT` on second `ctrl+c` in an interactive t.t.y. or on
+  first `SIGINT` when non-interactive, after removing all temporary workspaces).
 
 ## copyright and license of neobyter.
 
-`neobyter` itself (`neobyter.c`) is original standalone software licensed permissively under either the `MIT` license or the `BSD` zero-clause license (`0BSD`), at your option:
+`neobyter` (`neobyter.c`) is original standalone source distributed permissively
+under either the m.i.t. license or the zero-clause b.s.d. (`0.b.s.d.`) variants:
 
 ```text
 Copyright (c) neo
 SPDX-License-Identifier: MIT OR 0BSD
 ```
 
-## third-party external archive utilities: copyright and copyleft notices.
+## third-party archive utility notices.
 
-important licensing note on external program invocation: `neobyter` contains **zero** source code, header files, or linked object/library code from any of the third-party compression or archive projects listed below. `neobyter` is compiled solely against the host c standard library (`libc`, `libpthread`, and `libm`). when optional archive recompression is active, `neobyter` merely detects standard container headers and invokes separate external command-line programs out-of-process (`fork` and `execve`) via `NBZ_TOOLS_DIR`, `./tools/bin`, or `$PATH`. because `neobyter` does not copy, modify, or link against any code from these external programs, `neobyter` is not a derivative work of them and its permissive `MIT` or `0BSD` license is completely unaffected by their copyleft (`GPL`, `LGPL`) or permissive licenses.
+important licensing note on external tools: `neobyter` includes zero source code
+or header files or linked object archives from any third-party project below and
+links solely against the host c runtime (`libc`, `libpthread`, `libm`, `libdl`).
+when optional archive recompression runs, `neobyter` detects standard containers
+by magic bytes and spawns separate external command-line binaries out-of-process
+(`fork` and `execve`) via `NBZ_TOOLS_DIR`, `./tools/bin`, or `$PATH`. because it
+never copies, alters, or links any code from those external tools, `neobyter` is
+not a derivative work, so its permissive m.i.t. or 0.b.s.d. licensing stays 100%
+unaffected by their copyleft (g.p.l., l.g.p.l.) or permissive upstream licenses.
 
-nevertheless, to credit the authors of every external archiver, library, and toolchain utility that `neobyter` may invoke or interoperate with — and to avoid any ambiguity with legal notices — their exact upstream copyright and license/copyleft statements are reproduced below verbatim with their original capitalisation unmodified:
+to credit the authors of every external archiver, library, and toolchain utility
+that `neobyter` may invoke or interoperate with, plus to preserve upstream legal
+notices without ambiguity, their exact upstream copyright and license statements
+are reproduced verbatim below with all original upstream letter cases preserved:
 
-### 1. `GNU` `gzip` (`gzip` — copyleft: `GPL-3+`).
+### 1. g.n.u. `gzip` (`gzip`, copyleft: g.p.l.-3+).
 
 ```text
 Copyright (C) 1999, 2009-2023 Free Software Foundation, Inc.
@@ -268,7 +691,7 @@ the Free Software Foundation; either version 3, or (at your option)
 any later version.
 ```
 
-### 2. `pigz` and `zlib` (`pigz`, `unpigz`, `zlib` — permissive: `zlib` license).
+### 2. `pigz` and `zlib` (`pigz`, `unpigz`, `zlib`, permissive: `zlib`).
 
 ```text
 Copyright (C) 2007-2023 Mark Adler
@@ -291,7 +714,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### 3. `bzip2` (`bzip2`, `libbzip2` — permissive: `bzip2` `BSD`-style license).
+### 3. `bzip2` (`bzip2`, `libbzip2`, permissive: `bzip2` b.s.d.-style).
 
 ```text
 This program, "bzip2", the associated library "libbzip2", and all
@@ -299,14 +722,14 @@ documentation, are copyright (C) 1996-2019 Julian R Seward.  All
 rights reserved.
 ```
 
-### 4. `pbzip2` (`pbzip2` — permissive: `BSD` 4-clause).
+### 4. `pbzip2` (`pbzip2`, permissive: b.s.d. 4-clause).
 
 ```text
 This program, "pbzip2" is copyright (C) 2003-2011 Jeff Gilchrist.
 Copyright: 2003-2015 Jeff Gilchrist <pbzip2@compression.ca>
 ```
 
-### 5. `lbzip2` (`lbzip2` — copyleft: `GPL-3+`).
+### 5. `lbzip2` (`lbzip2`, copyleft: g.p.l.-3+).
 
 ```text
 Copyright (C) 2011, 2012, 2013, 2014 Mikolaj Izdebski
@@ -318,7 +741,7 @@ the Free Software Foundation; either version 3, or (at your option)
 any later version.
 ```
 
-### 6. `XZ` utilities (`xz`, `lzma`, `liblzma` — permissive `0BSD` / public domain, with `LGPL-2.1+` and `GPL-2+` helper parts).
+### 6. x.z. utilities (`xz`, `lzma`, `liblzma`, 0.b.s.d. and l.g.p.l.-2.1+).
 
 ```text
 Copyright (C) The XZ Utils authors and contributors
@@ -330,7 +753,7 @@ Copyright (C) The XZ Utils authors and contributors
     'lib' directory. The getopt_long code is under GNU LGPLv2.1+.
 ```
 
-### 7. zstandard (`zstd`, `libzstd` — dual `BSD` 3-clause / copyleft `GPL-2`).
+### 7. zstandard (`zstd`, `libzstd`, dual b.s.d. 3-clause and g.p.l.-2).
 
 ```text
 Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
@@ -341,7 +764,7 @@ in the COPYING file in the root directory of this source tree).
 You may select, at your option, one of the above-listed licenses.
 ```
 
-### 8. `LZ4` (`lz4`, `liblz4` — copyleft `GPL-2+` `CLI` and permissive `BSD` 2-clause library).
+### 8. l.z.4 (`lz4`, `liblz4`, g.p.l.-2+ c.l.i. and b.s.d. 2-clause library).
 
 ```text
 LZ4cli - LZ4 Command Line Interface
@@ -351,7 +774,7 @@ LZ4 - Fast LZ compression algorithm
 Copyright (C) 2011-2023, Yann Collet.
 ```
 
-### 9. `lzip`, `lzlib`, and `plzip` (`lzip`, `plzip` — copyleft: `GPL-2+`).
+### 9. `lzip`, `lzlib`, and `plzip` (`lzip`, `plzip`, copyleft: g.p.l.-2+).
 
 ```text
 Copyright (C) 2006-2025 Antonio Diaz Diaz.
@@ -363,7 +786,7 @@ the Free Software Foundation, either version 2 of the License, or
 (at your option) any later version.
 ```
 
-### 10. `lzop` and `LZO` (`lzop`, `liblzo2` — copyleft: `GPL-2+`).
+### 10. `lzop` and l.z.o. (`lzop`, `liblzo2`, copyleft: g.p.l.-2+).
 
 ```text
 Copyright (C) 1996-2017 Markus Franz Xaver Johannes Oberhumer
@@ -375,13 +798,13 @@ published by the Free Software Foundation; either version 2 of
 the License, or (at your option) any later version.
 ```
 
-### 11. brotli (`brotli` — permissive: `MIT` license).
+### 11. brotli (`brotli`, permissive: m.i.t. license).
 
 ```text
 Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
 ```
 
-### 12. `ncompress` (`compress`, `uncompress` — public domain / unlicense).
+### 12. `ncompress` (`compress`, `uncompress`, public domain / unlicense).
 
 ```text
 Copyright: Public Domain
@@ -390,14 +813,14 @@ authors include: Jim McKie, Steve Davies, Ken Turkowski, Joe Orost, Dave Mack,
 and Peter Jannesen, as well as the current maintainer Mike Frysinger.
 ```
 
-### 13. info-`ZIP` (`zip`, `unzip` — permissive: info-`ZIP` license).
+### 13. info-z.i.p. (`zip`, `unzip`, permissive: info-z.i.p. license).
 
 ```text
 Copyright (c) 1990-2007 Info-ZIP.  All rights reserved.
 Copyright (c) 1990-2009 Info-ZIP.  All rights reserved.
 ```
 
-### 14. 7-`ZIP` (`7zz` — copyleft `LGPL-2.1+`, `BSD` 3-clause, `BSD` 2-clause, and public domain; non-free unrar code excluded in `DFSG` tarball).
+### 14. 7-z.i.p. (`7zz`, l.g.p.l.-2.1+, b.s.d., public domain, d.f.s.g. clean).
 
 ```text
 7-Zip Copyright (C) 1999-2025 Igor Pavlov.
@@ -408,7 +831,7 @@ License as published by the Free Software Foundation; either
 version 2.1 of the License, or (at your option) any later version.
 ```
 
-### 15. `GNU` `tar` (`tar` — copyleft: `GPL-3+`).
+### 15. g.n.u. `tar` (`tar`, copyleft: g.p.l.-3+).
 
 ```text
 Copyright (C) 1988, 1992, 1993, 1994, 1995, 1996, 1997, 1999, 2000,
@@ -420,7 +843,7 @@ Free Software Foundation; either version 3, or (at your option) any later
 version.
 ```
 
-### 16. `GNU` `cpio` (`cpio` — copyleft: `GPL-3+`).
+### 16. g.n.u. `cpio` (`cpio`, copyleft: g.p.l.-3+).
 
 ```text
 Copyright (C) 2003-2024 Free Software Foundation, Inc.
@@ -432,7 +855,7 @@ the Free Software Foundation; either version 3, or (at your option)
 any later version.
 ```
 
-### 17. `squashfs-tools` (`mksquashfs`, `unsquashfs` — copyleft: `GPL-2+`).
+### 17. `squashfs-tools` (`mksquashfs`, `unsquashfs`, copyleft: g.p.l.-2+).
 
 ```text
 Copyright (c) 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011,
@@ -445,7 +868,7 @@ as published by the Free Software Foundation; either version 2,
 or (at your option) any later version.
 ```
 
-### 18. `GNU` `xorriso`, `libisoburn`, `libisofs`, and `libburn` / `cdrskin` (copyleft: `GPL-2+` / `GPL-3+`).
+### 18. g.n.u. `xorriso`, `libisoburn`, `libisofs`, `libburn` (g.p.l.-2+/3+).
 
 ```text
 Copyright (C) 2006-2009 Vreixo Formoso,
@@ -464,7 +887,7 @@ the Free Software Foundation; version 2 dated June, 1991, or (at
 your option) any later version.
 ```
 
-### 19. `lrzip` (`lrzip` — copyleft: `GPL-2+` / `GPL-3+`).
+### 19. `lrzip` (`lrzip`, copyleft: g.p.l.-2+ and g.p.l.-3+).
 
 ```text
 Copyright (C) 2006-2011 Con Kolivas
@@ -477,15 +900,17 @@ the Free Software Foundation; either version 2 of the License, or
 (at your option) any later version.
 ```
 
-### 20. `libarchive` (`bsdtar`, `bsdcpio` — permissive: `BSD` 2-clause), `unrar` (RARLab `unrar` license), `cabextract` (`GPL-2+`), `lcab` (`GPL-2+`), `lhasa` (`ISC`), `zpaq` (public domain / `MIT`), `rzip` (`GPL-2+`), `afio` (permissive `afio` license), `GNU` compiler collection (`gcc` — `GPL-3+` with runtime exception), `GNU` `binutils` (`ar` — `GPL-3+`), and `dpkg` (`GPL-2+`).
+### 20. `libarchive`, `unrar`, `cabextract`, `lcab`, `lhasa`, `zpaq`, and more.
 
 ```text
-libarchive / bsdtar / bsdcpio: Copyright (c) 2003-2025 Tim Kientzle and contributors (BSD-2-Clause)
-UnRAR source: Copyright (c) 1993-2026 Alexander Roshal (RARLab UnRAR freeware source license)
+libarchive / bsdtar / bsdcpio:
+  Copyright (c) 2003-2025 Tim Kientzle and contributors (BSD-2-Clause)
+UnRAR source:
+  Copyright (c) 1993-2026 Alexander Roshal (RARLab UnRAR freeware license)
 cabextract: Copyright (C) 2000-2023 Stuart Caie (GPL-2+)
 lcab: Copyright (C) 2003 Rien (GPL-2+)
 lhasa: Copyright (c) 2011-2023 Simon Howard (ISC License)
-zpaq / libzpaq:Placed in the public domain / MIT License by Matt Mahoney (2009-2016)
+zpaq / libzpaq: Public domain / MIT License by Matt Mahoney (2009-2016)
 rzip: Copyright (C) Andrew Tridgell 1998-2003 (GPL-2+)
 afio: Copyright (c) 1985 Mark Brukhartz; Koen Holtman
 
@@ -494,6 +919,7 @@ Copyright (C) 2024 Free Software Foundation, Inc.
 
 GNU Binutils is Copyright (C) 1990-2025 Free Software Foundation, Inc.
 
-Copyright © 1994 Ian Murdock <imurdock@debian.org>
-Copyright © 1994-1999, 2007-2008 Ian Jackson <ijackson@chiark.greenend.org.uk>
+Copyright (C) 1994 Ian Murdock <imurdock@debian.org>
+Copyright (C) 1994-1999, 2007-2008 Ian Jackson <ijackson@chiark.greenend.org.uk>
 ```
+24-hour libraries are totally and unequivocally underrated in my honest opinion.
