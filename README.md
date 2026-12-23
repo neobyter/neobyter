@@ -1,40 +1,101 @@
 # neobyter
 
-`neobyter` (version `5.1.0`) is a single-file pure-c cross-platform archiver and
+`neobyter` (version `5.2.0`) is a single-file pure-c cross-platform archiver and
 16-codec compressor, content-addressed clone deduplicator, multi-g.p.u. compute,
 and bit-exact 30-format nested archive recompressor using the n.b.z.3 container.
-it pairs whole-file, capsule, and inner s.h.a.-256 clone deduplication (`'C'` or
-`'c'`) with compact u.s.t.a.r.-512 coding and n.b.z.i. v2 front-coded path lists
-(adding `+19..86` bytes for duplicate files or archives), 1-byte shift-invariant
-1024-bit f.i.p.s. 202 s.h.a.k.e.-256 content-defined chunking (c.d.c.) on edited
-large files, measure-first recompression with an n.b.z.c. deferred index, paired
-truncated s.h.a.-256 inner-loop and dyadic collision brute-force coding (`8k` to
-`64m` candidate sets in `sha256-dyadic-bf` up to `27` tag bits), s.h.a.-256 plus
-s.h.a.-512 rainbow dictionaries (16-bit, 20-bit, and 24-bit `mmap` tables, using
-b.f.16 and f.p.8 float submodes), 64-bit big-hash l.z. with a.r.m.64 and x86/x64
-branch filters, b.w.t. + m.t.f. + r.a.n.s., an 11-model context mixer (c.m.), or
-un-gated 32-round `--round-robin` convergence. it draws wrap-free `[xx.x%]` live
-progress across 5 or unlimited embedded archive layers on a.n.s.i., v.t., win32,
-`TERM=dumb`, narrow panes, detached p.t.y.s, and pipes, with two-stage `ctrl+c`,
-hotkeys, and zero-s.d.k. multi-g.p.u. compute offloads (with w.s.l.2 `/dev/dxg`,
-native direct3d 12, and mesa dozen drivers) within bounded o(1) streaming r.a.m.
+compiled from `neobyter.c` with standard c, math, thread, and `dlopen` libraries
+(zero external c headers), `5.2.0` adds memoized 4-lane s.i.m.d. `finish60` hash
+tables (`> 25x` faster `-u -9 --sha-bf` runs), double-buffered batch pipelining,
+longest-processing-time (`l.p.t.`) scheduling, spare-core intra-block `b.w.t.` +
+context-mixer and sub-block teaming, plus multi-core `-T0` archive unpacking. it
+pairs `'C'`/`'c'` s.h.a.-256 clone deduplication (`+19..86` bytes) with 1024-bit
+1-byte f.i.p.s. 202 s.h.a.k.e.-256 c.d.c., 16/20/24-bit rainbow tables, a 64-bit
+big-hash l.z., 4-m.i.b. b.w.t., 11-model context mixing, and an un-gated 32-pass
+`--round-robin` convergence inside stream-length-independent bounded r.a.m. use.
 
 ## table of contents.
 
-1. [building and precompiled binaries.](#building-and-precompiled-binaries)
-2. [optional drivers and archive tools.](#optional-drivers-and-archive-tools)
-3. [quick start examples.](#quick-start-examples)
-4. [operation modes.](#operation-modes)
-5. [levels, codecs, g.p.u., and tuning.](#levels-codecs-gpu-and-tuning)
-6. [input, output, and filtering flags.](#input-output-and-filtering-flags)
-7. [clone deduplication (n.b.z.i. v2).](#clone-deduplication-nbzi-v2)
-8. [truncated s.h.a.-256 dyadic codec.](#truncated-sha-256-dyadic-codec)
-9. [nested archive recompression.](#nested-archive-recompression)
-10. [multi-g.p.u. compute acceleration.](#multi-gpu-compute-acceleration)
-11. [interactive hotkeys and consoles.](#interactive-hotkeys-and-consoles)
-12. [environment and exit status.](#environment-and-exit-status)
-13. [copyright and license of neobyter.](#copyright-and-license-of-neobyter)
-14. [third-party archive utility notices.](#third-party-archive-utility-notices)
+1. [guarantees, memory, and risks.](#guarantees-memory-and-risks) -- exact scope
+2. [evidence, benchmarks, and matrix.](#evidence-benchmarks-and-matrix) -- tests
+3. [building and precompiled binaries.](#building-and-precompiled-binaries) -- c
+4. [optional drivers and archive tools.](#optional-drivers-and-archive-tools) --
+5. [quick start examples.](#quick-start-examples) -- everyday c.l.i. invocations
+6. [operation modes.](#operation-modes) -- create, append, extract, list, verify
+7. [levels, codecs, g.p.u., and tuning.](#levels-codecs-gpu-and-tuning) -- flags
+8. [input, output, and filtering flags.](#input-output-and-filtering-flags) path
+9. [clone deduplication (n.b.z.i. v2).](#clone-deduplication-nbzi-v2) -- +19..86
+10. [truncated s.h.a.-256 dyadic codec.](#truncated-sha-256-dyadic-codec) -- x4!
+11. [nested archive recompression.](#nested-archive-recompression) -- 30 formats
+12. [multi-g.p.u. compute acceleration.](#multi-gpu-compute-acceleration) - card
+13. [interactive hotkeys and consoles.](#interactive-hotkeys-and-consoles) - key
+14. [environment and exit status.](#environment-and-exit-status) -- vars & codes
+15. [copyright and license of neobyter.](#copyright-and-license-of-neobyter) --!
+16. [third-party archive utility notices.](#third-party-archive-utility-notices)
+
+## guarantees, memory, and risks.
+
+clear definitions of what `neobyter` guarantees, where combinatorics pushes back
+against ambition, and which operational caveats matter before archiving backups:
+
+- bit-exact payload restoration and metadata scope: `-t` and `-x` verify 128-bit
+  per-block s.h.a.-256 tags, 256-bit whole-stream s.h.a.-256 digests, and nested
+  capsule s.h.a.-256 digests before committing output files. regular file bytes,
+  symlink targets, and p.o.s.i.x. `mode`, `uid`, `gid`, and `mtime` (with p.a.x.
+  nanoseconds inside capsules) restore identically; extended file attributes and
+  p.o.s.i.x. a.c.l.s, hard-link inode sharing, and sparse file hole maps are not
+  recorded, and unmatched external containers fall back safely to raw byte copy.
+- pigeonhole floor on uniform random inputs (bittersweet realization): adding up
+  shorter bitstrings `1 + 2 + 4 + ... + 2^(n-1)` yields `2^n - 1`, missing `2^n`
+  by one stubborn pigeon -- an off-by-one coincidence proving no hash search nor
+  codec shrinks true random noise; `neobyter` stores noise as `rounds = 0` copy.
+- build and runtime dependencies: `-static` `musl` linux binaries need zero o.s.
+  shared `.so` libraries (disabling `dlopen`), and dynamic binaries link host c,
+  c, thread, math, and dynamic loader libraries (`-pthread -lm -ldl`) on demand,
+  loading g.p.u. drivers or `zlib`/`bz2`/`zstd` if present. building c11 sources
+  requires a c11 compiler (`gcc`, `clang`, `zig cc`, `cl.exe`), python tests use
+  `python3`, and non-built-in external archive formats run utilities on `$PATH`.
+- stream-length-independent `o(1)` memory: r.a.m. does not scale with archive or
+  `.iso` length (`64` m.i.b. vs `24` g.i.b.), scaling instead as `2 * j * block`
+  plus active codec tables (`~160` m.i.b. per active 25-bit c.m. worker, a `256`
+  m.i.b. `mmap` for 24-bit s.h.a.k.e. rainbow, `<= 160` m.i.b. memoized `sha-bf`
+  collision graphs) plus `~48` bytes per unique file or fast c.d.c. chunk entry.
+- practical cache, `--no-checksum`, and `SIGKILL` risks: `--disk-cache <folder>`
+  unlinks `neobyter`'s own `nbz_*.bin` table files upon every exit (leaving user
+  files in shared folders intact, so rainbow tables never persist); passing flag
+  `--no-checksum` disables s.h.a.-256 tamper checks; and while `SIGINT` together
+  with `SIGTERM` sweeps scratch trees, untrappable `SIGKILL` (`kill -9`) or host
+  power-off can leave `nbz_rcmp_*` or `.nb5_cache` directories inside `$TMPDIR`.
+
+## evidence, benchmarks, and matrix.
+
+every claim in this readme can be audited from `neobyter.c` via the built-in 14-
+stage self-test, white-box sanitizer test suites, and archive `-t` verification:
+
+```sh
+gcc -O3 -Wall -Wextra -Wpedantic -Werror -Werror=frame-larger-than=32768 \
+  -pthread neobyter.c -o neobyter -lm -ldl && ./neobyter --test
+gcc -O1 -g -fsanitize=address,undefined -Wall -Wextra -Wpedantic -Werror \
+  -pthread neobyter.c -o neobyter-asan -lm -ldl && ./neobyter-asan --test
+```
+
+- empirical `v5.2.0` benchmarks on `aarch64` linux (`rk3588` 4x `a76` + 4x `a55`
+  cores, 100% s.h.a.-256 `-t`/`-x` verified): `21` cross-platform binaries under
+  `./bin/` (`19,814,912` b) compress to `7,197,344` b (`36.32%`) at `-6`; adding
+  a second identical `64` k.i.b. file clone adds `+24` bytes; `debian-13.8.0` b.
+  `.iso` `4` m.i.b. blocks `3207` and `3208` shrink to `1,480,041` b (`35.29%`),
+  plus `2,659,667` b (`63.41%`); `4.1` m.i.b. mixed c+binary at `-u -9 --sha-bf`
+  (`-b 1m`) finishes encode+extract in `10.4` s (`< 25%` output, `> 25x` quicker
+  than `5.1.0`); and `1` m.i.b. `/dev/urandom` noise measures `100.01%` (`+68` b
+  n.b.z.3 framing at `rounds = 0`), verifying zero imaginary random compression.
+- runtime-tested vs header-verified platform matrix: `linux-arm64` (`glibc` plus
+  `-static` `musl`) runs natively under `gcc 14`, a.s.a.n., + u.b.s.a.n.; `x64`,
+  32-bit `i686`, `armv7hf`, `riscv64`, `ppc64le`, `mips64el`, plus a 64-bit big-
+  endian `mips64` static linux binary pass `--test` and cross-endian `.nbz` i.o.
+  round-trips under `qemu-user`; `windows-arm64.exe` and `windows-x86_64.exe` do
+  pass console and n.t.f.s. tests under `wine64`; whereas `macos-*` mach-o files
+  (`0xcafebabe` 16-k.i.b. universal2) and discrete vendor g.p.u. runtimes absent
+  from this a.r.m.64 board are compiler-checked (`-Werror`) and header-verified,
+  validating kernel dispatch math against software/c.p.u. n.i.s.t. test vectors.
 
 ## building and precompiled binaries.
 
@@ -342,9 +403,15 @@ exactly one primary operation mode must be selected for each command invocation:
 
 ## levels, codecs, g.p.u., and tuning.
 
+
 `neobyter` attempts compression on every block first (even when order-0 entropy,
 `h0`, nears `8.0` bits per byte on byte-shuffled, x.o.r., or float payloads) and
 stores a block uncompressed (`rounds = 0`) only when no active codec shrinks it.
+two small arithmetic coincidences quietly speed up its core transforms: `65,536`
+16-bit radix buckets split a `4,194,304`-byte `b.w.t.` block into a mean of `64`
+rotations (`64 * 65536 = 4194304`, matching 64-bit c.p.u. words), while `x86_64`
+(`0xe8`/`0xe9`) plus a.r.m.64 (`0x94` `bl`) call opcodes both sign-extend nearby
+branch targets into `0x00`/`0xff` byte runs feeding a single shared l.z. filter.
 
 - `-1` .. `-9` (`--fast` = `-1`, `--best` = `-9`, default `-6`): sets lookahead,
   search depth, and active codecs: `-1..-3` run s.h.a.-512 + s.h.a.-256 rainbows
@@ -443,32 +510,41 @@ every regular file, recompressed archive capsule, and inner decomposed payloads:
   `--byte-range`, and non-seekable `stdin` pipes stage primary clone payloads in
   isolated scratch space, while `--remove` promotes the first surviving clone if
   a primary member is deleted so the archive always remains 100% self-contained.
+- fermat-prime header phase and half-page gear coincidences: `p.o.s.i.x.` parked
+  `"ustar"` at byte `257` (`2^8 + 1`, the third fermat prime), letting `(p-257)`
+  `& 511` realign `512`-byte blocks across shifted cuts; skipping `2,048` bytes,
+  then requiring `11` top zero bits (`2^11 = 2048`) in mask `0x07ff000000000000`
+  lands fast c.d.c. cuts at `2048 + 2048 = 4096` bytes, an exact `4-k.i.b.` v.m.
+  page, as if tape headers and coin flips colluded with virtual memory hardware.
 
 ## truncated s.h.a.-256 dyadic codec.
 
 codec `15` (`NBZ_CODEC_SHA256_DYADIC_BF`, logged as `sha256-dyadic-bf` via `-v`)
 compresses multi-byte chunks without persistent disk rainbow tables by combining
-an exhaustive bounded search (`8k..64m` possibilities) and a two-stage truncated
-s.h.a.-256 filter, planar nibble transposition, plus dyadic byte disambiguation:
+memoized canonical collision graphs (`8k..64m` candidates), two-stage truncated,
+s.h.a.-256 s.i.m.d. filters, planar base-16 nibbles, plus dyadic disambiguation:
 
 1. exhaustive `8k..64m` search space (`--sha-bf-budget`): splits blocks into `l`
    symbols (`l = 2..26`) over radix `a` (`2 <= a <= 16`) so `a^l` stays within a
    block budget (`2^13` at `-1` to `2^26` at `-9`/`-u`). submode `0` maps `<=16`
-   unique raw bytes directly; submodes `1..3` clamp order-1/2 m.t.f. ranks under
-   `a = 2, 4, 8` using an escape subplane; submode `4` runs planar base-16 upper
-   and lower nibble transposition (`a <= 16`, zero escapes) on 256-value inputs,
-   packing all five output subplanes via big-hash l.z. + mode-4 context r.a.n.s.
-2. two-stage paired truncated s.h.a.-256 (`t1 + t2 <= 27` bits) with early exit:
-   stage 1 runs rounds `0..15` over `W[0..15]` (zero `W[16..63]` word schedule),
-   4-wide via a.r.m.64 n.e.o.n. and x86 s.s.e.2 s.i.m.d., rejecting non-matching
-   `h1` (`8..14`b) in l.1. cache; stage 2 runs rounds `16..60` over `h1` hits to
-   extract f.i.p.s. 180-4 words `H[3]` and `H[7]` three rounds early for `h2` in
-   `8..13` bits, holding expected false collisions `<= ~0.5` per chunk at `64m`.
+   unique raw bytes directly; submodes `1..3` clamp order-2 m.t.f. ranks (`a` in
+   `2, 4, 8`) pruning whenever escapes exceed `best_len`; submode `4` transposes
+   planar upper/lower nibbles (`a = 16`, zero escapes). at `t = k` hash bits, an
+   odd poisson `1/e` (`36.79%`) coincidence leaves empty buckets plus singletons
+   tied in an exact dead heat, while the colliding `26.42%` politely charge back
+   every saved `0.662` bit of uniform noise entropy right when checkout arrives.
+2. two-stage 4-lane s.i.m.d. s.h.a.-256 (`t1 + t2 <= 27` bits) plus memoization:
+   stage 1 runs rounds `0..15` on `W[0..15]`, and stage 2 runs 4-lane n.e.o.n. /
+   s.s.e.2 `finish60_x4` through round `60`. by an amusing f.i.p.s. 180-4 ladder
+   coincidence, registers `a` and `e` after round `60` slide three rungs down to
+   `d` (`H[3]`) and `h` (`H[7]`) at round `63` completely untouched, gifting one
+   official cryptographic hash a three-round early retirement; canonical `(a,l)`
+   collision tables memoize once per run so later blocks finish in milliseconds.
 3. dyadic fractional collision disambiguation: when candidates in `[0, a^l)` tie
-   on `(h1, h2)`, the encoder outputs literal symbols in dyadic bisection order,
-   (`0%`, `100%`, `50%` or `+1`, `25%`, `75%`, `12.5%`, `87.5%`), stopping after
-   the minimal count `k` uniquely isolates the target preimage, letting decoders
-   prune fixed positions (`a^(l - k)`) or sweep 4-wide s.i.m.d. compute threads.
+   on `(h1, h2)`, the encoder emits literal symbols in dyadic midpoint ordering,
+   (`0%`, `100%`, `50%`, `25%`, `75%`, `12.5%`, `87.5%`), halting once `k` bytes
+   isolate our preimage -- a discrete cousin of zeno's halving tortoise, whereas
+   `l <= 26` runs out of integer indices long before infinity can file a motion.
 
 ## nested archive recompression.
 
@@ -643,7 +719,7 @@ controls optionally prefixed by a sequence number `<n>` (e.g., `12f` for `#12`):
   fallback root for `$HOME/.cache/neobyter`; every `nbz_rcmp_*` and `.nb5_cache`
   directory is unmapped and unlinked automatically on normal exit or interrupts.
 
-exit codes:
+the command returns one of three standard p.o.s.i.x. process exit status values:
 
 - `0`: success (all requested archive, test, list, or extract tasks finished and
   every block, header, and stream s.h.a.-256 integrity verification check held).
@@ -664,15 +740,15 @@ SPDX-License-Identifier: MIT OR 0BSD
 
 ## third-party archive utility notices.
 
-important licensing note on external tools: `neobyter` includes zero source code
-or header files or linked object archives from any third-party project below and
-links solely against the host c runtime (`libc`, `libpthread`, `libm`, `libdl`).
-when optional archive recompression runs, `neobyter` detects standard containers
-by magic bytes and spawns separate external command-line binaries out-of-process
-(`fork` and `execve`) via `NBZ_TOOLS_DIR`, `./tools/bin`, or `$PATH`. because it
-never copies, alters, or links any code from those external tools, `neobyter` is
-not a derivative work, so its permissive m.i.t. or 0.b.s.d. licensing stays 100%
-unaffected by their copyleft (g.p.l., l.g.p.l.) or permissive upstream licenses.
+component inventory and redistribution notice: `neobyter.c` plus the executables
+under `./bin/` compile solely from `neobyter.c` against standard system c, math,
+thread, and loader interfaces (`libc`, `libpthread`, `libm`, `libdl`), embedding
+zero source or object code from the external projects below. at runtime, archive
+recompression may invoke separate binaries installed on `$PATH`, `NBZ_TOOLS_DIR`
+or `./tools/bin`. this readme gives a technical software inventory rather than a
+formal legal opinion: anyone redistributing `neobyter` with a bundled `./tools/`
+tree or shared libraries must review the distributed files and satisfy each tool
+or library's license terms (g.p.l., l.g.p.l., b.s.d., m.i.t., `0.b.s.d.`, etc.).
 
 to credit the authors of every external archiver, library, and toolchain utility
 that `neobyter` may invoke or interoperate with, plus to preserve upstream legal
@@ -922,4 +998,3 @@ GNU Binutils is Copyright (C) 1990-2025 Free Software Foundation, Inc.
 Copyright (C) 1994 Ian Murdock <imurdock@debian.org>
 Copyright (C) 1994-1999, 2007-2008 Ian Jackson <ijackson@chiark.greenend.org.uk>
 ```
-24-hour libraries are totally and unequivocally underrated in my honest opinion.

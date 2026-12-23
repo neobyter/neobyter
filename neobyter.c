@@ -1,33 +1,44 @@
 /*
- * neobyter.c — Streaming Multi-Threaded SHA-256 Multi-Round & Ultra-Tournament Archiver (.nbz / .tar.nbz)
+ * neobyter.c -- v5.2.0 Single-File Pure-C 16-Codec Archiver, Clone Deduplicator,
+ *               30-Format Nested Recompressor & 13-API Multi-GPU Compute Engine
  *
  * SPDX-License-Identifier: MIT OR 0BSD
  * Copyright (c) neo
  *
- * Build:
- *   gcc -O3 -Wall -Wextra -Wpedantic -pthread neobyter.c -o neobyter -lm
+ * Build Options:
+ *   Linux / WSL2 / BSD / POSIX (dynamic dlopen for GPU & codec shared libraries):
+ *     gcc -O3 -Wall -Wextra -Wpedantic -Werror=frame-larger-than=32768 -pthread \
+ *       neobyter.c -o neobyter -lm -ldl
+ *   macOS (Apple Silicon arm64 & Intel x86_64, 16 MiB main stack):
+ *     clang -O3 -Wall -Wextra -Wpedantic -Wl,-stack_size,0x1000000 -pthread \
+ *       neobyter.c -o neobyter -lm
+ *   Windows (MinGW-w64 / Zig cc / Clang / MSVC, zero external SDK headers):
+ *     x86_64-w64-mingw32-gcc -O3 -Wall -Wextra -Wpedantic -Wl,--subsystem,console \
+ *       -Wl,--stack,16777216 neobyter.c -o neobyter.exe
+ *   Static musl zero-dependency Linux builds:
+ *     zig cc -target aarch64-linux-musl -static -O3 -Wall -Wextra -Wpedantic \
+ *       -pthread neobyter.c -o neobyter-linux-arm64-static -lm
+ *   Sanitizer & white-box unit-test builds (#define NBZ_NO_MAIN):
+ *     gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall \
+ *       -Wextra -Wpedantic -pthread neobyter.c -o neobyter-asan -lm -ldl
  *
- * Architecture Overview:
- *   1. Default Codec (SHA-256 Multi-Round Engine):
- *      - Bounded-memory streaming Gear-hash + 256-bit SHA-256 Content-Defined Chunking (CDC)
- *        ring deduplication across arbitrarily large multi-GB/TB files and archives.
- *      - Lookahead match/run extraction + 16 non-redundant mathematical & structural sequence
- *        pre-transforms (including BF16/FP32 exponent-mantissa plane splits for .safetensors).
- *      - Empirical-frequency singleton-aligned 16-bit SHA-256 Rainbow Dictionary decomposition
- *        into (rank_hi, rank_lo, packed_ordinals) with ALL THREE planes compressed via RLE0/rANS.
- *      - True multi-round convergence loop: feeds each round's compressed output back into the
- *        next round strictly until an additional round produces no further byte reduction.
- *   2. Ultra Mode (-u / --ultra):
- *      - Multi-round tournament across 8 genuinely distinct compression algorithms:
- *        [0] SHA256-Rainbow   [1] LZ77-Fast       [2] LZ-Huffman      [3] BWT-MTF-RLE0-rANS
- *        [4] LZ-rANS-Planar   [5] Shuffle-Delta   [6] Order1-rANS     [7] BitTuple-Sieve
- *        plus adaptive 64 KiB / 256 KiB sub-block partitioning, iterating until convergence.
- *   3. Bounded-Memory Streaming NBZ3 v3 Container + RAM-Aware Worker Pool + Built-In Self-Test:
- *      - Zero whole-file RAM buffering on compress, extract, list, test, append, or remove.
- *      - Automatic Linux/WSL2/cgroup MemAvailable budget guard prevents OOM even at -b 64.
- *      - Running `./neobyter --test` with no archive runs a fast built-in codec/container self-test;
- *        running `./neobyter -t <archive>` (or piped stdin) verifies archive SHA-256 integrity.
- *      - Immutable sequential session file numbering ([#1], [#2], ...) for conflict-free hotkeys.
+ * Architecture Overview (NBZ3 v3 Streaming Container):
+ *   1. Content-Addressed Clone Deduplication ('C' / 'c') & 1024-bit SHAKE-256 FastCDC:
+ *      - Sub-100-byte whole-file, capsule, and intra-capsule SHA-256 clone pointers
+ *        paired with USTAR-512 filter 18 and NBZI v2 front-coded delta path indexes.
+ *      - 1-byte shift-invariant Gear + 1024-bit FIPS 202 SHAKE-256 CDC across large files.
+ *   2. 16-Codec Multi-Round & Exhaustive 32-Round (--round-robin) Tournament:
+ *      - SHA-512 (16b/20b), SHAKE-256 (24b BF16/FP8), and SHA-256 (16b) mmap Rainbows;
+ *        Truncated-SHA256 inner-16/round-60 Dyadic Collision Brute-Force (8K..64M,
+ *        including planar Base-16 zero-escape nibble Submode 4); 64-bit 4-way BigHash-LZ
+ *        with ARM64/x86 filters & 2-stage LZ->BWT/CM literal coding; Order-2/LZP Context
+ *        rANS; 4 MiB Radix+Larsson-Sadakane BWT; 11-model 25-bit Big-Hash Context Mixer;
+ *        BitTuple-Sieve; and 3-regime USTAR-aligned heterogeneous Subblock-Split.
+ *   3. Pipelined Double-Buffered Batch Pool, Spare-Core Teaming & 13-API Multi-GPU Pool:
+ *      - Asynchronous background batch compression overlapped with capsule unpacking/I/O,
+ *        LPT block scheduling, dynamic spare-core intra-block BWT/CM/sub-block teaming,
+ *        and zero-SDK runtime GPU compute offload (CUDA, HIP/ROCm, Vulkan, D3D12, Metal,
+ *        OpenCL, MUSA, IXUCA, DLGPU, MACA, SUPA, DTK, Tops) in bounded O(1) RAM.
  */
 
 #if defined(__APPLE__)
@@ -1338,7 +1349,7 @@ static inline int nbz_is_abs_path(const char *p) {
 static int nbz_gpu_compute_dict20(uint32_t *out_buckets);
 static int nbz_gpu_compute_dict24(uint32_t *out_buckets);
 
-#define NBZ_VERSION_STR        "5.1.0"
+#define NBZ_VERSION_STR        "5.2.0"
 #define NBZ_FORMAT_VERSION     3U
 #define NBZ_MAGIC_HDR          0x4E425A33U /* "NBZ3" */
 #define NBZ_MAGIC_META         0x4D455441U /* "META" */
@@ -2209,6 +2220,7 @@ static inline const nbz_sha256_dict_t *nbz_get_sha512_dict16(void) {
 
 static void nbz_resolve_cache_dir(char out_dir[PATH_MAX]);
 static void nbz_cleanup_cache_on_exit(void);
+static void nbz_free_bf_memo_cache(void);
 static void nbz_rm_rf(const char *dir_path);
 
 /* Shared O(N) ranked bucket-table builder for 20-bit SHA-512 and 24-bit SHAKE-256 Rainbow Dictionaries */
@@ -2708,6 +2720,7 @@ static void nbz_init_shake256_dict24_once(void) {
 static void nbz_cleanup_active_rcmp_dirs(void);
 
 static void nbz_cleanup_cache_on_exit(void) {
+  nbz_free_bf_memo_cache();
   nbz_cleanup_active_rcmp_dirs();
   if (g_active_cache_dir[0] != '\0') {
     nbz_sweep_cache_artifacts_in_dir(g_active_cache_dir, g_active_cache_dir_created);
@@ -19142,6 +19155,87 @@ static inline void nbz_sha256_bf_inner16_x4(uint32_t W4[16][4], uint32_t st16_4[
 #endif
 }
 
+/* 4-lane parallel SHA-256 Round-60 finality (rounds 16..60) using ARM64 NEON, x86 SSE2, or portable scalar */
+static inline void nbz_sha256_bf_finish60_x4(uint32_t W4_in[16][4], uint32_t st16_4[8][4],
+                                             unsigned int t_bits, uint32_t h2_out[4]) {
+#if defined(__aarch64__) || defined(_M_ARM64)
+  #define NBZ_VROTR(v, n) vorrq_u32(vshrq_n_u32((v), (n)), vshlq_n_u32((v), 32 - (n)))
+  #define NBZ_VS0(x) veorq_u32(veorq_u32(NBZ_VROTR((x), 2), NBZ_VROTR((x), 13)), NBZ_VROTR((x), 22))
+  #define NBZ_VS1(x) veorq_u32(veorq_u32(NBZ_VROTR((x), 6), NBZ_VROTR((x), 11)), NBZ_VROTR((x), 25))
+  #define NBZ_Vs0(x) veorq_u32(veorq_u32(NBZ_VROTR((x), 7), NBZ_VROTR((x), 18)), vshrq_n_u32((x), 3))
+  #define NBZ_Vs1(x) veorq_u32(veorq_u32(NBZ_VROTR((x), 17), NBZ_VROTR((x), 19)), vshrq_n_u32((x), 10))
+  uint32x4_t wv[16];
+  for (int i = 0; i < 16; ++i) wv[i] = vld1q_u32(W4_in[i]);
+  uint32x4_t a = vld1q_u32(st16_4[0]), b = vld1q_u32(st16_4[1]), c = vld1q_u32(st16_4[2]), d = vld1q_u32(st16_4[3]);
+  uint32x4_t e = vld1q_u32(st16_4[4]), f = vld1q_u32(st16_4[5]), g = vld1q_u32(st16_4[6]), h = vld1q_u32(st16_4[7]);
+  for (int r = 16; r <= 60; ++r) {
+    uint32x4_t wr = vaddq_u32(vaddq_u32(wv[r & 15], NBZ_Vs0(wv[(r - 15) & 15])),
+                              vaddq_u32(wv[(r - 7) & 15], NBZ_Vs1(wv[(r - 2) & 15])));
+    wv[r & 15] = wr;
+    uint32x4_t ch  = veorq_u32(vandq_u32(e, f), vbicq_u32(g, e));
+    uint32x4_t maj = veorq_u32(veorq_u32(vandq_u32(a, b), vandq_u32(a, c)), vandq_u32(b, c));
+    uint32x4_t t1  = vaddq_u32(vaddq_u32(vaddq_u32(h, NBZ_VS1(e)), ch),
+                               vaddq_u32(vdupq_n_u32(k_sha256_rc[r]), wr));
+    uint32x4_t t2  = vaddq_u32(NBZ_VS0(a), maj);
+    h = g; g = f; f = e; e = vaddq_u32(d, t1);
+    d = c; c = b; b = a; a = vaddq_u32(t1, t2);
+  }
+  uint32x4_t h3 = vaddq_u32(vdupq_n_u32(0xa54ff53aU), a);
+  uint32x4_t h7 = vaddq_u32(vdupq_n_u32(0x5be0cd19U), e);
+  uint32x4_t m2 = veorq_u32(h3, NBZ_VROTR(h7, 7));
+  uint32_t raw_m[4];
+  vst1q_u32(raw_m, m2);
+  for (int k = 0; k < 4; ++k) h2_out[k] = raw_m[k] >> (32U - t_bits);
+  #undef NBZ_Vs1
+  #undef NBZ_Vs0
+  #undef NBZ_VS1
+  #undef NBZ_VS0
+  #undef NBZ_VROTR
+#elif defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+  #define NBZ_XROTR(v, n) _mm_or_si128(_mm_srli_epi32((v), (n)), _mm_slli_epi32((v), 32 - (n)))
+  #define NBZ_XS0(x) _mm_xor_si128(_mm_xor_si128(NBZ_XROTR((x), 2), NBZ_XROTR((x), 13)), NBZ_XROTR((x), 22))
+  #define NBZ_XS1(x) _mm_xor_si128(_mm_xor_si128(NBZ_XROTR((x), 6), NBZ_XROTR((x), 11)), NBZ_XROTR((x), 25))
+  #define NBZ_Xs0(x) _mm_xor_si128(_mm_xor_si128(NBZ_XROTR((x), 7), NBZ_XROTR((x), 18)), _mm_srli_epi32((x), 3))
+  #define NBZ_Xs1(x) _mm_xor_si128(_mm_xor_si128(NBZ_XROTR((x), 17), NBZ_XROTR((x), 19)), _mm_srli_epi32((x), 10))
+  __m128i wv[16];
+  for (int i = 0; i < 16; ++i) wv[i] = _mm_loadu_si128((const __m128i *)W4_in[i]);
+  __m128i a = _mm_loadu_si128((const __m128i *)st16_4[0]), b = _mm_loadu_si128((const __m128i *)st16_4[1]);
+  __m128i c = _mm_loadu_si128((const __m128i *)st16_4[2]), d = _mm_loadu_si128((const __m128i *)st16_4[3]);
+  __m128i e = _mm_loadu_si128((const __m128i *)st16_4[4]), f = _mm_loadu_si128((const __m128i *)st16_4[5]);
+  __m128i g = _mm_loadu_si128((const __m128i *)st16_4[6]), h = _mm_loadu_si128((const __m128i *)st16_4[7]);
+  for (int r = 16; r <= 60; ++r) {
+    __m128i wr = _mm_add_epi32(_mm_add_epi32(wv[r & 15], NBZ_Xs0(wv[(r - 15) & 15])),
+                               _mm_add_epi32(wv[(r - 7) & 15], NBZ_Xs1(wv[(r - 2) & 15])));
+    wv[r & 15] = wr;
+    __m128i ch  = _mm_xor_si128(_mm_and_si128(e, f), _mm_andnot_si128(e, g));
+    __m128i maj = _mm_xor_si128(_mm_xor_si128(_mm_and_si128(a, b), _mm_and_si128(a, c)), _mm_and_si128(b, c));
+    __m128i t1  = _mm_add_epi32(_mm_add_epi32(_mm_add_epi32(h, NBZ_XS1(e)), ch),
+                                _mm_add_epi32(_mm_set1_epi32((int)k_sha256_rc[r]), wr));
+    __m128i t2  = _mm_add_epi32(NBZ_XS0(a), maj);
+    h = g; g = f; f = e; e = _mm_add_epi32(d, t1);
+    d = c; c = b; b = a; a = _mm_add_epi32(t1, t2);
+  }
+  __m128i h3 = _mm_add_epi32(_mm_set1_epi32((int)0xa54ff53aU), a);
+  __m128i h7 = _mm_add_epi32(_mm_set1_epi32((int)0x5be0cd19U), e);
+  __m128i m2 = _mm_xor_si128(h3, NBZ_XROTR(h7, 7));
+  uint32_t raw_m[4];
+  _mm_storeu_si128((__m128i *)raw_m, m2);
+  for (int k = 0; k < 4; ++k) h2_out[k] = raw_m[k] >> (32U - t_bits);
+  #undef NBZ_Xs1
+  #undef NBZ_Xs0
+  #undef NBZ_XS1
+  #undef NBZ_XS0
+  #undef NBZ_XROTR
+#else
+  for (int k = 0; k < 4; ++k) {
+    uint32_t wk[16], sk[8];
+    for (int r = 0; r < 16; ++r) wk[r] = W4_in[r][k];
+    for (int j = 0; j < 8; ++j) sk[j] = st16_4[j][k];
+    h2_out[k] = nbz_sha256_bf_finish60(wk, sk, t_bits);
+  }
+#endif
+}
+
 static uint32_t nbz_sha256_bf_effective_budget(int level, int ultra_mode) {
   if (g_opt_sha_bf_budget >= NBZ_SHABF_MIN_BUDGET && g_opt_sha_bf_budget <= NBZ_SHABF_MAX_BUDGET) {
     return g_opt_sha_bf_budget;
@@ -19209,6 +19303,8 @@ static inline void nbz_sha256_bf_index_to_chunk(uint32_t p, uint32_t A, size_t L
     for (size_t j = 0U; j < L; ++j) out_c[j] = sym[(p >> (2U * j)) & 3U];
   } else if (A == 8U) {
     for (size_t j = 0U; j < L; ++j) out_c[j] = sym[(p >> (3U * j)) & 7U];
+  } else if (A == 16U) {
+    for (size_t j = 0U; j < L; ++j) out_c[j] = sym[(p >> (4U * j)) & 15U];
   } else {
     uint32_t t = p;
     for (size_t j = 0U; j < L; ++j) {
@@ -19239,15 +19335,18 @@ static inline void nbz_bf_prepare_w4(uint32_t base_p, uint32_t A, size_t L, cons
     }
     return;
   }
-  if ((base_p & 3U) == 0U && A == 4U && L >= 4U) {
+  if ((base_p & 3U) == 0U && (A == 4U || A == 8U || A == 16U) && L >= 4U) {
+    const uint32_t sh_a = (A == 4U) ? 2U : ((A == 8U) ? 3U : 4U);
+    const uint32_t mk_a = A - 1U;
     memset(c4[0], 0, 32U);
-    for (size_t j = 1U; j < L; ++j) c4[0][j] = sym[(base_p >> (2U * j)) & 3U];
+    for (size_t j = 1U; j < L; ++j) c4[0][j] = sym[(base_p >> (sh_a * (uint32_t)j)) & mk_a];
     c4[0][L] = 0x80U;
     memcpy(c4[1], c4[0], 32U);
     memcpy(c4[2], c4[0], 32U);
     memcpy(c4[3], c4[0], 32U);
+    uint32_t d0 = base_p & mk_a;
     for (uint32_t k = 0U; k < 4U; ++k) {
-      c4[k][0] = sym[k];
+      c4[k][0] = sym[d0 + k];
       W4[0][k] = read_be32(c4[k]);
     }
     for (size_t w = 1U; w < active_words; ++w) {
@@ -19315,13 +19414,29 @@ static void *nbz_bf_enc_worker(void *arg) {
     nbz_bf_prepare_w4(p, jb->A, L, jb->sym, c4, W4);
     uint32_t st16_4[8][4], h1_4[4];
     nbz_sha256_bf_inner16_x4(W4, st16_4, jb->t1_bits, h1_4);
+    uint32_t pass_mask = 0U;
     for (uint32_t k = 0U; k < 4U; ++k) {
       uint32_t h1 = h1_4[k];
-      if (!(jb->want_h1_bits[h1 >> 3U] & (uint8_t)(1U << (h1 & 7U)))) continue;
-      uint32_t wk[16], sk[8];
-      for (int r = 0; r < 16; ++r) wk[r] = W4[r][k];
-      for (int j = 0; j < 8; ++j) sk[j] = st16_4[j][k];
-      uint32_t h2 = nbz_sha256_bf_finish60(wk, sk, jb->t2_bits);
+      if (jb->want_h1_bits[h1 >> 3U] & (1U << (h1 & 7U))) pass_mask |= (1U << k);
+    }
+    if (pass_mask == 0U) continue;
+    uint32_t h2_4[4] = { 0U, 0U, 0U, 0U };
+    if ((pass_mask & (pass_mask - 1U)) != 0U) {
+      /* 2..4 lanes passed Stage 1: run 4-lane SIMD finish60_x4 in one shot! */
+      nbz_sha256_bf_finish60_x4(W4, st16_4, jb->t2_bits, h2_4);
+    }
+    for (uint32_t k = 0U; k < 4U; ++k) {
+      if (!(pass_mask & (1U << k))) continue;
+      uint32_t h1 = h1_4[k];
+      uint32_t h2;
+      if ((pass_mask & (pass_mask - 1U)) != 0U) {
+        h2 = h2_4[k];
+      } else {
+        uint32_t W1[16], st1[8];
+        for (size_t w = 0U; w < 16U; ++w) W1[w] = W4[w][k];
+        for (size_t j = 0U; j < 8U; ++j)  st1[j] = st16_4[j][k];
+        h2 = nbz_sha256_bf_finish60(W1, st1, jb->t2_bits);
+      }
       uint32_t comb = (h1 << jb->t2_bits) | h2;
       uint32_t sl = (comb * 0x9E3779B1U) & jb->ht_mask;
       while (jb->ht_keys[sl] != UINT32_MAX) {
@@ -19374,9 +19489,235 @@ static void *nbz_bf_enc_worker(void *arg) {
 
 static volatile int g_in_parallel_block_pool = 0;
 
-static size_t nbz_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, uint32_t max_budget,
-                                               uint8_t *out_buf, size_t out_cap) {
-  if (!src || len < 16U || out_cap < 32U) return 0U;
+/* Process-wide thread-safe canonical (A, L, t1_bits, t2_bits) collision-graph memoization cache:
+ * eliminates O(n_poss) brute-force SHA-256 re-sweeping across every block and submode after the first
+ * parallel 4-lane SIMD table build (~40..150 ms once per process, < 8 ms per MiB block thereafter!). */
+#define NBZ_BF_MEMO_MAX 8U
+typedef struct {
+  uint32_t  A;
+  uint32_t  L;
+  uint32_t  t1_bits;
+  uint32_t  t2_bits;
+  uint32_t  n_poss;
+  uint32_t  m_mask;
+  uint8_t  *single_bm;
+  uint32_t *m_keys;
+  uint32_t *m_offs;
+  uint16_t *m_cnts;
+  uint32_t *m_qs;
+} nbz_bf_memo_entry_t;
+
+static pthread_mutex_t     g_bf_memo_mtx = PTHREAD_MUTEX_INITIALIZER;
+static nbz_bf_memo_entry_t g_bf_memo[NBZ_BF_MEMO_MAX];
+static uint32_t            g_bf_memo_cnt = 0U;
+
+static void nbz_free_bf_memo_cache(void) {
+  pthread_mutex_lock(&g_bf_memo_mtx);
+  for (uint32_t i = 0U; i < g_bf_memo_cnt; ++i) {
+    free(g_bf_memo[i].single_bm); g_bf_memo[i].single_bm = NULL;
+    free(g_bf_memo[i].m_keys);    g_bf_memo[i].m_keys    = NULL;
+    free(g_bf_memo[i].m_offs);    g_bf_memo[i].m_offs    = NULL;
+    free(g_bf_memo[i].m_cnts);    g_bf_memo[i].m_cnts    = NULL;
+    free(g_bf_memo[i].m_qs);      g_bf_memo[i].m_qs      = NULL;
+  }
+  g_bf_memo_cnt = 0U;
+  pthread_mutex_unlock(&g_bf_memo_mtx);
+}
+
+typedef struct {
+  uint32_t  start_p;
+  uint32_t  end_p;
+  uint32_t  A;
+  size_t    L;
+  unsigned  t1_bits;
+  unsigned  t2_bits;
+  uint32_t *comb_out;
+} nbz_bf_memo_job_t;
+
+static void *nbz_bf_memo_worker_fn(void *arg) {
+  nbz_bf_memo_job_t *j = (nbz_bf_memo_job_t *)arg;
+  static const uint8_t k_canon_sym[16] = {
+    0U, 1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U, 9U, 10U, 11U, 12U, 13U, 14U, 15U
+  };
+  uint8_t  c4[4][32];
+  uint32_t W4[16][4];
+  uint32_t st16_4[8][4];
+  uint32_t h1_4[4], h2_4[4];
+  memset(W4, 0, sizeof(W4));
+  const uint32_t bit_len = (uint32_t)(j->L * 8U);
+  W4[15][0] = bit_len; W4[15][1] = bit_len; W4[15][2] = bit_len; W4[15][3] = bit_len;
+  uint32_t p = j->start_p;
+  for (; p + 4U <= j->end_p; p += 4U) {
+    nbz_bf_prepare_w4(p, j->A, j->L, k_canon_sym, c4, W4);
+    nbz_sha256_bf_inner16_x4(W4, st16_4, j->t1_bits, h1_4);
+    nbz_sha256_bf_finish60_x4(W4, st16_4, j->t2_bits, h2_4);
+    j->comb_out[p + 0U] = (h1_4[0] << j->t2_bits) | h2_4[0];
+    j->comb_out[p + 1U] = (h1_4[1] << j->t2_bits) | h2_4[1];
+    j->comb_out[p + 2U] = (h1_4[2] << j->t2_bits) | h2_4[2];
+    j->comb_out[p + 3U] = (h1_4[3] << j->t2_bits) | h2_4[3];
+  }
+  for (; p < j->end_p; ++p) {
+    uint8_t cb[32];
+    uint32_t W1[16], st1[8];
+    nbz_sha256_bf_index_to_chunk(p, j->A, j->L, k_canon_sym, cb);
+    nbz_sha256_bf_pack_msg(cb, j->L, W1);
+    uint32_t h1 = nbz_sha256_bf_inner16(W1, st1, j->t1_bits);
+    uint32_t h2 = nbz_sha256_bf_finish60(W1, st1, j->t2_bits);
+    j->comb_out[p] = (h1 << j->t2_bits) | h2;
+  }
+  return NULL;
+}
+
+static const nbz_bf_memo_entry_t *nbz_get_or_build_bf_memo(uint32_t A, size_t L,
+                                                           unsigned int t1_bits, unsigned int t2_bits,
+                                                           uint32_t n_poss) {
+  if (!(A == 2U || A == 4U || A == 8U || A == 16U)) return NULL;
+  if ((t1_bits + t2_bits) > 25U) return NULL;
+  uint32_t max_memo_poss = (sizeof(size_t) >= 8U) ? 16777216U : 1048576U;
+  if (n_poss < 4096U || n_poss > max_memo_poss) return NULL;
+
+  pthread_mutex_lock(&g_bf_memo_mtx);
+  for (uint32_t i = 0U; i < g_bf_memo_cnt; ++i) {
+    const nbz_bf_memo_entry_t *e = &g_bf_memo[i];
+    if (e->A == A && e->L == (uint32_t)L && e->t1_bits == t1_bits &&
+        e->t2_bits == t2_bits && e->n_poss == n_poss) {
+      pthread_mutex_unlock(&g_bf_memo_mtx);
+      return e;
+    }
+  }
+  if (g_bf_memo_cnt >= NBZ_BF_MEMO_MAX) {
+    pthread_mutex_unlock(&g_bf_memo_mtx);
+    return NULL;
+  }
+
+  uint32_t tot_b = 1U << (t1_bits + t2_bits);
+  uint32_t *comb_arr = (uint32_t *)malloc((size_t)n_poss * sizeof(uint32_t));
+  uint8_t  *deg2     = (uint8_t  *)calloc((size_t)(tot_b >> 2U) + 1U, 1U);
+  if (!comb_arr || !deg2) {
+    free(comb_arr); free(deg2);
+    pthread_mutex_unlock(&g_bf_memo_mtx);
+    return NULL;
+  }
+
+  uint32_t nth = 1U;
+  if (n_poss >= 65536U) {
+    long ncpu = nbz_get_cpu_count();
+    if (ncpu > 16L) ncpu = 16L;
+    if (ncpu > 1L) nth = (uint32_t)ncpu;
+  }
+  nbz_bf_memo_job_t jobs[16];
+  pthread_t tids[16];
+  uint32_t spawned = 0U;
+  uint32_t per = ((n_poss / nth) + 3U) & ~3U;
+  if (per < 4U) per = 4U;
+  for (uint32_t t = 0U; t < nth; ++t) {
+    uint32_t sp = t * per;
+    if (sp >= n_poss) sp = n_poss;
+    uint32_t ep = (t + 1U == nth) ? n_poss : (sp + per);
+    if (ep > n_poss) ep = n_poss;
+    jobs[t].start_p  = sp;
+    jobs[t].end_p    = ep;
+    jobs[t].A        = A;
+    jobs[t].L        = L;
+    jobs[t].t1_bits  = t1_bits;
+    jobs[t].t2_bits  = t2_bits;
+    jobs[t].comb_out = comb_arr;
+    if (t > 0U && sp < ep) {
+      if (nbz_worker_pthread_create(&tids[spawned], nbz_bf_memo_worker_fn, &jobs[t]) == 0) {
+        spawned++;
+      } else {
+        (void)nbz_bf_memo_worker_fn(&jobs[t]);
+      }
+    }
+  }
+  (void)nbz_bf_memo_worker_fn(&jobs[0]);
+  for (uint32_t t = 0U; t < spawned; ++t) {
+    (void)pthread_join(tids[t], NULL);
+  }
+
+  uint32_t n_multi_b = 0U, n_multi_q = 0U;
+  for (uint32_t q = 0U; q < n_poss; ++q) {
+    uint32_t c  = comb_arr[q];
+    uint32_t sh = (c & 3U) * 2U;
+    uint8_t  dv = (uint8_t)((deg2[c >> 2U] >> sh) & 3U);
+    if (dv == 0U) {
+      deg2[c >> 2U] = (uint8_t)(deg2[c >> 2U] | (1U << sh));
+    } else if (dv == 1U) {
+      deg2[c >> 2U] = (uint8_t)((deg2[c >> 2U] & ~(3U << sh)) | (2U << sh));
+      n_multi_b++;
+      n_multi_q += 2U;
+    } else {
+      n_multi_q += 1U;
+    }
+  }
+
+  uint32_t m_cap = 16U;
+  while (m_cap < n_multi_b * 2U + 16U) m_cap <<= 1U;
+  uint32_t m_mask = m_cap - 1U;
+
+  uint8_t  *single_bm = (uint8_t  *)malloc((size_t)(tot_b >> 3U) + 1U);
+  uint32_t *m_keys    = (uint32_t *)malloc((size_t)m_cap * sizeof(uint32_t));
+  uint32_t *m_offs    = (uint32_t *)calloc(m_cap, sizeof(uint32_t));
+  uint16_t *m_cnts    = (uint16_t *)calloc(m_cap, sizeof(uint16_t));
+  uint32_t *m_qs      = (uint32_t *)malloc((n_multi_q > 0U ? (size_t)n_multi_q : 1U) * sizeof(uint32_t));
+  if (!single_bm || !m_keys || !m_offs || !m_cnts || !m_qs) {
+    free(single_bm); free(m_keys); free(m_offs); free(m_cnts); free(m_qs);
+    free(comb_arr); free(deg2);
+    pthread_mutex_unlock(&g_bf_memo_mtx);
+    return NULL;
+  }
+  memset(single_bm, 0xFF, (size_t)(tot_b >> 3U) + 1U);
+  memset(m_keys, 0xFF, (size_t)m_cap * sizeof(uint32_t));
+
+  for (uint32_t q = 0U; q < n_poss; ++q) {
+    uint32_t c  = comb_arr[q];
+    uint32_t sh = (c & 3U) * 2U;
+    if (((deg2[c >> 2U] >> sh) & 3U) < 2U) continue;
+    single_bm[c >> 3U] = (uint8_t)(single_bm[c >> 3U] & ~(1U << (c & 7U)));
+    uint32_t sl = (c * 0x9E3779B1U) & m_mask;
+    while (m_keys[sl] != UINT32_MAX && m_keys[sl] != c) sl = (sl + 1U) & m_mask;
+    m_keys[sl] = c;
+    if (m_cnts[sl] < 65535U) m_cnts[sl]++;
+  }
+  uint32_t cur_off = 0U;
+  for (uint32_t sl = 0U; sl < m_cap; ++sl) {
+    if (m_keys[sl] != UINT32_MAX) {
+      m_offs[sl] = cur_off;
+      cur_off   += (uint32_t)m_cnts[sl];
+      m_cnts[sl] = 0U;
+    }
+  }
+  for (uint32_t q = 0U; q < n_poss; ++q) {
+    uint32_t c  = comb_arr[q];
+    uint32_t sh = (c & 3U) * 2U;
+    if (((deg2[c >> 2U] >> sh) & 3U) < 2U) continue;
+    uint32_t sl = (c * 0x9E3779B1U) & m_mask;
+    while (m_keys[sl] != c) sl = (sl + 1U) & m_mask;
+    m_qs[m_offs[sl] + (uint32_t)m_cnts[sl]++] = q;
+  }
+
+  free(comb_arr);
+  free(deg2);
+
+  nbz_bf_memo_entry_t * dst = &g_bf_memo[g_bf_memo_cnt++];
+  dst->A         = A;
+  dst->L         = (uint32_t)L;
+  dst->t1_bits   = t1_bits;
+  dst->t2_bits   = t2_bits;
+  dst->n_poss    = n_poss;
+  dst->m_mask    = m_mask;
+  dst->single_bm = single_bm;
+  dst->m_keys    = m_keys;
+  dst->m_offs    = m_offs;
+  dst->m_cnts    = m_cnts;
+  dst->m_qs      = m_qs;
+  pthread_mutex_unlock(&g_bf_memo_mtx);
+  return dst;
+}
+
+static size_t nbz_sha256_dyadic_bf_core_encode_lim(const uint8_t *src, size_t len, uint32_t max_budget,
+                                                   uint8_t *out_buf, size_t out_cap, size_t byte_limit) {
+  if (!src || len < 16U || out_cap < 32U || byte_limit <= 8U) return 0U;
   uint32_t freq[256];
   memset(freq, 0, sizeof(freq));
   for (size_t i = 0U; i < len; ++i) freq[src[i]]++;
@@ -19405,6 +19746,21 @@ static size_t nbz_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, u
     u_cnt  = 2U;
   }
   uint32_t A = u_cnt;
+  /* When active symbols lie in canonical {0 .. pow2_A - 1} (Submodes 1, 2, 3, 4),
+   * canonicalize `sym = {0, 1, ..., pow2_A - 1}` so the exact collision table memoizes
+   * across all blocks in the session with 100% wire compatibility! */
+  int is_canon_pow2 = 0;
+  {
+    uint8_t max_s = 0U;
+    for (uint32_t d = 0U; d < A; ++d) {
+      if (sym[d] > max_s) max_s = sym[d];
+    }
+    uint32_t pow2_a = (max_s < 2U) ? 2U : ((max_s < 4U) ? 4U : ((max_s < 8U) ? 8U : ((max_s < 16U) ? 16U : 0U)));
+    if (pow2_a > 0U && pow2_a == A) {
+      for (uint32_t d = 0U; d < A; ++d) sym[d] = (uint8_t)d;
+      is_canon_pow2 = 1;
+    }
+  }
   uint8_t sym_to_d[256];
   memset(sym_to_d, 0xFF, sizeof(sym_to_d));
   for (uint32_t d = 0U; d < A; ++d) sym_to_d[sym[d]] = (uint8_t)d;
@@ -19422,6 +19778,216 @@ static size_t nbz_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, u
   int gpu_elig = (nbz_gpu_is_enabled_for_op() && nbz_gpu_has_hardware_dev()) ? 1 : 0;
   unsigned int t1_bits = 8U, t2_bits = 8U;
   nbz_sha256_bf_pick_tbits_pair(n_poss, gpu_elig, &t1_bits, &t2_bits);
+
+  const nbz_bf_memo_entry_t *memo = is_canon_pow2
+    ? nbz_get_or_build_bf_memo(A, L, t1_bits, t2_bits, n_poss)
+    : NULL;
+
+  if (memo) {
+    uint8_t *h1_lo    = (uint8_t *)malloc(n_chunks);
+    uint8_t *h2_lo    = (uint8_t *)malloc(n_chunks);
+    uint8_t *h1_top   = (uint8_t *)malloc(n_chunks);
+    uint8_t *h2_top   = (uint8_t *)malloc(n_chunks);
+    uint8_t *k_cnt    = (uint8_t *)malloc(n_chunks);
+    uint8_t *dyadic_b = (uint8_t *)malloc(n_chunks * L + 16U);
+    if (!h1_lo || !h2_lo || !h1_top || !h2_top || !k_cnt || !dyadic_b) {
+      free(h1_lo); free(h2_lo); free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b);
+      return 0U;
+    }
+    uint8_t order[32];
+    (void)nbz_dyadic_byte_order(L, order);
+    size_t total_dyadic = 0U;
+
+    /* 4-chunk parallel SIMD SHA-256 hash + O(1) memoized collision lookup! */
+    const size_t active_words = (L + 4U) / 4U;
+    const uint32_t bit_len = (uint32_t)(L * 8U);
+    uint32_t W4[16][4];
+    uint32_t st16_4[8][4];
+    memset(W4, 0, sizeof(W4));
+    W4[15][0] = bit_len; W4[15][1] = bit_len; W4[15][2] = bit_len; W4[15][3] = bit_len;
+
+    size_t i = 0U;
+    for (; i + 4U <= n_chunks; i += 4U) {
+      uint8_t cpad[4][32];
+      for (size_t ln = 0U; ln < 4U; ++ln) {
+        memset(cpad[ln], 0, 32U);
+        memcpy(cpad[ln], src + (i + ln) * L, L);
+        cpad[ln][L] = 0x80U;
+        for (size_t w = 0U; w < active_words; ++w) W4[w][ln] = read_be32(cpad[ln] + 4U * w);
+      }
+      uint32_t h1_4[4], h2_4[4];
+      nbz_sha256_bf_inner16_x4(W4, st16_4, t1_bits, h1_4);
+      nbz_sha256_bf_finish60_x4(W4, st16_4, t2_bits, h2_4);
+      for (size_t ln = 0U; ln < 4U; ++ln) {
+        size_t ci = i + ln;
+        uint32_t h1 = h1_4[ln], h2 = h2_4[ln];
+        h1_lo[ci]  = (uint8_t)(h1 & 0xFFU);
+        h2_lo[ci]  = (uint8_t)(h2 & 0xFFU);
+        h1_top[ci] = (uint8_t)(h1 >> 8U);
+        h2_top[ci] = (uint8_t)(h2 >> 8U);
+        uint32_t comb = (h1 << t2_bits) | h2;
+        if (memo->single_bm[comb >> 3U] & (1U << (comb & 7U))) {
+          k_cnt[ci] = 0U;
+          continue;
+        }
+        const uint8_t *mc = src + ci * L;
+        uint32_t pt = 0U, mult = 1U;
+        for (size_t j = 0U; j < L; ++j) {
+          pt += (uint32_t)mc[j] * mult;
+          mult *= A;
+        }
+        uint32_t sl = (comb * 0x9E3779B1U) & memo->m_mask;
+        while (memo->m_keys[sl] != comb) sl = (sl + 1U) & memo->m_mask;
+        const uint32_t *qs = memo->m_qs + memo->m_offs[sl];
+        uint32_t cnt = (uint32_t)memo->m_cnts[sl];
+        uint32_t stack_q[64];
+        uint32_t *rem_q = (cnt <= 64U) ? stack_q : (uint32_t *)malloc((size_t)cnt * sizeof(uint32_t));
+        if (!rem_q) {
+          free(h1_lo); free(h2_lo); free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b);
+          return 0U;
+        }
+        uint32_t rq_n = 0U;
+        for (uint32_t idx = 0U; idx < cnt; ++idx) {
+          if (qs[idx] != pt) rem_q[rq_n++] = qs[idx];
+        }
+        size_t k = 0U;
+        while (rq_n > 0U && k < L) {
+          uint8_t pos = order[k];
+          uint8_t b   = mc[pos];
+          dyadic_b[total_dyadic++] = b;
+          k++;
+          uint32_t keep = 0U;
+          for (uint32_t j = 0U; j < rq_n; ++j) {
+            uint8_t cq[32];
+            nbz_sha256_bf_index_to_chunk(rem_q[j], A, L, sym, cq);
+            if (cq[pos] == b) rem_q[keep++] = rem_q[j];
+          }
+          rq_n = keep;
+        }
+        if (rem_q != stack_q) free(rem_q);
+        k_cnt[ci] = (uint8_t)k;
+      }
+    }
+    for (; i < n_chunks; ++i) {
+      const uint8_t *mc = src + i * L;
+      uint32_t W1[16], st1[8];
+      nbz_sha256_bf_pack_msg(mc, L, W1);
+      uint32_t h1 = nbz_sha256_bf_inner16(W1, st1, t1_bits);
+      uint32_t h2 = nbz_sha256_bf_finish60(W1, st1, t2_bits);
+      h1_lo[i]  = (uint8_t)(h1 & 0xFFU);
+      h2_lo[i]  = (uint8_t)(h2 & 0xFFU);
+      h1_top[i] = (uint8_t)(h1 >> 8U);
+      h2_top[i] = (uint8_t)(h2 >> 8U);
+      uint32_t comb = (h1 << t2_bits) | h2;
+      if (memo->single_bm[comb >> 3U] & (1U << (comb & 7U))) {
+        k_cnt[i] = 0U;
+        continue;
+      }
+      uint32_t pt = 0U, mult = 1U;
+      for (size_t j = 0U; j < L; ++j) {
+        pt += (uint32_t)mc[j] * mult;
+        mult *= A;
+      }
+      uint32_t sl = (comb * 0x9E3779B1U) & memo->m_mask;
+      while (memo->m_keys[sl] != comb) sl = (sl + 1U) & memo->m_mask;
+      const uint32_t *qs = memo->m_qs + memo->m_offs[sl];
+      uint32_t cnt = (uint32_t)memo->m_cnts[sl];
+      uint32_t stack_q[64];
+      uint32_t *rem_q = (cnt <= 64U) ? stack_q : (uint32_t *)malloc((size_t)cnt * sizeof(uint32_t));
+      if (!rem_q) {
+        free(h1_lo); free(h2_lo); free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b);
+        return 0U;
+      }
+      uint32_t rq_n = 0U;
+      for (uint32_t idx = 0U; idx < cnt; ++idx) {
+        if (qs[idx] != pt) rem_q[rq_n++] = qs[idx];
+      }
+      size_t k = 0U;
+      while (rq_n > 0U && k < L) {
+        uint8_t pos = order[k];
+        uint8_t b   = mc[pos];
+        dyadic_b[total_dyadic++] = b;
+        k++;
+        uint32_t keep = 0U;
+        for (uint32_t j = 0U; j < rq_n; ++j) {
+          uint8_t cq[32];
+          nbz_sha256_bf_index_to_chunk(rem_q[j], A, L, sym, cq);
+          if (cq[pos] == b) rem_q[keep++] = rem_q[j];
+        }
+        rq_n = keep;
+      }
+      if (rem_q != stack_q) free(rem_q);
+      k_cnt[i] = (uint8_t)k;
+    }
+
+    size_t op = 0U;
+    if (op + 6U + A + rem + 16U > out_cap) {
+      free(h1_lo); free(h2_lo); free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b);
+      return 0U;
+    }
+    out_buf[op++] = (uint8_t)A;
+    out_buf[op++] = (uint8_t)L;
+    if (t1_bits == t2_bits && t1_bits >= 8U && t1_bits <= 12U) {
+      out_buf[op++] = (uint8_t)t1_bits;
+    } else {
+      out_buf[op++] = (uint8_t)(0x80U | t1_bits);
+      out_buf[op++] = (uint8_t)t2_bits;
+    }
+    memcpy(out_buf + op, sym, A);
+    op += A;
+    if (rem > 0U) {
+      memcpy(out_buf + op, src + n_chunks * L, rem);
+      op += rem;
+    }
+    op += put_uvarint(out_buf + op, (uint64_t)total_dyadic);
+
+    size_t s1 = nbz_pack_subplane_ex(h1_lo, n_chunks, out_buf + op, out_cap - op, 1);
+    free(h1_lo);
+    if (s1 == 0U || op + s1 >= byte_limit) { free(h2_lo); free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b); return 0U; }
+    op += s1;
+
+    size_t s2 = nbz_pack_subplane_ex(h2_lo, n_chunks, out_buf + op, out_cap - op, 1);
+    free(h2_lo);
+    if (s2 == 0U || op + s2 >= byte_limit) { free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b); return 0U; }
+    op += s2;
+
+    if (t1_bits <= 12U && t2_bits <= 12U) {
+      if (t1_bits > 8U || t2_bits > 8U) {
+        for (size_t ci = 0U; ci < n_chunks; ++ci) h1_top[ci] = (uint8_t)((h1_top[ci] << 4U) | (h2_top[ci] & 0x0FU));
+        size_t st = nbz_pack_subplane_ex(h1_top, n_chunks, out_buf + op, out_cap - op, 1);
+        if (st == 0U || op + st >= byte_limit) { free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b); return 0U; }
+        op += st;
+      }
+    } else {
+      if (t1_bits > 8U) {
+        size_t st1 = nbz_pack_subplane_ex(h1_top, n_chunks, out_buf + op, out_cap - op, 1);
+        if (st1 == 0U || op + st1 >= byte_limit) { free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b); return 0U; }
+        op += st1;
+      }
+      if (t2_bits > 8U) {
+        size_t st2 = nbz_pack_subplane_ex(h2_top, n_chunks, out_buf + op, out_cap - op, 1);
+        if (st2 == 0U || op + st2 >= byte_limit) { free(h1_top); free(h2_top); free(k_cnt); free(dyadic_b); return 0U; }
+        op += st2;
+      }
+    }
+    free(h1_top);
+    free(h2_top);
+
+    size_t sk = nbz_pack_subplane_ex(k_cnt, n_chunks, out_buf + op, out_cap - op, 1);
+    free(k_cnt);
+    if (sk == 0U || op + sk > byte_limit) { free(dyadic_b); return 0U; }
+    op += sk;
+
+    if (total_dyadic > 0U) {
+      size_t sd = nbz_pack_subplane_ex(dyadic_b, total_dyadic, out_buf + op, out_cap - op, 1);
+      free(dyadic_b);
+      if (sd == 0U || op + sd >= byte_limit) return 0U;
+      op += sd;
+    } else {
+      free(dyadic_b);
+    }
+    return (op < byte_limit) ? op : 0U;
+  }
 
   uint32_t *p_true    = (uint32_t *)malloc(n_chunks * sizeof(uint32_t));
   uint32_t *chunk_uid = (uint32_t *)malloc(n_chunks * sizeof(uint32_t));
@@ -19706,18 +20272,18 @@ static size_t nbz_sha256_dyadic_bf_core_encode(const uint8_t *src, size_t len, u
 
   size_t sk = nbz_pack_subplane_ex(k_cnt, n_chunks, out_buf + op, out_cap - op, 1);
   free(k_cnt);
-  if (sk == 0U) { free(dyadic_b); return 0U; }
+  if (sk == 0U || op + sk > byte_limit) { free(dyadic_b); return 0U; }
   op += sk;
 
   if (total_dyadic > 0U) {
     size_t sd = nbz_pack_subplane_ex(dyadic_b, total_dyadic, out_buf + op, out_cap - op, 1);
     free(dyadic_b);
-    if (sd == 0U) return 0U;
+    if (sd == 0U || op + sd >= byte_limit) return 0U;
     op += sd;
   } else {
     free(dyadic_b);
   }
-  return op;
+  return (op < byte_limit) ? op : 0U;
 }
 
 typedef struct {
@@ -20179,19 +20745,25 @@ static int nbz_sha256_dyadic_bf_core_decode_safe(const uint8_t *in_buf, size_t i
   return 1;
 }
 
-/* Submode 0 (direct small-alphabet raw chunks) + Submode 1 (reversible Order-1 MTF + top-A clamp + escape plane) */
-static size_t nbz_sha256_dyadic_bf_encode(const uint8_t *in_buf, size_t in_len, int level, int ultra_mode,
-                                          uint8_t *out_buf, size_t out_cap) {
+/* Submode 0 (direct small-alphabet raw chunks), Submodes 1..3 (Order-2 MTF + clamp + escape), & Submode 4 (planar nibbles) */
+static size_t nbz_sha256_dyadic_bf_encode_lim(const uint8_t *in_buf, size_t in_len, int level, int ultra_mode,
+                                              uint8_t *out_buf, size_t out_cap, size_t target_best_len) {
   if (!in_buf || in_len < 32U || out_cap < 48U) return 0U;
   uint32_t budget = nbz_sha256_bf_effective_budget(level, ultra_mode);
-  size_t best_len = in_len;
+  if (g_opt_sha_bf_budget == 0U && in_len < (2U << 20U)) {
+    uint64_t scaled = (uint64_t)in_len * 4ULL;
+    uint32_t p2 = 65536U;
+    while (p2 < budget && (uint64_t)p2 < scaled) p2 <<= 1U;
+    if (p2 < budget) budget = p2;
+  }
+  size_t best_len = (target_best_len > 0U && target_best_len < in_len) ? target_best_len : in_len;
 
   /* 1. Try Submode 0: direct raw-alphabet chunks when block uses <= 16 distinct byte values */
-  {
+  if (best_len > 8U) {
     uint8_t *tmp0 = (uint8_t *)malloc(out_cap);
     if (tmp0) {
       tmp0[0] = 0U; /* Submode 0 */
-      size_t c0 = nbz_sha256_dyadic_bf_core_encode(in_buf, in_len, budget, tmp0 + 1U, out_cap - 1U);
+      size_t c0 = nbz_sha256_dyadic_bf_core_encode_lim(in_buf, in_len, budget, tmp0 + 1U, out_cap - 1U, best_len - 1U);
       if (c0 > 0U && (1U + c0) < best_len && (1U + c0) <= out_cap) {
         memcpy(out_buf, tmp0, 1U + c0);
         best_len = 1U + c0;
@@ -20200,14 +20772,15 @@ static size_t nbz_sha256_dyadic_bf_encode(const uint8_t *in_buf, size_t in_len, 
     }
   }
 
-  /* 2. Try Submode 1 (A=2 binary L=13..23) & Submode 2 (A=4 quaternary L=7..11) Order-1 Adaptive MTF */
-  if (best_len == in_len || g_opt_sha_bf || ultra_mode) {
+  /* 2. Try Submode 1 (A=2), Submode 2 (A=4), & Submode 3 (A=8) Order-2 Adaptive MTF */
+  if (best_len > 24U && (best_len == in_len || g_opt_sha_bf || ultra_mode)) {
     uint8_t (*mtf)[256] = (uint8_t (*)[256])malloc(256U * 256U);
     uint8_t *rks        = (uint8_t *)malloc(in_len);
     uint8_t *clamped    = (uint8_t *)malloc(in_len);
     uint8_t *esc        = (uint8_t *)malloc(in_len);
+    uint8_t *esc_pkt    = (uint8_t *)malloc(out_cap);
     uint8_t *tmp1       = (uint8_t *)malloc(out_cap);
-    if (mtf && rks && clamped && esc && tmp1) {
+    if (mtf && rks && clamped && esc && esc_pkt && tmp1) {
       for (int ctx = 0; ctx < 256; ++ctx) {
         for (int s = 0; s < 256; ++s) mtf[ctx][s] = (uint8_t)s;
       }
@@ -20242,29 +20815,32 @@ static size_t nbz_sha256_dyadic_bf_encode(const uint8_t *in_buf, size_t in_len, 
         size_t op = 0U;
         tmp1[op++] = (clim == 1U) ? 1U : ((clim == 3U) ? 2U : 3U);
         op += put_uvarint(tmp1 + op, (uint64_t)n_esc);
-        size_t cc = nbz_sha256_dyadic_bf_core_encode(clamped, in_len, budget, tmp1 + op, out_cap - op);
-        if (cc > 0U) {
+        size_t se = 0U;
+        if (n_esc > 0U) {
+          se = nbz_pack_subplane_ex(esc, n_esc, esc_pkt, out_cap, 1);
+          if (se == 0U || op + se + 12U >= best_len) continue;
+        } else if (op + 12U >= best_len) {
+          continue;
+        }
+        size_t rem_lim = best_len - op - se;
+        size_t cc = nbz_sha256_dyadic_bf_core_encode_lim(clamped, in_len, budget, tmp1 + op, out_cap - op, rem_lim);
+        if (cc > 0U && op + cc + se < best_len && op + cc + se <= out_cap) {
           op += cc;
-          int esc_ok = 1;
-          if (n_esc > 0U) {
-            size_t se = nbz_pack_subplane_ex(esc, n_esc, tmp1 + op, out_cap - op, 1);
-            if (se == 0U) esc_ok = 0;
-            else op += se;
+          if (se > 0U) {
+            memcpy(tmp1 + op, esc_pkt, se);
+            op += se;
           }
-          if (esc_ok && op < best_len && op <= out_cap) {
-            memcpy(out_buf, tmp1, op);
-            best_len = op;
-          }
+          memcpy(out_buf, tmp1, op);
+          best_len = op;
         }
       }
     }
-    free(mtf); free(rks); free(clamped); free(esc); free(tmp1);
+    free(mtf); free(rks); free(clamped); free(esc); free(esc_pkt); free(tmp1);
   }
 
-  /* 3. Try Submode 4: Zero-escape Base-16 nibble decomposition (A <= 16, 2 * in_len nibbles)
-   *    Works on ANY arbitrary 256-value byte block with 0 escape bytes at the ~86.5..88.25% unique
-   *    truncated-SHA256 hash operating point + dyadic byte disambiguation + Context rANS subplanes! */
-  if ((best_len == in_len || g_opt_sha_bf || g_opt_round_robin || ultra_mode) &&
+  /* 3. Try Submode 4: Zero-escape Base-16 nibble decomposition (A <= 16, 2 * in_len nibbles) */
+  if (best_len > 16U &&
+      (best_len == in_len || g_opt_sha_bf || g_opt_round_robin || ultra_mode) &&
       budget >= 256U && in_len <= (8U << 20U)) {
     size_t nib_len = in_len * 2U;
     uint8_t *nibs = (uint8_t *)malloc(nib_len);
@@ -20276,7 +20852,7 @@ static size_t nbz_sha256_dyadic_bf_encode(const uint8_t *in_buf, size_t in_len, 
         nibs[in_len + i] = (uint8_t)(b & 0x0FU);
       }
       tmp4[0] = 4U; /* Submode 4: Planar zero-escape Base-16 nibble decomposition */
-      size_t c4 = nbz_sha256_dyadic_bf_core_encode(nibs, nib_len, budget, tmp4 + 1U, out_cap - 1U);
+      size_t c4 = nbz_sha256_dyadic_bf_core_encode_lim(nibs, nib_len, budget, tmp4 + 1U, out_cap - 1U, best_len - 1U);
       if (c4 > 0U && (1U + c4) < best_len && (1U + c4) <= out_cap) {
         memcpy(out_buf, tmp4, 1U + c4);
         best_len = 1U + c4;
@@ -20286,7 +20862,13 @@ static size_t nbz_sha256_dyadic_bf_encode(const uint8_t *in_buf, size_t in_len, 
     free(tmp4);
   }
 
-  return (best_len < in_len) ? best_len : 0U;
+  size_t orig_cap = (target_best_len > 0U && target_best_len < in_len) ? target_best_len : in_len;
+  return (best_len < orig_cap) ? best_len : 0U;
+}
+
+static size_t nbz_sha256_dyadic_bf_encode(const uint8_t *in_buf, size_t in_len, int level, int ultra_mode,
+                                          uint8_t *out_buf, size_t out_cap) {
+  return nbz_sha256_dyadic_bf_encode_lim(in_buf, in_len, level, ultra_mode, out_buf, out_cap, in_len);
 }
 
 static int nbz_sha256_dyadic_bf_decode_safe(const uint8_t *in_buf, size_t in_len,
@@ -20821,6 +21403,189 @@ static int nbz_is_true_white_noise(const uint8_t *buf, size_t len,
 }
 
 static int nbz_verify_any_tar_hdr(const uint8_t hdr[512]);
+static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len,
+                                            int level, int ultra_mode,
+                                            int allow_subblock_split,
+                                            uint8_t *win_codec_out,
+                                            size_t *out_len);
+
+/* Dynamic spare-core token pool: whenever active block count drops below `batch_workers`
+ * (batch tail stragglers or < N-block inputs), freed cores join heavy blocks for parallel
+ * BWT + Context Mixer overlap and parallel 3-Regime / 64K-256K Subblock-Split encoding! */
+static volatile int g_spare_core_tokens = 0;
+
+static uint32_t nbz_claim_spare_cores(uint32_t want) {
+  uint32_t got = 0U;
+  while (got < want) {
+    int cur = nbz_atomic_load_int(&g_spare_core_tokens);
+    if (cur <= 0) break;
+    if (nbz_atomic_cas_int(&g_spare_core_tokens, cur, cur - 1)) got++;
+  }
+  return got;
+}
+
+static void nbz_release_spare_cores(uint32_t n) {
+  for (uint32_t i = 0U; i < n; ++i) {
+    int cur = nbz_atomic_load_int(&g_spare_core_tokens);
+    while (!nbz_atomic_cas_int(&g_spare_core_tokens, cur, cur + 1)) {
+      cur = nbz_atomic_load_int(&g_spare_core_tokens);
+    }
+  }
+}
+
+typedef struct {
+  const uint8_t *in_buf;
+  size_t         in_len;
+  uint32_t       cm_bits;
+  uint8_t        exe_filt;
+  int            do_raw_also;
+  uint8_t       *pkt_a;
+  size_t         len_a;
+  uint8_t       *pkt_b;
+  size_t         len_b;
+} nbz_cm_async_job_t;
+
+static void *nbz_cm_async_worker_fn(void *arg) {
+  nbz_cm_async_job_t *j = (nbz_cm_async_job_t *)arg;
+  size_t cap = j->in_len + 512U;
+  j->pkt_a = (uint8_t *)malloc(cap);
+  if (j->pkt_a) {
+    j->pkt_a[0] = (uint8_t)NBZ_CODEC_BIGHASH_CM;
+    j->len_a = nbz_bighash_cm_encode(j->in_buf, j->in_len, j->cm_bits, j->exe_filt, j->pkt_a + 1U, cap - 1U);
+  }
+  if (j->do_raw_also) {
+    j->pkt_b = (uint8_t *)malloc(cap);
+    if (j->pkt_b) {
+      j->pkt_b[0] = (uint8_t)NBZ_CODEC_BIGHASH_CM;
+      j->len_b = nbz_bighash_cm_encode(j->in_buf, j->in_len, j->cm_bits, 0U, j->pkt_b + 1U, cap - 1U);
+    }
+  }
+  return NULL;
+}
+
+typedef struct {
+  const uint8_t   *in_buf;
+  const size_t    *offs;
+  const size_t    *lens;
+  const uint8_t   *kinds;
+  const uint32_t  *order;
+  size_t           n_subs;
+  volatile size_t  next_idx;
+  int              level;
+  int              ultra_mode;
+  uint8_t        **out_pkts;
+  size_t          *out_clens;
+} nbz_subblk_par_pool_t;
+
+static void *nbz_subblk_par_worker_fn(void *arg) {
+  nbz_subblk_par_pool_t *p = (nbz_subblk_par_pool_t *)arg;
+  for (;;) {
+    size_t k = nbz_atomic_fetch_add_sz(&p->next_idx, 1U);
+    if (k >= p->n_subs) break;
+    size_t s    = p->order ? (size_t)p->order[k] : k;
+    size_t off  = p->offs[s];
+    size_t slen = p->lens[s];
+    int sub_lvl = (p->kinds && p->kinds[s] == 2U) ? 4 : p->level;
+    int sub_ult = (p->kinds && p->kinds[s] == 2U) ? 0 : p->ultra_mode;
+    size_t sc_len = 0U;
+    p->out_pkts[s] = nbz_single_round_encode_any(p->in_buf + off, slen, sub_lvl, sub_ult, 0, NULL, &sc_len);
+    p->out_clens[s] = sc_len;
+  }
+  return NULL;
+}
+
+static uint8_t *nbz_encode_subblocks_parallel(const uint8_t *in_buf, size_t in_len,
+                                              const size_t *offs, const size_t *lens,
+                                              const uint8_t *kinds, size_t n_subs,
+                                              int level, int ultra_mode,
+                                              size_t *out_sop, int *out_any_shrank) {
+  *out_sop = 0U;
+  *out_any_shrank = 0;
+  uint8_t **pkts = (uint8_t **)calloc(n_subs, sizeof(uint8_t *));
+  size_t   *clens = (size_t *)calloc(n_subs, sizeof(size_t));
+  uint32_t *ord   = (uint32_t *)malloc(n_subs * sizeof(uint32_t));
+  size_t sp_cap = 32U + in_len + n_subs * 16U;
+  uint8_t *sp_buf = (uint8_t *)malloc(sp_cap);
+  if (!pkts || !clens || !ord || !sp_buf) {
+    free(pkts); free(clens); free(ord); free(sp_buf);
+    return NULL;
+  }
+  for (size_t i = 0U; i < n_subs; ++i) ord[i] = (uint32_t)i;
+  /* LPT sub-block dispatch: start largest compressible sub-blocks first! */
+  if (n_subs <= 64U) {
+    for (size_t i = 1U; i < n_subs; ++i) {
+      uint32_t v = ord[i];
+      size_t vw = (kinds && kinds[v] == 2U) ? (lens[v] >> 2U) : lens[v];
+      size_t j = i;
+      while (j > 0U) {
+        uint32_t pv = ord[j - 1U];
+        size_t pw = (kinds && kinds[pv] == 2U) ? (lens[pv] >> 2U) : lens[pv];
+        if (pw >= vw) break;
+        ord[j] = pv;
+        j--;
+      }
+      ord[j] = v;
+    }
+  }
+  nbz_subblk_par_pool_t pool;
+  pool.in_buf     = in_buf;
+  pool.offs       = offs;
+  pool.lens       = lens;
+  pool.kinds      = kinds;
+  pool.order      = ord;
+  pool.n_subs     = n_subs;
+  pool.next_idx   = 0U;
+  pool.level      = level;
+  pool.ultra_mode = ultra_mode;
+  pool.out_pkts   = pkts;
+  pool.out_clens  = clens;
+
+  uint32_t max_want = (n_subs > 1U) ? (uint32_t)((n_subs - 1U <= 15U) ? (n_subs - 1U) : 15U) : 0U;
+  uint32_t extra = (max_want > 0U && in_len >= 65536U) ? nbz_claim_spare_cores(max_want) : 0U;
+  pthread_t tids[15];
+  uint32_t spawned = 0U;
+  for (uint32_t t = 0U; t < extra; ++t) {
+    if (nbz_worker_pthread_create(&tids[spawned], nbz_subblk_par_worker_fn, &pool) == 0) {
+      spawned++;
+    }
+  }
+  if (spawned < extra) {
+    nbz_release_spare_cores(extra - spawned);
+    extra = spawned;
+  }
+  (void)nbz_subblk_par_worker_fn(&pool);
+  for (uint32_t t = 0U; t < spawned; ++t) {
+    (void)pthread_join(tids[t], NULL);
+  }
+  if (extra > 0U) nbz_release_spare_cores(extra);
+
+  size_t sop = 0U;
+  int any_shrank = 0;
+  sp_buf[sop++] = (uint8_t)NBZ_CODEC_SUBBLOCK_SPLIT;
+  sp_buf[sop++] = 0U;
+  sop += put_uvarint(sp_buf + sop, (uint64_t)n_subs);
+  for (size_t s = 0U; s < n_subs; ++s) {
+    size_t off = offs[s], slen = lens[s], sc_len = clens[s];
+    uint8_t *sc = pkts[s];
+    sop += put_uvarint(sp_buf + sop, (uint64_t)slen);
+    if (sc && sc_len + 3U < slen) {
+      sp_buf[sop++] = 1U;
+      sop += put_uvarint(sp_buf + sop, (uint64_t)sc_len);
+      memcpy(sp_buf + sop, sc, sc_len);
+      sop += sc_len;
+      any_shrank = 1;
+    } else {
+      sp_buf[sop++] = 0U;
+      memcpy(sp_buf + sop, in_buf + off, slen);
+      sop += slen;
+    }
+    free(sc);
+  }
+  free(pkts); free(clens); free(ord);
+  *out_sop = sop;
+  *out_any_shrank = any_shrank;
+  return sp_buf;
+}
 
 static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len,
                                             int level, int ultra_mode,
@@ -20835,18 +21600,6 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
   size_t best_cap = 0U;
   uint8_t best_codec = 0xFFU;
   uint8_t *best_pkt = NULL;
-
-  if ((g_opt_sha_bf || g_opt_round_robin) && in_len >= 32U && (!allow_subblock_split || in_len <= (4U * 1024U * 1024U))) {
-    size_t bf_cap = in_len + 256U;
-    uint8_t *bf_pkt = (uint8_t *)malloc(bf_cap);
-    if (bf_pkt) {
-      bf_pkt[0] = (uint8_t)NBZ_CODEC_SHA256_DYADIC_BF;
-      size_t bf_l = nbz_sha256_dyadic_bf_encode(in_buf, in_len, level, ultra_mode, bf_pkt + 1U, bf_cap - 1U);
-      /* Seed best_pkt and CONTINUE racing all 15 other codecs in true round-robin! */
-      nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, bf_pkt, 1U + bf_l, bf_l);
-      free(bf_pkt);
-    }
-  }
 
   /* Rank lookahead sequences ONCE per block/sub-block (saves 3x redundant probing!) */
   uint8_t  ranked_seqs[5];
@@ -20874,6 +21627,10 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
   if (!allow_subblock_split || in_len <= (4U * 1024U * 1024U)) {
     uint8_t exe_filt = 0U;
     size_t lb0_raw = 0U;
+    int cm_async_spawned = 0;
+    pthread_t cm_async_tid;
+    nbz_cm_async_job_t cm_async_job;
+    memset(&cm_async_job, 0, sizeof(cm_async_job));
     int is_wn_fast = (!g_opt_sha_bf && !g_opt_round_robin &&
                       (!ultra_mode && level < 9 ? 1 : (in_len >= 262144U)) &&
                       nbz_is_true_white_noise(in_buf, in_len, best_seq_cost, ranked_id_cost)) ? 1 : 0;
@@ -21034,20 +21791,69 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
 
         /* Clustered Order-1 / Big-Hash Order-2 Context rANS + 64-bit Order-8 LZP */
         if (in_len >= 256U && (ultra_mode || level >= 4)) {
-          cand[0] = (uint8_t)NBZ_CODEC_BIGHASH_CTX;
-          size_t lctx = nbz_bighash_ctx_lzp_encode(in_buf, in_len, ultra_mode ? 9 : level, cand + 1U, cap - 1U);
-          nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + lctx, lctx);
+          int skip_ctx_fast = 0;
+          if (!ultra_mode && !g_opt_round_robin && level <= 6 && in_len >= 524288U) {
+            if ((uint64_t)best_len * 100ULL < (uint64_t)in_len * 8ULL) {
+              skip_ctx_fast = 1;
+            } else if ((uint64_t)best_len * 100ULL >= (uint64_t)in_len * 58ULL) {
+              size_t st_c = (in_len - 512U) / 63U, inc_c = 0U;
+              for (size_t wi = 0U; wi < 64U; ++wi) {
+                if (!nbz_is_512b_window_compressible(in_buf + wi * st_c, 512U)) inc_c++;
+              }
+              if (inc_c >= 42U) skip_ctx_fast = 1;
+            }
+          }
+          if (!skip_ctx_fast) {
+            cand[0] = (uint8_t)NBZ_CODEC_BIGHASH_CTX;
+            size_t lctx = nbz_bighash_ctx_lzp_encode(in_buf, in_len, ultra_mode ? 9 : level, cand + 1U, cap - 1U);
+            nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + lctx, lctx);
+          }
         }
 
         /* 4 MiB BWT + MTF + Bijective RUNA/RUNB + Big-Hash Context rANS:
          * run unconditionally in Ultra / -8..-9, AND at default -6..-7 whenever LZ/Context proved the
          * block is compressible text/source/structured data (< 55% ratio), yielding 12..20% smaller
          * output on unpacked .tar.gz / Sources.gz / source packages with 0 ms cost on media/noise! */
-        if (in_len >= 32768U &&
-            (ultra_mode || level >= 8 ||
-             (level == 7 && (uint64_t)best_len * 100ULL < (uint64_t)in_len * 55ULL) ||
-             (level == 6 && (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 18ULL &&
-              (uint64_t)best_len * 100ULL < (uint64_t)in_len * 44ULL))) {
+        int want_bwt = (in_len >= 32768U &&
+                        (ultra_mode || level >= 8 ||
+                         (level == 7 && (uint64_t)best_len * 100ULL < (uint64_t)in_len * 55ULL) ||
+                         (level == 6 && (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 18ULL &&
+                          (uint64_t)best_len * 100ULL < (uint64_t)in_len * 44ULL))) ? 1 : 0;
+
+        /* If spare CPU cores are available and both BWT and Context Mixer will run on this block/sub-block,
+         * launch Context Mixer concurrently on a spare core while this thread executes BWT + Rainbow! */
+        if (want_bwt && in_len >= 65536U &&
+            (ultra_mode || level >= 8 || g_opt_hash_bits >= 16U)) {
+          int pre_skip_cm = 0;
+          if (!g_opt_sha_bf && !g_opt_round_robin && g_opt_hash_bits == 0U && in_len >= 524288U &&
+              (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 94ULL) {
+            size_t nw_m = 64U, st_m = (in_len - 512U) / (nw_m - 1U), inc_m = 0U;
+            for (size_t wi = 0U; wi < nw_m; ++wi) {
+              if (!nbz_is_512b_window_compressible(in_buf + wi * st_m, 512U)) inc_m++;
+            }
+            if (inc_m >= 48U) pre_skip_cm = 1;
+          }
+          if (!pre_skip_cm && nbz_claim_spare_cores(1U) == 1U) {
+            uint32_t a_bits = (g_opt_hash_bits >= 16U) ? g_opt_hash_bits
+                            : ((in_len <= 262144U) ? 20U
+                            : ((in_len <= 524288U) ? 21U
+                            : ((in_len <= 1048576U) ? ((ultra_mode || level >= 9) ? 23U : 22U)
+                            : (ultra_mode ? 25U : ((level >= 9) ? 24U : 22U)))));
+            if (sizeof(size_t) < 8U && g_opt_hash_bits == 0U && a_bits > 23U) a_bits = 23U;
+            cm_async_job.in_buf      = in_buf;
+            cm_async_job.in_len      = in_len;
+            cm_async_job.cm_bits     = a_bits;
+            cm_async_job.exe_filt    = exe_filt;
+            cm_async_job.do_raw_also = (exe_filt != 0U && allow_subblock_split && level >= 9) ? 1 : 0;
+            if (nbz_worker_pthread_create(&cm_async_tid, nbz_cm_async_worker_fn, &cm_async_job) == 0) {
+              cm_async_spawned = 1;
+            } else {
+              nbz_release_spare_cores(1U);
+            }
+          }
+        }
+
+        if (want_bwt) {
           cand[0] = (uint8_t)NBZ_CODEC_BWT_LARGE_CTX;
           size_t lbwt = nbz_bwt512k_ctx_compress(in_buf, in_len, cand + 1U, cap - 1U);
           nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + lbwt, lbwt);
@@ -21070,32 +21876,38 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
      * the compressible windows while copying the white-noise spans raw in milliseconds)! */
     if (try_rainbow_codecs && !g_opt_sha_bf && !g_opt_round_robin && allow_subblock_split &&
         ((!ultra_mode && level <= 8 && in_len >= 131072U) || in_len >= 262144U)) {
-      size_t nw_chk = 96U;
-      size_t step_w = (in_len - 1024U) / (nw_chk - 1U);
+      size_t nw_chk = 128U;
+      size_t step_w = (in_len - 512U) / (nw_chk - 1U);
       uint32_t incomp_w = 0U;
       uint8_t *wn_samp = (uint8_t *)malloc(32768U);
       size_t wn_fill = 0U;
       for (size_t wi = 0U; wi < nw_chk; ++wi) {
         const uint8_t *wp = in_buf + wi * step_w;
-        if (!nbz_is_512b_window_compressible(wp, 512U) &&
-            !nbz_is_512b_window_compressible(wp + 512U, 512U)) {
+        if (!nbz_is_512b_window_compressible(wp, 512U)) {
           incomp_w++;
-          if (wn_samp && wn_fill + 1024U <= 32768U) {
-            memcpy(wn_samp + wn_fill, wp, 1024U);
-            wn_fill += 1024U;
+          if (wn_samp && wn_fill + 512U <= 32768U) {
+            memcpy(wn_samp + wn_fill, wp, 512U);
+            wn_fill += 512U;
           }
         }
       }
-      uint32_t min_inc = (ultra_mode || level >= 8) ? 84U : 20U;
+      uint32_t min_inc = (ultra_mode || level >= 8) ? 112U : 36U;
       int is_mixed_wn = (incomp_w >= min_inc && wn_samp && wn_fill >= 16384U &&
                          nbz_is_true_white_noise(wn_samp, wn_fill, 0ULL, 0ULL));
       free(wn_samp);
       if (is_mixed_wn) {
+        if (cm_async_spawned) {
+          (void)pthread_join(cm_async_tid, NULL);
+          nbz_release_spare_cores(1U);
+          free(cm_async_job.pkt_a); cm_async_job.pkt_a = NULL;
+          free(cm_async_job.pkt_b); cm_async_job.pkt_b = NULL;
+          cm_async_spawned = 0;
+        }
         goto try_subblock_split;
       }
     }
     if (try_rainbow_codecs) {
-      if (in_len >= 524288U && in_len <= (4U << 20U) &&
+      if (in_len >= 131072U && in_len <= (4U << 20U) &&
           (in_len & 3U) == 0U && nbz_gpu_is_enabled_for_op()) {
         uint8_t sel_seqs[8];
         uint32_t n_sel = 0U;
@@ -21326,40 +22138,56 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
         /* 11-Model Big-Hash Context Mixer + Match Model:
          * Enabled at -8, -9, --ultra, and --hash-bits >= 16, with cm_bits sized proportionally to `in_len`
          * (fixing the -8 dead-code gate AND preserving 22..25-bit tables in Round >= 2 & 0x80 Subblock-Split!) */
-        int skip_cm_on_heavy_wn = 0;
-        if (!g_opt_sha_bf && !g_opt_round_robin && g_opt_hash_bits == 0U && in_len >= 524288U &&
-            (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 94ULL) {
-          size_t nw_m = 64U, st_m = (in_len - 512U) / (nw_m - 1U), inc_m = 0U;
-          for (size_t wi = 0U; wi < nw_m; ++wi) {
-            if (!nbz_is_512b_window_compressible(in_buf + wi * st_m, 512U)) inc_m++;
+        if (cm_async_spawned) {
+          (void)pthread_join(cm_async_tid, NULL);
+          nbz_release_spare_cores(1U);
+          cm_async_spawned = 0;
+          if (cm_async_job.pkt_a) {
+            nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec,
+                                 cm_async_job.pkt_a, 1U + cm_async_job.len_a, cm_async_job.len_a);
+            free(cm_async_job.pkt_a); cm_async_job.pkt_a = NULL;
           }
-          if (inc_m >= 48U) skip_cm_on_heavy_wn = 1;
-        }
-        if (!skip_cm_on_heavy_wn && in_len >= 256U &&
-            (g_opt_hash_bits >= 16U || ultra_mode || level >= 8)) {
-          uint32_t cm_bits;
-          if (g_opt_hash_bits >= 16U) {
-            cm_bits = g_opt_hash_bits;
-          } else if (in_len <= 65536U) {
-            cm_bits = 19U;
-          } else if (in_len <= 262144U) {
-            cm_bits = 20U;
-          } else if (in_len <= 524288U) {
-            cm_bits = 21U;
-          } else if (in_len <= 1048576U) {
-            cm_bits = (ultra_mode || level >= 9) ? 23U : 22U;
-          } else {
-            cm_bits = ultra_mode ? 25U : ((level >= 9) ? 24U : 22U);
+          if (cm_async_job.pkt_b) {
+            nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec,
+                                 cm_async_job.pkt_b, 1U + cm_async_job.len_b, cm_async_job.len_b);
+            free(cm_async_job.pkt_b); cm_async_job.pkt_b = NULL;
           }
-          if (sizeof(size_t) < 8U && g_opt_hash_bits == 0U && cm_bits > 23U) {
-            cm_bits = 23U;
+        } else {
+          int skip_cm_on_heavy_wn = 0;
+          if (!g_opt_sha_bf && !g_opt_round_robin && g_opt_hash_bits == 0U && in_len >= 524288U &&
+              (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 94ULL) {
+            size_t nw_m = 64U, st_m = (in_len - 512U) / (nw_m - 1U), inc_m = 0U;
+            for (size_t wi = 0U; wi < nw_m; ++wi) {
+              if (!nbz_is_512b_window_compressible(in_buf + wi * st_m, 512U)) inc_m++;
+            }
+            if (inc_m >= 48U) skip_cm_on_heavy_wn = 1;
           }
-          cand[0] = (uint8_t)NBZ_CODEC_BIGHASH_CM;
-          size_t lcm = nbz_bighash_cm_encode(in_buf, in_len, cm_bits, exe_filt, cand + 1U, cap - 1U);
-          nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + lcm, lcm);
-          if (exe_filt != 0U && allow_subblock_split && level >= 9) {
-            size_t lcm0 = nbz_bighash_cm_encode(in_buf, in_len, cm_bits, 0U, cand + 1U, cap - 1U);
-            nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + lcm0, lcm0);
+          if (!skip_cm_on_heavy_wn && in_len >= 256U &&
+              (g_opt_hash_bits >= 16U || ultra_mode || level >= 8)) {
+            uint32_t cm_bits;
+            if (g_opt_hash_bits >= 16U) {
+              cm_bits = g_opt_hash_bits;
+            } else if (in_len <= 65536U) {
+              cm_bits = 19U;
+            } else if (in_len <= 262144U) {
+              cm_bits = 20U;
+            } else if (in_len <= 524288U) {
+              cm_bits = 21U;
+            } else if (in_len <= 1048576U) {
+              cm_bits = (ultra_mode || level >= 9) ? 23U : 22U;
+            } else {
+              cm_bits = ultra_mode ? 25U : ((level >= 9) ? 24U : 22U);
+            }
+            if (sizeof(size_t) < 8U && g_opt_hash_bits == 0U && cm_bits > 23U) {
+              cm_bits = 23U;
+            }
+            cand[0] = (uint8_t)NBZ_CODEC_BIGHASH_CM;
+            size_t lcm = nbz_bighash_cm_encode(in_buf, in_len, cm_bits, exe_filt, cand + 1U, cap - 1U);
+            nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + lcm, lcm);
+            if (exe_filt != 0U && allow_subblock_split && level >= 9) {
+              size_t lcm0 = nbz_bighash_cm_encode(in_buf, in_len, cm_bits, 0U, cand + 1U, cap - 1U);
+              nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + lcm0, lcm0);
+            }
           }
         }
 
@@ -21389,13 +22217,32 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
           nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + l7, l7);
         }
 
-        if (!g_opt_sha_bf && allow_subblock_split && in_len >= 64U && (ultra_mode || level >= 9) &&
-            (try_rainbow_codecs || is_small_top)) {
+        if (!g_opt_sha_bf && !g_opt_round_robin && allow_subblock_split && in_len >= 64U &&
+            (ultra_mode || level >= 9) && (try_rainbow_codecs || is_small_top)) {
           cand[0] = (uint8_t)NBZ_CODEC_SHA256_DYADIC_BF;
-          size_t lbf = nbz_sha256_dyadic_bf_encode(in_buf, in_len, level, ultra_mode, cand + 1U, cap - 1U);
+          size_t lbf = (best_len > 1U)
+            ? nbz_sha256_dyadic_bf_encode_lim(in_buf, in_len, level, ultra_mode, cand + 1U, cap - 1U, best_len - 1U)
+            : 0U;
           nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, cand, 1U + lbf, lbf);
         }
         free(cand);
+      }
+    }
+
+    /* Explicit `--sha-bf` and `--round-robin` tournament evaluation (run at EVERY level 1..9/ultra after
+     * fast LZ/CTX/BWT/CM have bounded `best_len`, skipping redundant 64-way recursive sub-block splits
+     * unless `--round-robin` is enabled or the sub-block stayed > 40% uncompressed): */
+    if ((g_opt_sha_bf || g_opt_round_robin) && in_len >= 32U && best_len > 8U &&
+        (allow_subblock_split || g_opt_round_robin ||
+         (in_len >= 65536U && (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 40ULL))) {
+      size_t bf_cap = in_len + 256U;
+      uint8_t *bf_pkt = (uint8_t *)malloc(bf_cap);
+      if (bf_pkt) {
+        bf_pkt[0] = (uint8_t)NBZ_CODEC_SHA256_DYADIC_BF;
+        size_t bf_l = nbz_sha256_dyadic_bf_encode_lim(in_buf, in_len, level, ultra_mode,
+                                                      bf_pkt + 1U, bf_cap - 1U, best_len - 1U);
+        nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, bf_pkt, 1U + bf_l, bf_l);
+        free(bf_pkt);
       }
     }
   } else {
@@ -21416,7 +22263,9 @@ try_subblock_split:
    * 1) Fast 512B window classifier isolates compressible TAR headers/capsules/trailers from raw incompressible
    *    payloads and concatenates all compressible spans into ONE shared-LZ77 meta-block (0x80 flag).
    * 2) Falls back to coarse heterogeneous sub-block split when the whole block is compressible (e.g. text+struct). */
-  if (allow_subblock_split && in_len >= 1024U) {
+  if (allow_subblock_split && in_len >= 1024U &&
+      (ultra_mode || g_opt_round_robin || level >= 7 ||
+       (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 12ULL)) {
     /* Align 512B windows to any embedded USTAR header phase (handles non-512B Gear-cut multi-block slices!) */
     size_t phase = 0U;
     for (size_t p = 257U; p + 255U <= in_len; ++p) {
@@ -21500,9 +22349,14 @@ try_subblock_split:
                 }
               }
               size_t cat_clen = 0U;
-              int cat_lvl = (!g_opt_round_robin &&
-                             (uint64_t)tot_comp * 100ULL >= (uint64_t)in_len * 92ULL && tot_comp > 262144U && level > 6)
-                              ? 6 : level;
+              int cat_lvl = level;
+              if (!g_opt_round_robin && !ultra_mode) {
+                if ((uint64_t)tot_comp * 100ULL >= (uint64_t)in_len * 92ULL && tot_comp > 262144U && cat_lvl > 6) {
+                  cat_lvl = 6;
+                } else if (cat_lvl == 6 && n_segs >= 64U && tot_comp > 524288U) {
+                  cat_lvl = 5;
+                }
+              }
               int cat_ult = (cat_lvl < level) ? 0 : ultra_mode;
               uint8_t *cat_pkt = nbz_single_round_encode_any(comp_cat, tot_comp, cat_lvl, cat_ult, 0, NULL, &cat_clen);
               free(comp_cat);
@@ -21617,35 +22471,11 @@ try_subblock_split:
             }
           }
           if (nr >= 2U && nr <= 32U) {
-            size_t sp_cap = 32U + in_len + nr * 16U;
-            uint8_t *sp_buf = (uint8_t *)malloc(sp_cap);
+            size_t sop = 0U;
+            int any_shrank = 0;
+            uint8_t *sp_buf = nbz_encode_subblocks_parallel(in_buf, in_len, r_offs, r_lens, r_kind, nr,
+                                                            level, ultra_mode, &sop, &any_shrank);
             if (sp_buf) {
-              size_t sop = 0U;
-              sp_buf[sop++] = (uint8_t)NBZ_CODEC_SUBBLOCK_SPLIT;
-              sp_buf[sop++] = 0U;
-              sop += put_uvarint(sp_buf + sop, (uint64_t)nr);
-              int any_shrank = 0;
-              for (size_t s = 0U; s < nr; ++s) {
-                size_t off  = r_offs[s];
-                size_t slen = r_lens[s];
-                size_t sc_len = 0U;
-                int sub_lvl = (r_kind[s] == 2U) ? 4 : level;
-                int sub_ult = (r_kind[s] == 2U) ? 0 : ultra_mode;
-                uint8_t *sc = nbz_single_round_encode_any(in_buf + off, slen, sub_lvl, sub_ult, 0, NULL, &sc_len);
-                sop += put_uvarint(sp_buf + sop, (uint64_t)slen);
-                if (sc && sc_len + 3U < slen) {
-                  sp_buf[sop++] = 1U;
-                  sop += put_uvarint(sp_buf + sop, (uint64_t)sc_len);
-                  memcpy(sp_buf + sop, sc, sc_len);
-                  sop += sc_len;
-                  any_shrank = 1;
-                } else {
-                  sp_buf[sop++] = 0U;
-                  memcpy(sp_buf + sop, in_buf + off, slen);
-                  sop += slen;
-                }
-                free(sc);
-              }
               if (any_shrank && sop < best_len) {
                 free(best_pkt);
                 best_pkt   = sp_buf;
@@ -21660,42 +22490,30 @@ try_subblock_split:
             const size_t sub_sz = (in_len > (4U * 1024U * 1024U)) ? 262144U : ((in_len >= 131072U) ? 65536U : 8192U);
             size_t n_subs = (in_len + sub_sz - 1U) / sub_sz;
             if (n_subs >= 2U && n_subs <= 2048U) {
-              size_t sp_cap = 24U + in_len + n_subs * 12U;
-              uint8_t *sp_buf = (uint8_t *)malloc(sp_cap);
-              if (sp_buf) {
-                size_t sop = 0U;
-                sp_buf[sop++] = (uint8_t)NBZ_CODEC_SUBBLOCK_SPLIT;
-                sp_buf[sop++] = 0U;
-                sop += put_uvarint(sp_buf + sop, (uint64_t)n_subs);
-                int any_shrank = 0;
+              size_t *u_offs = (size_t *)malloc(n_subs * sizeof(size_t));
+              size_t *u_lens = (size_t *)malloc(n_subs * sizeof(size_t));
+              if (u_offs && u_lens) {
                 for (size_t s = 0U; s < n_subs; ++s) {
-                  size_t off  = s * sub_sz;
-                  size_t slen = (in_len - off > sub_sz) ? sub_sz : (in_len - off);
-                  size_t sc_len = 0U;
-                  uint8_t *sc = nbz_single_round_encode_any(in_buf + off, slen, level, ultra_mode, 0, NULL, &sc_len);
-                  sop += put_uvarint(sp_buf + sop, (uint64_t)slen);
-                  if (sc && sc_len + 3U < slen) {
-                    sp_buf[sop++] = 1U;
-                    sop += put_uvarint(sp_buf + sop, (uint64_t)sc_len);
-                    memcpy(sp_buf + sop, sc, sc_len);
-                    sop += sc_len;
-                    any_shrank = 1;
-                  } else {
-                    sp_buf[sop++] = 0U;
-                    memcpy(sp_buf + sop, in_buf + off, slen);
-                    sop += slen;
+                  u_offs[s] = s * sub_sz;
+                  u_lens[s] = (in_len - u_offs[s] > sub_sz) ? sub_sz : (in_len - u_offs[s]);
+                }
+                size_t sop = 0U;
+                int any_shrank = 0;
+                uint8_t *sp_buf = nbz_encode_subblocks_parallel(in_buf, in_len, u_offs, u_lens, NULL, n_subs,
+                                                                level, ultra_mode, &sop, &any_shrank);
+                if (sp_buf) {
+                  if (any_shrank && sop < best_len) {
+                    free(best_pkt);
+                    best_pkt   = sp_buf;
+                    best_len   = sop;
+                    best_codec = (uint8_t)NBZ_CODEC_SUBBLOCK_SPLIT;
+                    sp_buf     = NULL;
                   }
-                  free(sc);
+                  free(sp_buf);
                 }
-                if (any_shrank && sop < best_len) {
-                  free(best_pkt);
-                  best_pkt   = sp_buf;
-                  best_len   = sop;
-                  best_codec = (uint8_t)NBZ_CODEC_SUBBLOCK_SPLIT;
-                  sp_buf     = NULL;
-                }
-                free(sp_buf);
               }
+              free(u_offs);
+              free(u_lens);
             }
           }
         }
@@ -21880,10 +22698,16 @@ static uint8_t *nbz_compress_block_multiround(const uint8_t *raw_buf, size_t raw
     if (fast_finish_flag && *fast_finish_flag && rounds >= 1U) break;
     size_t step_len = 0U;
     uint8_t step_codec = 0xFFU;
-    int r_lvl = (!g_opt_round_robin && rounds >= 1U && cur_len > 262144U &&
+    int r_lvl = level;
+    if (!g_opt_round_robin && rounds >= 1U) {
+      if (!ultra_mode && level <= 6) {
+        r_lvl = (level > 4) ? 4 : level;
+      } else if (cur_len > 262144U &&
                  (first_codec == (uint8_t)NBZ_CODEC_SUBBLOCK_SPLIT ||
-                  (first_codec == (uint8_t)NBZ_CODEC_BIGHASH_LZ && (uint64_t)cur_len * 100ULL > (uint64_t)raw_len * 55ULL)))
-                  ? ((level > 6) ? 6 : level) : level;
+                  (first_codec == (uint8_t)NBZ_CODEC_BIGHASH_LZ && (uint64_t)cur_len * 100ULL > (uint64_t)raw_len * 55ULL))) {
+        r_lvl = (level > 6) ? 6 : level;
+      }
+    }
     int r_ult = (r_lvl < level) ? 0 : ultra_mode;
     uint8_t *step_buf = nbz_single_round_encode_any(cur_buf, cur_len, r_lvl, r_ult,
                                                     (rounds == 0U) ? 1 : 0, &step_codec, &step_len);
@@ -21940,6 +22764,7 @@ static uint8_t *nbz_compress_block_multiround(const uint8_t *raw_buf, size_t raw
            step_codec == (uint8_t)NBZ_CODEC_ORDER1_RANS ||
            (step_codec == (uint8_t)NBZ_CODEC_BIGHASH_LZ &&
             ((uint64_t)cur_len * 100ULL > (uint64_t)raw_len * 75ULL ||
+             (level <= 6 && cur_len > 262144U) ||
              (r_filt != 18U && cur_len > 262144U))))))) {
       break;
     }
@@ -24494,20 +25319,25 @@ static void *nbz_cdc_dig_fallback_worker_fn(void *arg) {
 
 typedef struct {
   nbz_comp_blk_t   *blocks;
+  const uint32_t   *order;
   uint32_t          count;
   volatile uint32_t next_idx;
+  volatile int      remaining_blks;
+  int               donate_spare;
   int               level;
   int               ultra_mode;
   void            (*on_blk_done)(void *ctx, size_t blk_raw_len);
   void             *cb_ctx;
 } nbz_comp_batch_pool_t;
 
-static void *nbz_comp_batch_worker_fn(void *arg) {
-  nbz_comp_batch_pool_t *pool = (nbz_comp_batch_pool_t *)arg;
+static void nbz_comp_batch_worker_run(nbz_comp_batch_pool_t *pool, int can_donate_spare) {
+  int did_work = 0;
   for (;;) {
     if (g_abort_signal) break;
-    uint32_t idx = nbz_atomic_fetch_add_u32(&pool->next_idx, 1U);
-    if (idx >= pool->count) break;
+    uint32_t k = nbz_atomic_fetch_add_u32(&pool->next_idx, 1U);
+    if (k >= pool->count) break;
+    did_work = 1;
+    uint32_t idx = pool->order ? pool->order[k] : k;
     nbz_poll_hotkeys();
 
     nbz_comp_blk_t *blk = &pool->blocks[idx];
@@ -24529,10 +25359,24 @@ static void *nbz_comp_batch_worker_fn(void *arg) {
     /* Immediately release uncompressed input slice inside the worker as soon as block finishes! */
     free(blk->raw_slice); blk->raw_slice = NULL;
     free(blk->canon_buf); blk->canon_buf = NULL;
+    int cur_rem = nbz_atomic_load_int(&pool->remaining_blks);
+    while (cur_rem > 0 && !nbz_atomic_cas_int(&pool->remaining_blks, cur_rem, cur_rem - 1)) {
+      cur_rem = nbz_atomic_load_int(&pool->remaining_blks);
+    }
     if (pool->on_blk_done && blk->ok) {
       pool->on_blk_done(pool->cb_ctx, orig_raw_len);
     }
   }
+  /* If this worker had an active block slot and other workers are still encoding straggler blocks,
+   * donate this thread's freed CPU core to `g_spare_core_tokens` for intra-block BWT/CM/sub-block teaming! */
+  if (can_donate_spare && pool->donate_spare && did_work &&
+      nbz_atomic_load_int(&pool->remaining_blks) > 0) {
+    nbz_release_spare_cores(1U);
+  }
+}
+
+static void *nbz_comp_batch_worker_fn(void *arg) {
+  nbz_comp_batch_worker_run((nbz_comp_batch_pool_t *)arg, 1);
   return NULL;
 }
 
@@ -25160,6 +26004,11 @@ typedef struct {
   size_t             cur_bounds_cap;
   nbz_comp_blk_t    *batch;
   uint32_t           batch_count;
+  nbz_comp_blk_t    *inflight_batch;
+  uint32_t          *inflight_order;
+  uint32_t           inflight_count;
+  int                inflight_active;
+  nbz_comp_batch_pool_t inflight_pool;
   int                failed;
   /* Persistent multi-batch worker pool (0 per-batch pthread_create/join; prevents WSL2 libd3d12core TLS leaks!) */
   pthread_t         *p_workers;
@@ -25174,6 +26023,16 @@ typedef struct {
   void            *(*w_fn)(void *);
   void              *w_arg;
 } nbz_stream_encoder_t;
+
+static nbz_stream_encoder_t * volatile g_active_bg_enc = NULL;
+static int nbz_enc_wait_inflight(nbz_stream_encoder_t *enc);
+
+static void nbz_enc_wait_inflight_global(void) {
+  nbz_stream_encoder_t *bg = g_active_bg_enc;
+  if (bg && bg->inflight_active) {
+    (void)nbz_enc_wait_inflight(bg);
+  }
+}
 
 static void *nbz_enc_persistent_worker_loop(void *arg) {
   nbz_stream_encoder_t *enc = (nbz_stream_encoder_t *)arg;
@@ -25203,7 +26062,25 @@ static void *nbz_enc_persistent_worker_loop(void *arg) {
   return NULL;
 }
 
+static void nbz_enc_ensure_persistent_pool(nbz_stream_encoder_t *enc, uint32_t want_bg_workers) {
+  if (!enc || want_bg_workers == 0U || enc->p_sync_inited) return;
+  enc->p_workers = (pthread_t *)calloc(want_bg_workers, sizeof(pthread_t));
+  if (!enc->p_workers) return;
+  pthread_mutex_init(&enc->w_mtx, NULL);
+  pthread_cond_init(&enc->w_cv_go, NULL);
+  pthread_cond_init(&enc->w_cv_done, NULL);
+  enc->p_sync_inited = 1;
+  for (uint32_t t = 0U; t < want_bg_workers; ++t) {
+    if (nbz_worker_pthread_create(&enc->p_workers[enc->n_p_workers], nbz_enc_persistent_worker_loop, enc) == 0) {
+      enc->n_p_workers++;
+    }
+  }
+}
+
 static void nbz_enc_run_pool_phase(nbz_stream_encoder_t *enc, void *(*fn)(void *), void *arg) {
+  if (enc->batch_workers > 1U && !enc->p_sync_inited) {
+    nbz_enc_ensure_persistent_pool(enc, enc->batch_workers - 1U);
+  }
   if (enc->n_p_workers == 0U) {
     (void)fn(arg);
     return;
@@ -25319,7 +26196,12 @@ static int nbz_enc_init_ex(nbz_stream_encoder_t *enc, FILE *out_fp,
   }
 
   enc->batch = (nbz_comp_blk_t *)calloc(enc->batch_cap, sizeof(nbz_comp_blk_t));
-  if (!enc->batch) {
+  enc->inflight_batch = (!enc->measure_only && enc->batch_workers > 1U)
+                          ? (nbz_comp_blk_t *)calloc(enc->batch_cap, sizeof(nbz_comp_blk_t))
+                          : NULL;
+  enc->inflight_order = (uint32_t *)calloc(enc->batch_cap, sizeof(uint32_t));
+  if (!enc->batch || !enc->inflight_order) {
+    free(enc->batch); free(enc->inflight_batch); free(enc->inflight_order);
     nbz_cdc_index_free(&enc->cdc_idx);
     return 0;
   }
@@ -25329,7 +26211,7 @@ static int nbz_enc_init_ex(nbz_stream_encoder_t *enc, FILE *out_fp,
                              (ultra_mode ? NBZ_FLAG_ULTRA_MODE  : 0U) |
                              (no_meta    ? NBZ_FLAG_NO_METADATA : 0U));
 
-  if (enc->measure_only) {
+  if (enc->measure_only || !out_fp) {
     enc->is_seekable = 1;
   } else {
     off_t pos = ftello(out_fp);
@@ -25342,8 +26224,8 @@ static int nbz_enc_init_ex(nbz_stream_encoder_t *enc, FILE *out_fp,
   /* Write streaming NBZ3 header immediately (UINT64_MAX/0xFFFFFFFFU until finalized) */
   uint8_t ghdr[32];
   nbz_write_nbz3_hdr_buf(ghdr, enc->hdr_flags, level, UINT64_MAX, (uint32_t)block_size, 0xFFFFFFFFU);
-  if (!enc->measure_only && !fwrite_full(ghdr, 32U, out_fp)) {
-    free(enc->batch);
+  if (!enc->measure_only && out_fp && !fwrite_full(ghdr, 32U, out_fp)) {
+    free(enc->batch); free(enc->inflight_batch); free(enc->inflight_order);
     nbz_cdc_index_free(&enc->cdc_idx);
     return 0;
   }
@@ -25365,28 +26247,18 @@ static int nbz_enc_init_ex(nbz_stream_encoder_t *enc, FILE *out_fp,
     uint8_t mdig[32];
     nbz_sha256_buf(mframe, 8U + mlen, mdig);
     memcpy(mframe + 8U + mlen, mdig, 8U);
-    if (!enc->measure_only && !fwrite_full(mframe, 16U + mlen, out_fp)) {
-      free(enc->batch);
+    if (!enc->measure_only && out_fp && !fwrite_full(mframe, 16U + mlen, out_fp)) {
+      free(enc->batch); free(enc->inflight_batch); free(enc->inflight_order);
       nbz_cdc_index_free(&enc->cdc_idx);
       return 0;
     }
     enc->bytes_written += 16ULL + mlen;
   }
 
-  if (enc->batch_workers > 1U) {
-    uint32_t nbw = enc->batch_workers - 1U;
-    enc->p_workers = (pthread_t *)calloc(nbw, sizeof(pthread_t));
-    if (enc->p_workers) {
-      pthread_mutex_init(&enc->w_mtx, NULL);
-      pthread_cond_init(&enc->w_cv_go, NULL);
-      pthread_cond_init(&enc->w_cv_done, NULL);
-      enc->p_sync_inited = 1;
-      for (uint32_t t = 0U; t < nbw; ++t) {
-        if (nbz_worker_pthread_create(&enc->p_workers[enc->n_p_workers], nbz_enc_persistent_worker_loop, enc) == 0) {
-          enc->n_p_workers++;
-        }
-      }
-    }
+  /* Persistent worker threads are lazily spawned on the first multi-worker phase via
+   * `nbz_enc_ensure_persistent_pool`, avoiding thread creation overhead on 1-block trials! */
+  if (!enc->measure_only && enc->batch_workers > 1U) {
+    nbz_enc_ensure_persistent_pool(enc, enc->batch_workers - 1U);
   }
   return 1;
 }
@@ -25399,19 +26271,23 @@ static int nbz_enc_init(nbz_stream_encoder_t *enc, FILE *out_fp,
                          is_tar, 0U, no_meta, smeta, expected_total);
 }
 
+static void nbz_enc_free_blk_array(nbz_comp_blk_t *arr, uint32_t cnt) {
+  if (!arr) return;
+  for (uint32_t i = 0U; i < cnt; ++i) {
+    free(arr[i].raw_slice);   arr[i].raw_slice   = NULL;
+    free(arr[i].raw_bounds);  arr[i].raw_bounds  = NULL;
+    free(arr[i].pre_clens);   arr[i].pre_clens   = NULL;
+    free(arr[i].pre_digs);    arr[i].pre_digs    = NULL;
+    free(arr[i].canon_buf);   arr[i].canon_buf   = NULL;
+    free(arr[i].cdc_rcp_pkt); arr[i].cdc_rcp_pkt = NULL;
+    free(arr[i].comp_buf);    arr[i].comp_buf    = NULL;
+  }
+}
+
 static void nbz_enc_free_batch_items(nbz_stream_encoder_t *enc) {
   nbz_cdc_index_free(&enc->pending_cdc_cache);
   enc->pending_cdc_cached_blks = 0U;
-  if (!enc->batch) return;
-  for (uint32_t i = 0U; i < enc->batch_count; ++i) {
-    free(enc->batch[i].raw_slice);   enc->batch[i].raw_slice   = NULL;
-    free(enc->batch[i].raw_bounds);  enc->batch[i].raw_bounds  = NULL;
-    free(enc->batch[i].pre_clens);   enc->batch[i].pre_clens   = NULL;
-    free(enc->batch[i].pre_digs);    enc->batch[i].pre_digs    = NULL;
-    free(enc->batch[i].canon_buf);   enc->batch[i].canon_buf   = NULL;
-    free(enc->batch[i].cdc_rcp_pkt); enc->batch[i].cdc_rcp_pkt = NULL;
-    free(enc->batch[i].comp_buf);    enc->batch[i].comp_buf    = NULL;
-  }
+  nbz_enc_free_blk_array(enc->batch, enc->batch_count);
   enc->batch_count = 0U;
 }
 
@@ -25501,9 +26377,160 @@ static void nbz_on_worker_blk_done(void *ctx, size_t blk_raw_len) {
   }
 }
 
+static int nbz_enc_commit_compressed_blocks(nbz_stream_encoder_t *enc, nbz_comp_blk_t *blks, uint32_t cnt) {
+  for (uint32_t i = 0U; i < cnt; ++i) {
+    nbz_comp_blk_t *blk = &blks[i];
+    if (!blk->ok) {
+      enc->failed = 1;
+      nbz_enc_free_blk_array(blks, cnt);
+      return 0;
+    }
+    size_t enc_orig_len = (blk->blk_flags & NBZ_BLK_FLAG_ANY_CDC) ? blk->canon_len : blk->raw_slice_len;
+    uint8_t bhdr[36];
+    write_be32(bhdr + 0U,  NBZ_MAGIC_BLK3);
+    write_be32(bhdr + 4U,  blk->block_idx);
+    write_be32(bhdr + 8U,  (uint32_t)enc_orig_len);
+    write_be32(bhdr + 12U, (uint32_t)blk->comp_len);
+    write_be16(bhdr + 16U, blk->rounds);
+    bhdr[18] = blk->top_codec;
+    bhdr[19] = blk->blk_flags;
+    memcpy(bhdr + 20U, blk->sha256_16, 16U);
+
+    if (!enc->measure_only && !fwrite_full(bhdr, 36U, enc->out_fp)) {
+      enc->failed = 1;
+      nbz_enc_free_blk_array(blks, cnt);
+      return 0;
+    }
+    enc->bytes_written += 36ULL;
+
+    if (blk->blk_flags & NBZ_BLK_FLAG_ANY_CDC) {
+      uint8_t csub[12];
+      uint8_t rdig[32];
+      nbz_sha256_buf(blk->cdc_rcp_pkt, blk->cdc_rcp_len, rdig);
+      write_be32(csub + 0U, (uint32_t)blk->raw_slice_len);
+      write_be32(csub + 4U, (uint32_t)blk->cdc_rcp_len);
+      memcpy(csub + 8U, rdig, 4U);
+      if (!enc->measure_only &&
+          (!fwrite_full(csub, 12U, enc->out_fp) ||
+           !fwrite_full(blk->cdc_rcp_pkt, blk->cdc_rcp_len, enc->out_fp))) {
+        enc->failed = 1;
+        nbz_enc_free_blk_array(blks, cnt);
+        return 0;
+      }
+      enc->bytes_written += 12ULL + (uint64_t)blk->cdc_rcp_len;
+    }
+
+    if (!enc->measure_only && blk->comp_len > 0U && !fwrite_full(blk->comp_buf, blk->comp_len, enc->out_fp)) {
+      enc->failed = 1;
+      nbz_enc_free_blk_array(blks, cnt);
+      return 0;
+    }
+    enc->bytes_written    += (uint64_t)blk->comp_len;
+    enc->encoded_in_bytes += (uint64_t)blk->raw_slice_len;
+    if (blk->orig_in_milestone > enc->committed_orig_bytes) {
+      enc->committed_orig_bytes = blk->orig_in_milestone;
+    }
+
+    if (!enc->measure_only && g_opt_verbose && !g_opt_quiet) {
+      char r_s[32], c_s[32];
+      uint64_t blk_wire = (uint64_t)blk->comp_len +
+                          ((blk->blk_flags & NBZ_BLK_FLAG_ANY_CDC) ? (12ULL + blk->cdc_rcp_len) : 0ULL);
+      format_bytes((uint64_t)blk->raw_slice_len, r_s, sizeof(r_s));
+      format_bytes(blk_wire, c_s, sizeof(c_s));
+      double bpct = (blk->raw_slice_len > 0U)
+                    ? (100.0 * (double)blk_wire / (double)blk->raw_slice_len)
+                    : 100.0;
+      uint64_t st_tot = (enc->total_in_bytes > enc->expected_total) ? enc->total_in_bytes : enc->expected_total;
+      double opct = (st_tot > 0ULL) ? (100.0 * (double)enc->encoded_in_bytes / (double)st_tot) : nbz_enc_progress_pct(enc);
+      if (opct > 99.9) opct = 99.9;
+      const char *show_fl = (!enc->is_tar && blk->file_label[0] != '\0') ? blk->file_label : "";
+      fprintf(stderr, "%s[%5.1f%%] [block %-4u] %s -> %s (%.1f%%) | rounds=%u | codec=%s%s%s%s\n",
+              nbz_term_clear_prefix(), opct, blk->block_idx, r_s, c_s, bpct, blk->rounds,
+              (blk->rounds == 0U) ? "raw-stored" : nbz_codec_name(blk->top_codec),
+              (blk->blk_flags & NBZ_BLK_FLAG_ANY_CDC) ? "+cdc" : "",
+              (show_fl[0] != '\0') ? " | file=" : "",
+              show_fl);
+    }
+
+    free(blk->cdc_rcp_pkt); blk->cdc_rcp_pkt = NULL;
+    free(blk->comp_buf);    blk->comp_buf    = NULL;
+  }
+  enc->live_batch_done = 0U;
+  if (!enc->measure_only && enc->out_fp) {
+    (void)fflush(enc->out_fp);
+  }
+  if (!enc->measure_only) {
+    const char *phase_lbl = enc->has_recomp_capsule
+      ? (enc->ultra_mode ? "recompress+cdc (ultra)" : "recompress+cdc (sha512)")
+      : (enc->ultra_mode ? "compressing (ultra)"    : "compressing (sha512)");
+    uint64_t disp_done = 0ULL, disp_tot = 0ULL;
+    nbz_enc_calc_live_disp(enc, &disp_done, &disp_tot);
+    nbz_print_stream_progress_ex(phase_lbl, disp_done, disp_tot,
+                                 enc->bytes_written, enc->total_blocks,
+                                 nbz_enc_ratio_in_bytes(enc));
+  }
+  return 1;
+}
+
+static int nbz_enc_wait_inflight(nbz_stream_encoder_t *enc) {
+  if (!enc || !enc->inflight_active) return (enc && enc->failed) ? 0 : 1;
+  /* Main thread helps steal any unstarted blocks without double-donating a spare-core token */
+  nbz_comp_batch_worker_run(&enc->inflight_pool, 0);
+  if (enc->p_sync_inited && enc->n_p_workers > 0U) {
+    pthread_mutex_lock(&enc->w_mtx);
+    while (enc->w_pending > 0U) {
+      pthread_cond_wait(&enc->w_cv_done, &enc->w_mtx);
+    }
+    pthread_mutex_unlock(&enc->w_mtx);
+  }
+  nbz_atomic_store_int(&g_spare_core_tokens, 0);
+  nbz_atomic_store_int(&g_in_parallel_block_pool, 0);
+  if (g_active_bg_enc == enc) g_active_bg_enc = NULL;
+  enc->inflight_active = 0;
+  uint32_t cnt = enc->inflight_count;
+  enc->inflight_count = 0U;
+  if (enc->failed) {
+    nbz_enc_free_blk_array(enc->inflight_batch, cnt);
+    return 0;
+  }
+  return nbz_enc_commit_compressed_blocks(enc, enc->inflight_batch, cnt);
+}
+
+static size_t nbz_blk_lpt_weight(const nbz_comp_blk_t *b) {
+  const uint8_t *p = b->canon_buf ? b->canon_buf : b->raw_slice;
+  size_t len = b->canon_buf ? b->canon_len : b->raw_slice_len;
+  if (!p || len < 2048U) return len;
+  /* Sample 4 evenly-spaced 512B windows in O(1): compressible blocks take 10x..50x more CPU than raw noise,
+   * so weighting them ahead of white-noise blocks ensures hot P-cores pop heavy blocks first! */
+  uint32_t c_hits = 1U;
+  for (size_t k = 0U; k < 4U; ++k) {
+    size_t off = (k * (len - 512U)) / 3U;
+    if (nbz_is_512b_window_compressible(p + off, 512U)) c_hits += 2U;
+  }
+  return len * (size_t)c_hits;
+}
+
+static void nbz_sort_batch_lpt(const nbz_comp_blk_t *blks, uint32_t cnt, uint32_t *ord) {
+  for (uint32_t i = 0U; i < cnt; ++i) ord[i] = i;
+  for (uint32_t i = 1U; i < cnt; ++i) {
+    uint32_t v = ord[i];
+    size_t vl = nbz_blk_lpt_weight(&blks[v]);
+    uint32_t j = i;
+    while (j > 0U) {
+      uint32_t pv = ord[j - 1U];
+      size_t pl = nbz_blk_lpt_weight(&blks[pv]);
+      if (pl >= vl) break;
+      ord[j] = pv;
+      j--;
+    }
+    ord[j] = v;
+  }
+}
+
 static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
   if (enc->failed) return 0;
   if (enc->batch_count == 0U) return 1;
+  if (enc->inflight_active && !nbz_enc_wait_inflight(enc)) return 0;
 
   uint32_t nw = (enc->batch_workers < enc->batch_count) ? enc->batch_workers : enc->batch_count;
 
@@ -25641,118 +26668,79 @@ static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
     }
   }
 
+  nbz_cdc_index_free(&enc->pending_cdc_cache);
+  enc->pending_cdc_cached_blks = 0U;
+  nbz_sort_batch_lpt(enc->batch, enc->batch_count, enc->inflight_order);
+
+  /* Asynchronous double-buffered background compression on real multi-batch runs:
+   * wakes persistent background workers + GPU on `inflight_batch` and immediately returns
+   * so the main thread overlaps disk I/O, ISO slice copying, TAR decomposition, and staging!
+   * (When `finishing` or < full batch_cap, run synchronously so the hot main P-core grabs `ord[0]`!) */
+  if (!enc->measure_only && enc->batch_workers > 1U && enc->inflight_batch &&
+      enc->n_p_workers > 0U && enc->batch_count >= enc->batch_cap) {
+    nbz_comp_blk_t *tmp_b = enc->batch;
+    enc->batch            = enc->inflight_batch;
+    enc->inflight_batch   = tmp_b;
+    enc->inflight_count   = enc->batch_count;
+    enc->batch_count      = 0U;
+    enc->live_batch_done  = 0U;
+
+    memset(&enc->inflight_pool, 0, sizeof(enc->inflight_pool));
+    enc->inflight_pool.blocks         = enc->inflight_batch;
+    enc->inflight_pool.order          = enc->inflight_order;
+    enc->inflight_pool.count          = enc->inflight_count;
+    enc->inflight_pool.remaining_blks = (int)enc->inflight_count;
+    enc->inflight_pool.donate_spare   = 1;
+    enc->inflight_pool.level          = enc->level;
+    enc->inflight_pool.ultra_mode     = enc->ultra_mode;
+    enc->inflight_pool.on_blk_done    = nbz_on_worker_blk_done;
+    enc->inflight_pool.cb_ctx         = enc;
+
+    int init_spare = (enc->inflight_count < enc->n_p_workers)
+                       ? (int)(enc->n_p_workers - enc->inflight_count) : 0;
+    nbz_atomic_store_int(&g_spare_core_tokens, init_spare);
+    nbz_atomic_store_int(&g_in_parallel_block_pool, 1);
+    enc->inflight_active = 1;
+    g_active_bg_enc      = enc;
+
+    pthread_mutex_lock(&enc->w_mtx);
+    enc->w_fn      = nbz_comp_batch_worker_fn;
+    enc->w_arg     = &enc->inflight_pool;
+    enc->w_pending = enc->n_p_workers;
+    enc->w_gen++;
+    pthread_cond_broadcast(&enc->w_cv_go);
+    pthread_mutex_unlock(&enc->w_mtx);
+    return 1;
+  }
+
   enc->live_batch_done = 0U;
   nbz_comp_batch_pool_t pool;
   memset(&pool, 0, sizeof(pool));
-  pool.blocks      = enc->batch;
-  pool.count       = enc->batch_count;
-  pool.level       = enc->level;
-  pool.ultra_mode  = enc->ultra_mode;
-  pool.on_blk_done = nbz_on_worker_blk_done;
-  pool.cb_ctx      = enc;
+  pool.blocks         = enc->batch;
+  pool.order          = enc->inflight_order;
+  pool.count          = enc->batch_count;
+  pool.remaining_blks = (int)enc->batch_count;
+  pool.donate_spare   = (enc->batch_workers > 1U && !enc->measure_only) ? 1 : 0;
+  pool.level          = enc->level;
+  pool.ultra_mode     = enc->ultra_mode;
+  pool.on_blk_done    = nbz_on_worker_blk_done;
+  pool.cb_ctx         = enc;
 
-  if (nw <= 1U) {
-    nbz_comp_batch_worker_fn(&pool);
+  if (enc->batch_workers <= 1U || (enc->measure_only && nw <= 1U)) {
+    nbz_comp_batch_worker_run(&pool, 0);
   } else {
+    int init_spare = (!enc->measure_only && enc->batch_count < enc->batch_workers)
+                       ? (int)(enc->batch_workers - enc->batch_count) : 0;
+    nbz_atomic_store_int(&g_spare_core_tokens, init_spare);
     nbz_atomic_store_int(&g_in_parallel_block_pool, 1);
     nbz_enc_run_pool_phase(enc, nbz_comp_batch_worker_fn, &pool);
     nbz_atomic_store_int(&g_in_parallel_block_pool, 0);
+    nbz_atomic_store_int(&g_spare_core_tokens, 0);
   }
 
-  for (uint32_t i = 0U; i < enc->batch_count; ++i) {
-    nbz_comp_blk_t *blk = &enc->batch[i];
-    if (!blk->ok) {
-      enc->failed = 1;
-      nbz_enc_free_batch_items(enc);
-      return 0;
-    }
-    size_t enc_orig_len = (blk->blk_flags & NBZ_BLK_FLAG_ANY_CDC) ? blk->canon_len : blk->raw_slice_len;
-    uint8_t bhdr[36];
-    write_be32(bhdr + 0U,  NBZ_MAGIC_BLK3);
-    write_be32(bhdr + 4U,  blk->block_idx);
-    write_be32(bhdr + 8U,  (uint32_t)enc_orig_len);
-    write_be32(bhdr + 12U, (uint32_t)blk->comp_len);
-    write_be16(bhdr + 16U, blk->rounds);
-    bhdr[18] = blk->top_codec;
-    bhdr[19] = blk->blk_flags;
-    memcpy(bhdr + 20U, blk->sha256_16, 16U);
-
-    if (!enc->measure_only && !fwrite_full(bhdr, 36U, enc->out_fp)) {
-      enc->failed = 1;
-      nbz_enc_free_batch_items(enc);
-      return 0;
-    }
-    enc->bytes_written += 36ULL;
-
-    if (blk->blk_flags & NBZ_BLK_FLAG_ANY_CDC) {
-      uint8_t csub[12];
-      uint8_t rdig[32];
-      nbz_sha256_buf(blk->cdc_rcp_pkt, blk->cdc_rcp_len, rdig);
-      write_be32(csub + 0U, (uint32_t)blk->raw_slice_len);
-      write_be32(csub + 4U, (uint32_t)blk->cdc_rcp_len);
-      memcpy(csub + 8U, rdig, 4U);
-      if (!enc->measure_only &&
-          (!fwrite_full(csub, 12U, enc->out_fp) ||
-           !fwrite_full(blk->cdc_rcp_pkt, blk->cdc_rcp_len, enc->out_fp))) {
-        enc->failed = 1;
-        nbz_enc_free_batch_items(enc);
-        return 0;
-      }
-      enc->bytes_written += 12ULL + (uint64_t)blk->cdc_rcp_len;
-    }
-
-    if (!enc->measure_only && blk->comp_len > 0U && !fwrite_full(blk->comp_buf, blk->comp_len, enc->out_fp)) {
-      enc->failed = 1;
-      nbz_enc_free_batch_items(enc);
-      return 0;
-    }
-    enc->bytes_written    += (uint64_t)blk->comp_len;
-    enc->encoded_in_bytes += (uint64_t)blk->raw_slice_len;
-    if (blk->orig_in_milestone > enc->committed_orig_bytes) {
-      enc->committed_orig_bytes = blk->orig_in_milestone;
-    }
-
-    if (!enc->measure_only && g_opt_verbose && !g_opt_quiet) {
-      char r_s[32], c_s[32];
-      uint64_t blk_wire = (uint64_t)blk->comp_len +
-                          ((blk->blk_flags & NBZ_BLK_FLAG_ANY_CDC) ? (12ULL + blk->cdc_rcp_len) : 0ULL);
-      format_bytes((uint64_t)blk->raw_slice_len, r_s, sizeof(r_s));
-      format_bytes(blk_wire, c_s, sizeof(c_s));
-      double bpct = (blk->raw_slice_len > 0U)
-                    ? (100.0 * (double)blk_wire / (double)blk->raw_slice_len)
-                    : 100.0;
-      uint64_t st_tot = (enc->total_in_bytes > enc->expected_total) ? enc->total_in_bytes : enc->expected_total;
-      double opct = (st_tot > 0ULL) ? (100.0 * (double)enc->encoded_in_bytes / (double)st_tot) : nbz_enc_progress_pct(enc);
-      if (opct > 99.9) opct = 99.9;
-      const char *show_fl = (!enc->is_tar && blk->file_label[0] != '\0') ? blk->file_label : "";
-      fprintf(stderr, "%s[%5.1f%%] [block %-4u] %s -> %s (%.1f%%) | rounds=%u | codec=%s%s%s%s\n",
-              nbz_term_clear_prefix(), opct, blk->block_idx, r_s, c_s, bpct, blk->rounds,
-              (blk->rounds == 0U) ? "raw-stored" : nbz_codec_name(blk->top_codec),
-              (blk->blk_flags & NBZ_BLK_FLAG_ANY_CDC) ? "+cdc" : "",
-              (show_fl[0] != '\0') ? " | file=" : "",
-              show_fl);
-    }
-
-    free(blk->cdc_rcp_pkt); blk->cdc_rcp_pkt = NULL;
-    free(blk->comp_buf);    blk->comp_buf    = NULL;
-  }
-
-  enc->batch_count     = 0U;
-  enc->live_batch_done = 0U;
-  if (!enc->measure_only && enc->out_fp) {
-    (void)fflush(enc->out_fp);
-  }
-  if (!enc->measure_only) {
-    const char *phase_lbl = enc->has_recomp_capsule
-      ? (enc->ultra_mode ? "recompress+cdc (ultra)" : "recompress+cdc (sha512)")
-      : (enc->ultra_mode ? "compressing (ultra)"    : "compressing (sha512)");
-    uint64_t disp_done = 0ULL, disp_tot = 0ULL;
-    nbz_enc_calc_live_disp(enc, &disp_done, &disp_tot);
-    nbz_print_stream_progress_ex(phase_lbl, disp_done, disp_tot,
-                                 enc->bytes_written, enc->total_blocks,
-                                 nbz_enc_ratio_in_bytes(enc));
-  }
-  return 1;
+  uint32_t cnt = enc->batch_count;
+  enc->batch_count = 0U;
+  return nbz_enc_commit_compressed_blocks(enc, enc->batch, cnt);
 }
 
 static int nbz_enc_stage_current_slice(nbz_stream_encoder_t *enc) {
@@ -25784,7 +26772,8 @@ static int nbz_enc_stage_current_slice(nbz_stream_encoder_t *enc) {
 
   enc->batch_count++;
   uint32_t eff_cap = enc->batch_cap;
-  if ((enc->has_recomp_capsule || enc->expected_total >= (256ULL << 20U)) &&
+  if (enc->block_size > (4U << 20U) &&
+      (enc->has_recomp_capsule || enc->expected_total >= (256ULL << 20U)) &&
       eff_cap > enc->batch_workers && enc->batch_workers >= 2U) {
     eff_cap = enc->batch_workers;
   }
@@ -25886,13 +26875,30 @@ static int nbz_enc_write(nbz_stream_encoder_t *enc, const void *data, size_t len
 }
 
 static void nbz_enc_abort(nbz_stream_encoder_t *enc) {
+  if (enc->inflight_active) {
+    if (enc->p_sync_inited && enc->n_p_workers > 0U) {
+      pthread_mutex_lock(&enc->w_mtx);
+      while (enc->w_pending > 0U) {
+        pthread_cond_wait(&enc->w_cv_done, &enc->w_mtx);
+      }
+      pthread_mutex_unlock(&enc->w_mtx);
+    }
+    nbz_atomic_store_int(&g_spare_core_tokens, 0);
+    nbz_atomic_store_int(&g_in_parallel_block_pool, 0);
+    if (g_active_bg_enc == enc) g_active_bg_enc = NULL;
+    enc->inflight_active = 0;
+  }
   nbz_enc_stop_persistent_pool(enc);
   free(enc->cur_slice);  enc->cur_slice  = NULL;
   free(enc->cur_bounds); enc->cur_bounds = NULL;
   enc->cur_bounds_cnt = 0U;
   enc->cur_bounds_cap = 0U;
   nbz_enc_free_batch_items(enc);
-  free(enc->batch); enc->batch = NULL;
+  nbz_enc_free_blk_array(enc->inflight_batch, enc->inflight_count);
+  enc->inflight_count = 0U;
+  free(enc->batch);          enc->batch          = NULL;
+  free(enc->inflight_batch); enc->inflight_batch = NULL;
+  free(enc->inflight_order); enc->inflight_order = NULL;
   nbz_cdc_index_free(&enc->cdc_idx);
   nbz_file_dedup_free(&enc->file_dedup);
   nbz_arc_cat_free_list(enc->deferred_cat, enc->deferred_cat_cnt);
@@ -25909,6 +26915,7 @@ static int nbz_enc_finish(nbz_stream_encoder_t *enc,
     free(enc->cur_slice); enc->cur_slice = NULL;
   }
   if (!nbz_enc_flush_batch(enc)) { nbz_enc_abort(enc); return 0; }
+  if (enc->inflight_active && !nbz_enc_wait_inflight(enc)) { nbz_enc_abort(enc); return 0; }
 
   if (enc->is_tar && tar_idx && tar_idx_cnt > 0U) {
     size_t idx_raw_len = 0U, idx_comp_len = 0U;
@@ -28002,7 +29009,8 @@ static int nbz_probe_cand_exact(const nbz_cand_spec_t *cand, const char *work_di
 
   for (;;) {
     int earlier_won = (winner_idx_ptr && *winner_idx_ptr >= 0 && *winner_idx_ptr < my_idx) ? 1 : 0;
-    if (g_abort_signal || (earlier_won && !save_fp)) {
+    int any_exact_won = (winner_idx_ptr && *winner_idx_ptr >= 0) ? 1 : 0;
+    if (g_abort_signal || (earlier_won && !save_fp) || (any_exact_won && !matched)) {
       (void)kill(-pid, SIGKILL);
       (void)kill(pid, SIGKILL);
       killed = 1;
@@ -28063,7 +29071,10 @@ static int nbz_probe_cand_exact(const nbz_cand_spec_t *cand, const char *work_di
   free(ebox);
   if (g_abort_signal) { if (save_full_path) (void)unlink(save_full_path); return 0; }
 
-  if (killed || !matched || cur_off != orig_size) return 0;
+  if (killed || !matched || cur_off != orig_size) {
+    if (killed && save_full_path) (void)unlink(save_full_path);
+    return 0;
+  }
   if (!WIFEXITED(wstatus) || WEXITSTATUS(wstatus) != 0) return 0;
   if (save_full_path) (void)unlink(save_full_path);
   return 1;
@@ -28086,7 +29097,10 @@ typedef struct {
   int                    orig_fd;
   uint64_t               orig_size;
   const uint8_t         *orig_sha256;
+  const char            *cand0_save;
 } nbz_cand_pool_t;
+
+static void nbz_enc_wait_inflight_global(void);
 
 static void *nbz_cand_worker_fn(void *arg) {
   nbz_cand_pool_t *p = (nbz_cand_pool_t *)arg;
@@ -28095,8 +29109,9 @@ static void *nbz_cand_worker_fn(void *arg) {
     int cur_w = p->winner_idx;
     size_t idx = nbz_atomic_fetch_add_sz(&p->next_idx, 1U);
     if (idx >= p->count || (cur_w >= 0 && idx >= (size_t)cur_w)) break;
+    const char *save_p = (idx == 0U) ? p->cand0_save : NULL;
     if (nbz_probe_cand_exact(&p->cands[idx], p->work_dir, p->work_rel_name,
-                             p->orig_fd, p->orig_size, p->orig_sha256, NULL,
+                             p->orig_fd, p->orig_size, p->orig_sha256, save_p,
                              &p->winner_idx, (int)idx)) {
       cur_w = p->winner_idx;
       while (cur_w < 0 || (int)idx < cur_w) {
@@ -28114,16 +29129,10 @@ static int nbz_run_cand_pool_search(const nbz_cand_spec_t *items, size_t count, 
                                     const uint8_t orig_sha[32], int search_threads,
                                     uint32_t max_threads, const char *cand0_save) {
   if (!items || count == 0U) return -1;
-  if (cand0_save) {
-    if (nbz_probe_cand_exact(&items[0], work_dir, work_rel_name, orig_fd, orig_sz, orig_sha, cand0_save, NULL, 0)) {
-      return 0;
-    }
-    if (count <= 1U) return -1;
-  }
-  size_t off = cand0_save ? 1U : 0U;
+  nbz_enc_wait_inflight_global();
   nbz_cand_pool_t pool = {
-    items + off, count - off, 0U, -1,
-    work_dir, work_rel_name, orig_fd, orig_sz, orig_sha
+    items, count, 0U, -1,
+    work_dir, work_rel_name, orig_fd, orig_sz, orig_sha, cand0_save
   };
   uint32_t nw = (search_threads > 1) ? (uint32_t)search_threads : 1U;
   if (nw > (uint32_t)pool.count) nw = (uint32_t)pool.count;
@@ -28136,7 +29145,7 @@ static int nbz_run_cand_pool_search(const nbz_cand_spec_t *items, size_t count, 
     for (uint32_t t = 0U; t < nw; ++t) nbz_worker_pthread_create(&tids[t], nbz_cand_worker_fn, &pool);
     for (uint32_t t = 0U; t < nw; ++t) pthread_join(tids[t], NULL);
   }
-  return (pool.winner_idx >= 0) ? (pool.winner_idx + (int)off) : -1;
+  return pool.winner_idx;
 }
 
 /* ---------------- Compact Exact LZ Byte-Delta Coder (Safety Net) ---------------- */
@@ -34312,8 +35321,12 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
     /* 1. Extract uncompressed stream into temp_dir/<work_rel> */
     int dec_ok = 0;
     if (fmt == NBZ_ARC_XZ || fmt == NBZ_ARC_LZMA) {
-      char *da[] = { (char *)"xz", (char *)"-d", (char *)"-q", (char *)"-c", abs_orig, NULL };
-      dec_ok = nbz_exec_cmd_to_file(cap->temp_dir, da, NULL, NULL, raw_path, NULL, 0U);
+      char *da_mt[] = { (char *)"xz", (char *)"-d", (char *)"-T0", (char *)"-q", (char *)"-c", abs_orig, NULL };
+      dec_ok = nbz_exec_cmd_to_file(cap->temp_dir, da_mt, NULL, NULL, raw_path, NULL, 0U);
+      if (!dec_ok) {
+        char *da[] = { (char *)"xz", (char *)"-d", (char *)"-q", (char *)"-c", abs_orig, NULL };
+        dec_ok = nbz_exec_cmd_to_file(cap->temp_dir, da, NULL, NULL, raw_path, NULL, 0U);
+      }
     } else if (fmt == NBZ_ARC_GZ) {
       /* Fast in-process Pure-C / zlib RFC 1952 inflate FIRST (0 fork/exec across thousands of .gz files!) */
       if (orig_sz <= (64ULL << 20U)) {
@@ -34367,8 +35380,12 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
         if (rb) { dec_ok = nbz_c_spit_file(raw_path, rb, rl); free(rb); }
       }
     } else if (fmt == NBZ_ARC_ZST) {
-      char *da[] = { (char *)"zstd", (char *)"-d", (char *)"-q", (char *)"-c", abs_orig, NULL };
-      dec_ok = nbz_exec_cmd_to_file(cap->temp_dir, da, NULL, NULL, raw_path, NULL, 0U);
+      char *da_mt[] = { (char *)"zstd", (char *)"-d", (char *)"-T0", (char *)"-q", (char *)"-c", abs_orig, NULL };
+      dec_ok = nbz_exec_cmd_to_file(cap->temp_dir, da_mt, NULL, NULL, raw_path, NULL, 0U);
+      if (!dec_ok) {
+        char *da[] = { (char *)"zstd", (char *)"-d", (char *)"-q", (char *)"-c", abs_orig, NULL };
+        dec_ok = nbz_exec_cmd_to_file(cap->temp_dir, da, NULL, NULL, raw_path, NULL, 0U);
+      }
     } else if (fmt == NBZ_ARC_LZ4) {
       char lz4_b[PATH_MAX];
       if (nbz_resolve_prog("lz4", lz4_b)) {
@@ -37904,11 +38921,11 @@ static int nbz_init_pending_cdc_overlay(const nbz_stream_encoder_t *base,
 }
 
 static int nbz_init_trial_fork_from_enc(const nbz_stream_encoder_t *base, nbz_stream_encoder_t *tr, int fast_trial) {
+  nbz_enc_wait_inflight_global();
   /* Use level 4 (not 3!) on fast trials so Order-2 Context rANS + Order-8 LZP (`BIGHASH_CTX`) is active! */
   int t_lvl = (fast_trial && base->level > 4) ? 4 : base->level;
   int t_ult = fast_trial ? 0 : base->ultra_mode;
-  int t_thr = fast_trial ? 2 : (int)base->batch_workers;
-  if (t_thr > (int)base->batch_workers) t_thr = (int)base->batch_workers;
+  int t_thr = (int)base->batch_workers;
   if (t_thr < 1) t_thr = 1;
   if (!nbz_enc_init_ex(tr, NULL, base->block_size, t_lvl, t_ult, t_thr,
                        base->is_tar, 0U, base->no_meta, NULL, 0ULL)) {
@@ -40152,6 +41169,9 @@ int main(int argc, char **argv) {
   int level       = 6;
   long hw_cores   = nbz_get_cpu_count();
   int num_threads = (hw_cores > 0 && hw_cores <= 64) ? (int)hw_cores : 4;
+  /* Many external candidates (`pigz -p 2`, `xz -T2..T0`) spawn >= 2 threads per candidate;
+   * default to `clamp(num_threads / 2, 4, 16)` when `-T` is omitted to avoid core thrashing! */
+  g_recomp_threads = (num_threads >= 32) ? 16 : ((num_threads >= 8) ? (num_threads / 2) : ((num_threads >= 1) ? num_threads : 4));
   size_t block_size  = NBZ_DEFAULT_BLOCK_SIZE;
   int opt_block_set  = 0;
 
@@ -40263,7 +41283,7 @@ int main(int argc, char **argv) {
           goto cleanup_fail;
         }
         num_threads = (v == 0L) ? ((hw_cores > 0 && hw_cores <= 64) ? (int)hw_cores : 4) : (int)v;
-        g_recomp_threads = (num_threads > 0 && num_threads <= 16) ? num_threads : 4;
+        g_recomp_threads = (num_threads > 16) ? 16 : ((num_threads >= 1) ? num_threads : 1);
         break;
       }
       case 'b':
