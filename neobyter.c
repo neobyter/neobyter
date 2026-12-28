@@ -1,44 +1,44 @@
 /*
- * neobyter.c -- v5.2.0 Single-File Pure-C 16-Codec Archiver, Clone Deduplicator,
- *               30-Format Nested Recompressor & 13-API Multi-GPU Compute Engine
+ * neobyter.c -- v5.2.0 single-file pure-c 16-codec archiver, clone deduplicator,
+ *               30-format nested recompressor & 13-api multi-gpu compute engine
  *
- * SPDX-License-Identifier: MIT OR 0BSD
- * Copyright (c) neo
+ * spdx-license-identifier: mit or 0bsd
+ * copyright (c) neo
  *
- * Build Options:
- *   Linux / WSL2 / BSD / POSIX (dynamic dlopen for GPU & codec shared libraries):
- *     gcc -O3 -Wall -Wextra -Wpedantic -Werror=frame-larger-than=32768 -pthread \
+ * build options:
+ *   linux / wsl2 / bsd / posix (dynamic dlopen for gpu & codec shared libraries):
+ *     gcc -o3 -wall -wextra -wpedantic -werror=frame-larger-than=32768 -pthread \
  *       neobyter.c -o neobyter -lm -ldl
- *   macOS (Apple Silicon arm64 & Intel x86_64, 16 MiB main stack):
- *     clang -O3 -Wall -Wextra -Wpedantic -Wl,-stack_size,0x1000000 -pthread \
+ *   macos (apple silicon arm64 & intel x86_64, 16 mib main stack):
+ *     clang -o3 -wall -wextra -wpedantic -wl,-stack_size,0x1000000 -pthread \
  *       neobyter.c -o neobyter -lm
- *   Windows (MinGW-w64 / Zig cc / Clang / MSVC, zero external SDK headers):
- *     x86_64-w64-mingw32-gcc -O3 -Wall -Wextra -Wpedantic -Wl,--subsystem,console \
- *       -Wl,--stack,16777216 neobyter.c -o neobyter.exe
- *   Static musl zero-dependency Linux builds:
- *     zig cc -target aarch64-linux-musl -static -O3 -Wall -Wextra -Wpedantic \
+ *   windows (mingw-w64 / zig cc / clang / msvc, zero external sdk headers):
+ *     x86_64-w64-mingw32-gcc -o3 -wall -wextra -wpedantic -wl,--subsystem,console \
+ *       -wl,--stack,16777216 neobyter.c -o neobyter.exe
+ *   static musl zero-dependency linux builds:
+ *     zig cc -target aarch64-linux-musl -static -o3 -wall -wextra -wpedantic \
  *       -pthread neobyter.c -o neobyter-linux-arm64-static -lm
- *   Sanitizer & white-box unit-test builds (#define NBZ_NO_MAIN):
- *     gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall \
- *       -Wextra -Wpedantic -pthread neobyter.c -o neobyter-asan -lm -ldl
+ *   sanitizer & white-box unit-test builds (#define nbz_no_main):
+ *     gcc -o1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -wall \
+ *       -wextra -wpedantic -pthread neobyter.c -o neobyter-asan -lm -ldl
  *
- * Architecture Overview (NBZ3 v3 Streaming Container):
- *   1. Content-Addressed Clone Deduplication ('C' / 'c') & 1024-bit SHAKE-256 FastCDC:
- *      - Sub-100-byte whole-file, capsule, and intra-capsule SHA-256 clone pointers
- *        paired with USTAR-512 filter 18 and NBZI v2 front-coded delta path indexes.
- *      - 1-byte shift-invariant Gear + 1024-bit FIPS 202 SHAKE-256 CDC across large files.
- *   2. 16-Codec Multi-Round & Exhaustive 32-Round (--round-robin) Tournament:
- *      - SHA-512 (16b/20b), SHAKE-256 (24b BF16/FP8), and SHA-256 (16b) mmap Rainbows;
- *        Truncated-SHA256 inner-16/round-60 Dyadic Collision Brute-Force (8K..64M,
- *        including planar Base-16 zero-escape nibble Submode 4); 64-bit 4-way BigHash-LZ
- *        with ARM64/x86 filters & 2-stage LZ->BWT/CM literal coding; Order-2/LZP Context
- *        rANS; 4 MiB Radix+Larsson-Sadakane BWT; 11-model 25-bit Big-Hash Context Mixer;
- *        BitTuple-Sieve; and 3-regime USTAR-aligned heterogeneous Subblock-Split.
- *   3. Pipelined Double-Buffered Batch Pool, Spare-Core Teaming & 13-API Multi-GPU Pool:
- *      - Asynchronous background batch compression overlapped with capsule unpacking/I/O,
- *        LPT block scheduling, dynamic spare-core intra-block BWT/CM/sub-block teaming,
- *        and zero-SDK runtime GPU compute offload (CUDA, HIP/ROCm, Vulkan, D3D12, Metal,
- *        OpenCL, MUSA, IXUCA, DLGPU, MACA, SUPA, DTK, Tops) in bounded O(1) RAM.
+ * architecture overview (nbz3 v3 streaming container):
+ *   1. content-addressed clone deduplication ('c' / 'c') & 1024-bit shake-256 fastcdc:
+ *      - sub-100-byte whole-file, capsule, and intra-capsule sha-256 clone pointers
+ *        paired with ustar-512 filter 18 and nbzi v2 front-coded delta path indexes.
+ *      - 1-byte shift-invariant gear + 1024-bit fips 202 shake-256 cdc across large files.
+ *   2. 16-codec multi-round & exhaustive 32-round (--round-robin) tournament:
+ *      - sha-512 (16b/20b), shake-256 (24b bf16/fp8), and sha-256 (16b) mmap rainbows;
+ *        truncated-sha256 inner-16/round-60 dyadic collision brute-force (8k..64m,
+ *        including planar base-16 zero-escape nibble submode 4); 64-bit 4-way bighash-lz
+ *        with arm64/x86 filters & 2-stage lz->bwt/cm literal coding; order-2/lzp context
+ *        rans; 4 mib radix+larsson-sadakane bwt; 11-model 25-bit big-hash context mixer;
+ *        bittuple-sieve; and 3-regime ustar-aligned heterogeneous subblock-split.
+ *   3. pipelined double-buffered batch pool, spare-core teaming & 13-api multi-gpu pool:
+ *      - asynchronous background batch compression overlapped with capsule unpacking/i/o,
+ *        lpt block scheduling, dynamic spare-core intra-block bwt/cm/sub-block teaming,
+ *        and zero-sdk runtime gpu compute offload (cuda, hip/rocm, vulkan, d3d12, metal,
+ *        opencl, musa, ixuca, dlgpu, maca, supa, dtk, tops) in bounded o(1) ram.
  */
 
 #if defined(__APPLE__)
@@ -88,23 +88,29 @@
 #include <time.h>
 
 #if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
+#include <winnetwk.h>
 #include <conio.h>
 #include <direct.h>
 #include <io.h>
 #include <process.h>
 #include <share.h>
 #else
+#include <arpa/inet.h>
 #include <dirent.h>
 #include <dlfcn.h>
 #include <fnmatch.h>
 #include <getopt.h>
+#include <netinet/in.h>
 #include <pthread.h>
 #include <strings.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <poll.h>
 #include <sys/resource.h>
+#include <sys/socket.h>
 #include <sys/statvfs.h>
 #include <sys/time.h>
 #include <sys/wait.h>
@@ -154,7 +160,11 @@
 #include <immintrin.h>
 #include <tmmintrin.h>
 #include <smmintrin.h>
+#if !defined(__has_include)
 #include <shaintrin.h>
+#elif __has_include(<shaintrin.h>)
+#include <shaintrin.h>
+#endif
 #include <cpuid.h>
 #define NBZ_X86_SIMD 1
 #elif defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
@@ -217,7 +227,7 @@
 #define NBZ_HOST_OS "POSIX"
 #endif
 
-/* --- Compiler Builtin & Atomic Shims (GCC, Clang, MinGW-w64, MSVC) --- */
+/* --- compiler builtin & atomic shims (gcc, clang, mingw-w64, msvc) --- */
 #if defined(_MSC_VER) && !defined(__clang__)
 static inline int nbz_msvc_clz32(unsigned int x) {
   unsigned long idx = 0UL;
@@ -228,7 +238,9 @@ static inline int nbz_msvc_popcnt32(unsigned int x) {
   x = (x & 0x33333333U) + ((x >> 2U) & 0x33333333U);
   return (int)((((x + (x >> 4U)) & 0x0F0F0F0FU) * 0x01010101U) >> 24U);
 }
+#undef __builtin_clz
 #define __builtin_clz(x)      nbz_msvc_clz32((unsigned int)(x))
+#undef __builtin_popcount
 #define __builtin_popcount(x) nbz_msvc_popcnt32((unsigned int)(x))
 static inline int nbz_atomic_load_int(const volatile int *p) {
   return (int)InterlockedCompareExchange((volatile LONG *)p, 0L, 0L);
@@ -267,7 +279,7 @@ static inline int nbz_atomic_cas_int(volatile int *p, int oldv, int newv) {
 }
 #endif
 
-/* --- Stat Nanosecond Helper Macro --- */
+/* --- stat nanosecond helper macro --- */
 #if defined(__APPLE__) || defined(__NetBSD__)
 #define NBZ_STAT_MTIME_NSEC(st) ((uint32_t)(st).st_mtimespec.tv_nsec)
 #elif defined(_WIN32)
@@ -278,7 +290,7 @@ static inline int nbz_atomic_cas_int(volatile int *p, int oldv, int newv) {
 #define NBZ_STAT_MTIME_NSEC(st) ((uint32_t)(st).st_mtim.tv_nsec)
 #endif
 
-/* --- Complete Win32 POSIX Compatibility Layer (Zero External Dependencies) --- */
+/* --- complete win32 posix compatibility layer (zero external dependencies) --- */
 #if defined(_WIN32)
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -323,7 +335,7 @@ typedef uint32_t gid_t;
 #define strcasecmp  _stricmp
 #define strncasecmp _strnicmp
 #ifndef strtok_r
-#define strtok_r    strtok_s
+#define strtok_r(s, d, p) strtok_s((s), (d), (p))
 #endif
 #undef fseeko
 #undef ftello
@@ -350,9 +362,32 @@ static wchar_t *nbz_utf8_to_wide_raw(const char *s) {
 
 static int nbz_wide_to_utf8(const wchar_t *w, char *out, size_t cap) {
   if (!w || !out || cap == 0U) return 0;
-  int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, NULL, NULL);
+  int icap = (cap > (size_t)INT_MAX) ? INT_MAX : (int)cap;
+  int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, out, icap, NULL, NULL);
   if (n <= 0) { out[0] = '\0'; return 0; }
   return 1;
+}
+
+static void nbz_win_set_errno_from_gle(DWORD le) {
+  switch (le) {
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND:
+    case ERROR_INVALID_DRIVE:
+    case ERROR_BAD_NETPATH:
+    case ERROR_INVALID_NAME:     errno = ENOENT; break;
+    case ERROR_ACCESS_DENIED:
+    case ERROR_SHARING_VIOLATION:
+    case ERROR_LOCK_VIOLATION:   errno = EACCES; break;
+    case ERROR_FILE_EXISTS:
+    case ERROR_ALREADY_EXISTS:   errno = EEXIST; break;
+    case ERROR_DISK_FULL:
+    case ERROR_HANDLE_DISK_FULL: errno = ENOSPC; break;
+    case ERROR_NOT_ENOUGH_MEMORY:
+    case ERROR_OUTOFMEMORY:      errno = ENOMEM; break;
+    case ERROR_DIR_NOT_EMPTY:    errno = ENOTEMPTY; break;
+    case ERROR_INVALID_PARAMETER:errno = EINVAL; break;
+    default:                     errno = EIO; break;
+  }
 }
 
 static int nbz_win_wide_or_parent_exists(const wchar_t *w) {
@@ -368,7 +403,7 @@ static int nbz_win_wide_or_parent_exists(const wchar_t *w) {
   return (GetFileAttributesW(par) != INVALID_FILE_ATTRIBUTES) ? 1 : 0;
 }
 
-/* Transparently translate WSL2 Linux paths (/mnt/<drive>/... and /home/... when invoked from WSL interop) */
+/* transparently translate wsl2 linux paths (/mnt/<drive>/... and /home/... when invoked from wsl interop) */
 static wchar_t *nbz_utf8_to_wide(const char *s) {
   if (!s) return NULL;
   wchar_t *w_raw = nbz_utf8_to_wide_raw(s);
@@ -380,7 +415,7 @@ static wchar_t *nbz_utf8_to_wide(const char *s) {
     return w_raw;
   }
 
-  /* 1. /mnt/<drive>/... -> <DRIVE>:\... when literal /mnt/... is absent on current Windows drive */
+  /* 1. /mnt/<drive>/... -> <drive>:\... when literal /mnt/... is absent on current windows drive */
   if (strncmp(s, "/mnt/", 5U) == 0 && isalpha((unsigned char)s[5]) && (s[6] == '/' || s[6] == '\0')) {
     if (!nbz_win_wide_or_parent_exists(w_raw)) {
       char mapped[PATH_MAX];
@@ -392,7 +427,7 @@ static wchar_t *nbz_utf8_to_wide(const char *s) {
     return w_raw;
   }
 
-  /* 2. POSIX path (/home/..., /tmp/..., etc.) launched from WSL2 interop (UNC CWD \\wsl.localhost\<Distro>\...) */
+  /* 2. posix path (/home/..., /tmp/..., etc.) launched from wsl2 interop (unc cwd \\wsl.localhost\<distro>\...) */
   if (!nbz_win_wide_or_parent_exists(w_raw)) {
     char unc_root[512];
     unc_root[0] = '\0';
@@ -560,7 +595,7 @@ static int nbz_win_mkdir(const char *p, uint32_t mode) {
 
 static int nbz_win_rmdir(const char *p) {
   wchar_t *w = nbz_utf8_to_wide(p);
-  if (!w) return -1;
+  if (!w) { errno = EINVAL; return -1; }
   SetFileAttributesW(w, FILE_ATTRIBUTE_NORMAL);
   int r = _wrmdir(w);
   free(w);
@@ -570,7 +605,7 @@ static int nbz_win_rmdir(const char *p) {
 
 static int nbz_win_unlink(const char *p) {
   wchar_t *w = nbz_utf8_to_wide(p);
-  if (!w) return -1;
+  if (!w) { errno = EINVAL; return -1; }
   SetFileAttributesW(w, FILE_ATTRIBUTE_NORMAL);
   int r = _wunlink(w);
   free(w);
@@ -580,7 +615,7 @@ static int nbz_win_unlink(const char *p) {
 
 static int nbz_win_chdir(const char *p) {
   wchar_t *w = nbz_utf8_to_wide(p);
-  if (!w) return -1;
+  if (!w) { errno = EINVAL; return -1; }
   int r = _wchdir(w);
   free(w);
   return r;
@@ -589,7 +624,7 @@ static int nbz_win_chdir(const char *p) {
 
 static int nbz_win_chmod(const char *p, uint32_t mode) {
   wchar_t *w = nbz_utf8_to_wide(p);
-  if (!w) return -1;
+  if (!w) { errno = EINVAL; return -1; }
   int pmode = ((mode & 0200U) ? _S_IWRITE : 0) | _S_IREAD;
   if (mode & 0200U) SetFileAttributesW(w, FILE_ATTRIBUTE_NORMAL);
   int r = _wchmod(w, pmode);
@@ -600,7 +635,7 @@ static int nbz_win_chmod(const char *p, uint32_t mode) {
 
 static int nbz_win_access(const char *p, int amode) {
   wchar_t *w = nbz_utf8_to_wide(p);
-  if (!w) return -1;
+  if (!w) { errno = EINVAL; return -1; }
   int r = _waccess(w, amode & 6);
   free(w);
   return r;
@@ -611,27 +646,36 @@ static int nbz_win_rename(const char *src_p, const char *dst_p) {
   wchar_t *ws = nbz_utf8_to_wide(src_p);
   wchar_t *wd = nbz_utf8_to_wide(dst_p);
   int ok = 0;
+  DWORD gle = ERROR_INVALID_PARAMETER;
   if (ws && wd) {
     SetFileAttributesW(wd, FILE_ATTRIBUTE_NORMAL);
-    ok = MoveFileExW(ws, wd, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) ? 1 : 0;
+    if (MoveFileExW(ws, wd, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED)) ok = 1;
+    else gle = GetLastError();
   }
   free(ws); free(wd);
-  if (!ok) { errno = EACCES; return -1; }
+  if (!ok) { nbz_win_set_errno_from_gle(gle); return -1; }
   return 0;
 }
 #define rename nbz_win_rename
 
 static char *nbz_win_realpath(const char *p, char resolved[PATH_MAX]) {
   wchar_t *wp = nbz_utf8_to_wide(p);
-  if (!wp) return NULL;
+  if (!wp) { errno = EINVAL; return NULL; }
   wchar_t wout[PATH_MAX];
   DWORD n = GetFullPathNameW(wp, PATH_MAX, wout, NULL);
   free(wp);
-  if (n == 0 || n >= PATH_MAX) return NULL;
-  if (GetFileAttributesW(wout) == INVALID_FILE_ATTRIBUTES) return NULL;
+  if (n == 0 || n >= PATH_MAX) { errno = (n >= PATH_MAX) ? ENAMETOOLONG : ENOENT; return NULL; }
+  if (GetFileAttributesW(wout) == INVALID_FILE_ATTRIBUTES) {
+    nbz_win_set_errno_from_gle(GetLastError());
+    return NULL;
+  }
   char *dst = resolved ? resolved : (char *)malloc(PATH_MAX);
-  if (!dst) return NULL;
-  if (!nbz_wide_to_utf8(wout, dst, PATH_MAX)) { if (!resolved) free(dst); return NULL; }
+  if (!dst) { errno = ENOMEM; return NULL; }
+  if (!nbz_wide_to_utf8(wout, dst, PATH_MAX)) {
+    if (!resolved) free(dst);
+    errno = ENAMETOOLONG;
+    return NULL;
+  }
   for (char *c = dst; *c; ++c) { if (*c == '\\') *c = '/'; }
   return dst;
 }
@@ -647,8 +691,9 @@ static ssize_t nbz_win_pread(int fd, void *buf, size_t count, int64_t offset) {
   DWORD want = (count > 0x40000000U) ? 0x40000000U : (DWORD)count;
   DWORD got = 0;
   if (!ReadFile(h, buf, want, &got, &ov)) {
-    if (GetLastError() == ERROR_HANDLE_EOF) return 0;
-    errno = EIO;
+    DWORD le = GetLastError();
+    if (le == ERROR_HANDLE_EOF) return 0;
+    nbz_win_set_errno_from_gle(le);
     return -1;
   }
   return (ssize_t)got;
@@ -670,8 +715,8 @@ static int symlink(const char *t, const char *l) {
       FARPROC fp = GetProcAddress(k32, "CreateSymbolicLinkW");
       if (fp) memcpy(&fn_csl, &fp, sizeof(fn_csl));
     }
-    /* SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE == 0x2; verify target attribute exists
-     * because Wine's kernelbase CreateSymbolicLinkW stub returns TRUE without creating a file. */
+    /* symbolic_link_flag_allow_unprivileged_create == 0x2; verify target attribute exists
+     * because wine's kernelbase createsymboliclinkw stub returns true without creating a file. */
     if (fn_csl && (fn_csl(wl, wt, 0x2U) || fn_csl(wl, wt, 0U))) {
       if (GetFileAttributesW(wl) != INVALID_FILE_ATTRIBUTES) ok = 1;
     }
@@ -679,7 +724,7 @@ static int symlink(const char *t, const char *l) {
   free(wt);
   free(wl);
   if (ok) return 0;
-  /* Unprivileged Windows fallback (like Git core.symlinks=false): copy target if regular file, else write link text */
+  /* unprivileged windows fallback (like git core.symlinks=false): copy target if regular file, else write link text */
   if (t[0] != '/' && t[0] != '\\' && !(isalpha((unsigned char)t[0]) && t[1] == ':') && strstr(t, "..") == NULL) {
     char rel_src[PATH_MAX];
     const char *s1 = strrchr(l, '/');
@@ -731,7 +776,7 @@ static FILE *nbz_tmpfile(void) {
   return fp;
 }
 
-/* Win32 opendir / readdir / closedir */
+/* win32 opendir / readdir / closedir */
 struct dirent { char d_name[512]; };
 typedef struct {
   HANDLE           hFind;
@@ -759,15 +804,16 @@ static DIR *opendir(const char *dir_p) {
 
 static struct dirent *readdir(DIR *d) {
   if (!d || d->hFind == INVALID_HANDLE_VALUE) return NULL;
-  if (d->first) {
-    d->first = 0;
-  } else {
-    if (!FindNextFileW(d->hFind, &d->fdata)) return NULL;
+  for (;;) {
+    if (d->first) {
+      d->first = 0;
+    } else {
+      if (!FindNextFileW(d->hFind, &d->fdata)) return NULL;
+    }
+    if (nbz_wide_to_utf8(d->fdata.cFileName, d->ent.d_name, sizeof(d->ent.d_name))) {
+      return &d->ent;
+    }
   }
-  if (!nbz_wide_to_utf8(d->fdata.cFileName, d->ent.d_name, sizeof(d->ent.d_name))) {
-    return readdir(d);
-  }
-  return &d->ent;
 }
 
 static int closedir(DIR *d) {
@@ -777,7 +823,7 @@ static int closedir(DIR *d) {
   return 0;
 }
 
-/* Portable fnmatch (*, ?, [...]) */
+/* portable fnmatch (*, ?, [...]) */
 #define FNM_NOMATCH  1
 #define FNM_NOESCAPE 2
 static int fnmatch(const char *pat, const char *str, int flags) {
@@ -830,7 +876,7 @@ static int fnmatch(const char *pat, const char *str, int flags) {
   return (*p == '\0') ? 0 : FNM_NOMATCH;
 }
 
-/* Portable getopt_long */
+/* portable getopt_long */
 #define no_argument       0
 #define required_argument 1
 #define optional_argument 2
@@ -871,10 +917,13 @@ static int nbz_getopt_token_arity(int argc, char *const argv[], int idx,
 
 static void nbz_getopt_rotate(char **av, int dst, int src, int count) {
   if (dst >= src || count <= 0) return;
-  char *saved[2];
+  char *stk_saved[8];
+  char **saved = (count <= 8) ? stk_saved : (char **)malloc((size_t)count * sizeof(char *));
+  if (!saved) return;
   for (int i = 0; i < count; ++i) saved[i] = av[src + i];
   for (int i = src - 1; i >= dst; --i) av[i + count] = av[i];
   for (int i = 0; i < count; ++i) av[dst + i] = saved[i];
+  if (saved != stk_saved) free(saved);
 }
 
 static int getopt_long(int argc, char *const argv[], const char *optstring,
@@ -958,7 +1007,7 @@ static int getopt_long(int argc, char *const argv[], const char *optstring,
   return (int)(unsigned char)c;
 }
 
-/* Win32 mmap / munmap / msync shim (supports anonymous & file-backed mappings) */
+/* win32 mmap / munmap / msync shim (supports anonymous & file-backed mappings) */
 #define PROT_READ     1
 #define PROT_WRITE    2
 #define MAP_SHARED    1
@@ -972,11 +1021,12 @@ static void *mmap(void *addr, size_t len, int prot, int flags, int fd, int64_t o
   if (flags & MAP_ANONYMOUS) {
     void *p = VirtualAlloc(NULL, len, MEM_COMMIT | MEM_RESERVE,
                            (prot & PROT_WRITE) ? PAGE_READWRITE : PAGE_READONLY);
-    return p ? p : MAP_FAILED;
+    if (!p) return MAP_FAILED;
+    return p;
   }
-  /* File-backed mappings on Windows: use VirtualAlloc + sequential pread instead of
-   * CreateFileMappingW/MapViewOfFile, avoiding 0xC0000006 STATUS_IN_PAGE_ERROR faults on
-   * \\wsl.localhost 9P shares and kernel section locks that block MoveFileExW/DeleteFileW. */
+  /* file-backed mappings on windows: use virtualalloc + sequential pread instead of
+   * createfilemappingw/mapviewoffile, avoiding 0xc0000006 status_in_page_error faults on
+   * \\wsl.localhost 9p shares and kernel section locks that block movefileexw/deletefilew. */
   if (fd < 0 || (prot & PROT_WRITE)) return MAP_FAILED;
   uint8_t *p = (uint8_t *)VirtualAlloc(NULL, len, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
   if (!p) return MAP_FAILED;
@@ -1002,6 +1052,9 @@ static int munmap(void *addr, size_t len) {
   if (!addr || addr == MAP_FAILED) return -1;
   return VirtualFree(addr, 0, MEM_RELEASE) ? 0 : -1;
 }
+#ifndef msync
+#define msync(addr, len, flags) (0)
+#endif
 
 static HANDLE g_win_orig_stderr = INVALID_HANDLE_VALUE;
 
@@ -1115,7 +1168,7 @@ static int nbz_gpu_try_call(const char *stage, nbz_gpu_guarded_fn_t fn, void *ar
   return 0;
 }
 
-/* Win32 Pthread & Portable Synchronization Wrappers */
+/* win32 pthread & portable synchronization wrappers */
 typedef HANDLE pthread_t;
 typedef struct {
   INIT_ONCE        once;
@@ -1188,7 +1241,7 @@ static int pthread_create(pthread_t *t, const void *attr, void *(*fn)(void *), v
   if (!s) return ENOMEM;
   s->fn = fn; s->arg = arg;
   unsigned stk_res = (sizeof(void *) >= 8U) ? (8U << 20U) : (4U << 20U);
-  uintptr_t h = _beginthreadex(NULL, stk_res, nbz_win_thr_entry, s, 0x00010000U /* STACK_SIZE_PARAM_IS_A_RESERVATION */, NULL);
+  uintptr_t h = _beginthreadex(NULL, stk_res, nbz_win_thr_entry, s, 0x00010000U /* stack_size_param_is_a_reservation */, NULL);
   if (h == 0) h = _beginthreadex(NULL, 0, nbz_win_thr_entry, s, 0, NULL);
   if (h == 0) { free(s); return EAGAIN; }
   *t = (HANDLE)h;
@@ -1222,9 +1275,9 @@ static inline int nbz_gpu_try_call(const char *stage, nbz_gpu_guarded_fn_t fn, v
   fn(arg);
   return 1;
 }
-#endif /* _WIN32 */
+#endif /* _win32 */
 
-/* --- Unified NBZ Thread / Mutex / Dir-Listing Wrappers (Used by Multi-GPU Engine) --- */
+/* --- unified nbz thread / mutex / dir-listing wrappers (used by multi-gpu engine) --- */
 typedef pthread_mutex_t nbz_mutex_t;
 typedef pthread_once_t  nbz_once_t;
 typedef pthread_t       nbz_thread_t;
@@ -1345,28 +1398,28 @@ static inline int nbz_is_abs_path(const char *p) {
   return 0;
 }
 
-/* Forward declarations for Multi-GPU Rainbow builders */
+/* forward declarations for multi-gpu rainbow builders */
 static int nbz_gpu_compute_dict20(uint32_t *out_buckets);
 static int nbz_gpu_compute_dict24(uint32_t *out_buckets);
 
-#define NBZ_VERSION_STR        "5.2.0"
+#define NBZ_VERSION_STR        "5.3.0"
 #define NBZ_FORMAT_VERSION     3U
-#define NBZ_MAGIC_HDR          0x4E425A33U /* "NBZ3" */
-#define NBZ_MAGIC_META         0x4D455441U /* "META" */
-#define NBZ_MAGIC_BLK3         0x424C4B33U /* "BLK3" */
-#define NBZ_MAGIC_NBZI         0x4E425A49U /* "NBZI" */
-#define NBZ_MAGIC_NBZC         0x4E425A43U /* "NBZC" — Deferred Archive Internal Content Catalog */
-#define NBZ_MAGIC_END3         0x454E4433U /* "END3" */
-#define NBZ_MAGIC_NBZR         0x4E425A52U /* "NBZR" — Archive Recompression Recipe */
+#define NBZ_MAGIC_HDR          0x4E425A33U /* "nbz3" */
+#define NBZ_MAGIC_META         0x4D455441U /* "meta" */
+#define NBZ_MAGIC_BLK3         0x424C4B33U /* "blk3" */
+#define NBZ_MAGIC_NBZI         0x4E425A49U /* "nbzi" */
+#define NBZ_MAGIC_NBZC         0x4E425A43U /* "nbzc" -- deferred archive internal content catalog */
+#define NBZ_MAGIC_END3         0x454E4433U /* "end3" */
+#define NBZ_MAGIC_NBZR         0x4E425A52U /* "nbzr" -- archive recompression recipe */
 
 #define NBZ_FLAG_IS_TAR        0x01U
 #define NBZ_FLAG_HAS_CDC       0x02U
 #define NBZ_FLAG_HAS_CHECKSUM  0x04U
 #define NBZ_FLAG_ULTRA_MODE    0x08U
 #define NBZ_FLAG_NO_METADATA   0x10U
-#define NBZ_FLAG_SINGLE_RECOMP 0x20U /* Single compressed archive unpacked + command/RAM-recompressed */
+#define NBZ_FLAG_SINGLE_RECOMP 0x20U /* single compressed archive unpacked + command/ram-recompressed */
 
-/* USTAR vendor typeflags for Archive Extraction + Command/RAM-Emulated Recompression Capsules & Content Clones */
+/* ustar vendor typeflags for archive extraction + command/ram-emulated recompression capsules & content clones */
 #define NBZ_TAR_TYPE_RECOMP        'R'
 #define NBZ_TAR_TYPE_CLONE         'C'
 #define NBZ_TAR_TYPE_INNER_FILE    'F'
@@ -1374,8 +1427,8 @@ static int nbz_gpu_compute_dict24(uint32_t *out_buckets);
 #define NBZ_TAR_TYPE_INNER_DIR     'D'
 #define NBZ_TAR_TYPE_INNER_SYMLINK 'S'
 
-#define NBZ_BLK_FLAG_CDC       0x01U /* Legacy 32 MiB ring-seq CDC */
-#define NBZ_BLK_FLAG_CDC_V2    0x02U /* Whole-archive 512b/1024b span-recipe CDC */
+#define NBZ_BLK_FLAG_CDC       0x01U /* legacy 32 mib ring-seq cdc */
+#define NBZ_BLK_FLAG_CDC_V2    0x02U /* whole-archive 512b/1024b span-recipe cdc */
 #define NBZ_BLK_FLAG_ANY_CDC   0x03U
 
 #define NBZ_MIN_BLOCK_SIZE     (64U * 1024U)
@@ -1385,25 +1438,28 @@ static int nbz_gpu_compute_dict24(uint32_t *out_buckets);
 #define NBZ_NUM_SEQS           16U
 #define NBZ_NUM_ULTRA_ALGOS    16U
 
-/* Configurable Long-Hash, Truncated-SHA256 Dyadic Brute-Force & Disk-Backed mmap Settings */
-static uint32_t g_opt_hash_bits     = 0U;          /* 0 = auto (24..25), or explicit 16..29 (up to 1.5 GiB!) */
-static uint32_t g_opt_digest_bytes  = 128U;        /* 1024-bit default; configurable 32..512 B (256..4096 bits!) */
+/* configurable long-hash, truncated-sha256 dyadic brute-force & disk-backed mmap settings */
+static uint32_t g_opt_hash_bits     = 0U;          /* 0 = auto (24..25), or explicit 16..29 (up to 1.5 gib!) */
+static uint32_t g_opt_digest_bytes  = 128U;        /* 1024-bit default; configurable 32..512 b (256..4096 bits!) */
 static uint32_t g_opt_cdc_min_gear  = 2048U;                  /* 512 .. 8192 */
-static uint64_t g_opt_cdc_mask8     = 0x07FF000000000000ULL;  /* Default ~4 KiB 1-byte shift-invariant FastCDC Gear mask */
-static int      g_opt_sha_bf        = 0;           /* Prioritize Truncated-SHA256 Dyadic Brute-Force codec */
-static uint32_t g_opt_sha_bf_budget = 0U;          /* 0 = level-scaled 8K..64M, or explicit 8192..67108864 */
-static int      g_opt_round_robin   = 0;           /* Exhaustive un-gated 32-round 16-codec round-robin convergence */
+static uint64_t g_opt_cdc_mask8     = 0x07FF000000000000ULL;  /* default ~4 kib 1-byte shift-invariant fastcdc gear mask */
+static int      g_opt_sha_bf        = 0;           /* prioritize truncated-sha256 dyadic brute-force codec */
+static uint32_t g_opt_sha_bf_budget = 0U;          /* 0 = level-scaled 8k..64m, or explicit 8192..67108864 */
+static int      g_opt_round_robin   = 0;           /* exhaustive un-gated 32-round 17-codec round-robin convergence */
+static int      g_opt_visual_vec    = 0;           /* prioritize 2d visual vector-image 536.87m-pattern codec */
+static uint64_t g_nbz_vec2d_last_patterns_evaluated = 0ULL;
+static uint32_t g_nbz_vec2d_last_layers             = 0U;
 static char     g_opt_cache_dir[PATH_MAX] = "";
-static int      g_opt_recompress   = 1;           /* Extract & recompress nested/input archives by default */
-static int      g_recomp_threads    = 4;          /* Parallel workers for exhaustive command+RAM search */
-static int      g_opt_archive_depth = 5;          /* Default 5 embedded archive layers deep (-1 = unlimited) */
+static int      g_opt_recompress   = 1;           /* extract & recompress nested/input archives by default */
+static int      g_recomp_threads    = 4;          /* parallel workers for exhaustive command+ram search */
+static int      g_opt_archive_depth = 5;          /* default 5 embedded archive layers deep (-1 = unlimited) */
 static int      g_opt_quiet         = 0;
 static int      g_opt_verbose       = 0;
 static int      g_in_trial_measure  = 0;
 static const char *g_decode_prog_phase = NULL;
 
 /* ============================================================================
- * 1. Big-Endian Wire Helpers, Varints, Robust I/O & System RAM Budget Guard
+ * 1. big-endian wire helpers, varints, robust i/o & system ram budget guard
  * ============================================================================ */
 
 static inline uint16_t read_be16(const uint8_t *p) {
@@ -1573,7 +1629,7 @@ static uint64_t read_u64_sysfile(const char *path) {
   return val;
 }
 
-/* Detect available RAM across Linux /proc/meminfo, WSL2, and cgroup v1/v2 limits */
+/* detect available ram across linux /proc/meminfo, wsl2, and cgroup v1/v2 limits */
 #endif
 
 static uint64_t nbz_detect_avail_memory_bytes(void) {
@@ -1643,7 +1699,7 @@ static uint64_t nbz_detect_avail_memory_bytes(void) {
     uint64_t cg1_rem = (cg1_max > cg1_cur + (64ULL << 20U)) ? (cg1_max - cg1_cur) : (cg1_max / 2ULL);
     if (cg1_rem < avail) avail = cg1_rem;
   }
-  /* Clamp to 1.5 GiB on 32-bit x86/ARM so virtual address space is never exhausted on 64-bit kernels */
+  /* clamp to 1.5 gib on 32-bit x86/arm so virtual address space is never exhausted on 64-bit kernels */
   if (sizeof(size_t) < 8U && avail > (1536ULL << 20U)) {
     avail = 1536ULL << 20U;
   }
@@ -1655,7 +1711,7 @@ static uint32_t nbz_compute_batch_workers(size_t block_size, int requested_threa
                                           int is_decompress, size_t reserve_bytes) {
   if (requested_threads <= 1) return 1U;
   uint64_t avail = nbz_detect_avail_memory_bytes();
-  /* 55% available-RAM ceiling; anonymous demand-paged CDC tables only fault active slots (~25% RSS) */
+  /* 55% available-ram ceiling; anonymous demand-paged cdc tables only fault active slots (~25% rss) */
   uint64_t budget = (avail * 55ULL) / 100ULL;
   uint64_t eff_reserve = (uint64_t)(reserve_bytes / 4U);
   if (budget > eff_reserve + (64ULL << 20U)) {
@@ -1679,7 +1735,7 @@ static uint32_t nbz_compute_batch_workers(size_t block_size, int requested_threa
 }
 
 /* ============================================================================
- * 2. Clean-Room FIPS 180-4 SHA-256 & 16-Bit SHA-256 Rainbow Dictionary
+ * 2. clean-room fips 180-4 sha-256 & 16-bit sha-256 rainbow dictionary
  * ============================================================================ */
 
 static const uint32_t k_sha256_rc[64] = {
@@ -1757,11 +1813,11 @@ static int nbz_has_armv8_sha2(void) {
     if (sysctlbyname("hw.optional.arm.FEAT_SHA256", &v, &vl, NULL, 0) != 0) {
       vl = sizeof(v);
       (void)sysctlbyname("hw.optional.armv8_2_sha512", &v, &vl, NULL, 0);
-      if (!v) v = 1; /* All Apple Silicon M1..M4 implement FEAT_SHA256 */
+      if (!v) v = 1; /* all apple silicon m1..m4 implement feat_sha256 */
     }
     c = v ? 1 : 0;
 #elif defined(_WIN32)
-    c = IsProcessorFeaturePresent(30 /* PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE */) ? 1 : 0;
+    c = IsProcessorFeaturePresent(30 /* pf_arm_v8_crypto_instructions_available */) ? 1 : 0;
 #else
     c = 0;
 #endif
@@ -1984,7 +2040,7 @@ typedef struct {
 static nbz_sha256_dict_t g_sha_dict;
 static pthread_once_t    g_sha_dict_once = PTHREAD_ONCE_INIT;
 
-/* Shared zero-malloc 16-bit (65536-entry) ranked Rainbow table finalizer */
+/* shared zero-malloc 16-bit (65536-entry) ranked rainbow table finalizer */
 static void nbz_finalize_dict16_tables(nbz_sha256_dict_t *d) {
   uint32_t sum = 0U;
   uint8_t max_c = 0U;
@@ -2038,7 +2094,7 @@ static inline const nbz_sha256_dict_t *nbz_get_sha256_dict(void) {
   return &g_sha_dict;
 }
 
-/* ---------------- Clean-Room FIPS 180-4 SHA-512 (512-Bit) & 16b/20b SHA-512 Rainbow ---------------- */
+/* ---------------- clean-room fips 180-4 sha-512 (512-bit) & 16b/20b sha-512 rainbow ---------------- */
 
 static const uint64_t k_sha512_rc[80] = {
   0x428a2f98d728ae22ULL, 0x7137449123ef65cdULL, 0xb5c0fbcfec4d3b2fULL, 0xe9b5dba58189dbbcULL,
@@ -2206,7 +2262,7 @@ static inline const nbz_sha256_dict_t *nbz_get_sha512_dict16(void) {
   return &g_sha512_dict16;
 }
 
-/* 20-Bit (1,048,576-Word) SHA-512 Rainbow Dictionary (~385,700 Zero-Ordinal Singletons) */
+/* 20-bit (1,048,576-word) sha-512 rainbow dictionary (~385,700 zero-ordinal singletons) */
 #define NBZ_DICT20_SIZE (1U << 20U)
 #define NBZ_DICT20_SMAX (NBZ_DICT20_SIZE / 2U)
 #define NBZ_DICT20_OFF_IN2RANK 64ULL
@@ -2223,7 +2279,7 @@ static void nbz_cleanup_cache_on_exit(void);
 static void nbz_free_bf_memo_cache(void);
 static void nbz_rm_rf(const char *dir_path);
 
-/* Shared O(N) ranked bucket-table builder for 20-bit SHA-512 and 24-bit SHAKE-256 Rainbow Dictionaries */
+/* shared o(n) ranked bucket-table builder for 20-bit sha-512 and 24-bit shake-256 rainbow dictionaries */
 static void nbz_populate_ranked_rainbow_table(uint32_t *in2rank_io, uint32_t *bhead, uint32_t *collid,
                                               uint32_t *rank2b, uint32_t *single, uint8_t *bcnt,
                                               uint8_t *in2ord, uint32_t dict_size, uint32_t smax,
@@ -2317,14 +2373,14 @@ static void nbz_bind_dict20_ptrs(nbz_sha512_dict20_t *d, uint8_t *base, uint32_t
 
 static void nbz_init_sha512_dict20_once(void) {
   memset(&g_sha512_dict20, 0, sizeof(g_sha512_dict20));
-  /* Ensure any resolved .nb cache directory is registered for cleanup on exit */
+  /* ensure any resolved .nb cache directory is registered for cleanup on exit */
   char cdir[PATH_MAX];
   nbz_resolve_cache_dir(cdir);
   (void)cdir;
 
   void *mp = mmap(NULL, (size_t)NBZ_DICT20_FILE_BYTES, PROT_READ | PROT_WRITE,
                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  if (mp == MAP_FAILED) return;
+  if (mp == MAP_FAILED || !mp) return;
   uint8_t  *base    = (uint8_t *)mp;
   uint32_t *in2rank = (uint32_t *)(base + NBZ_DICT20_OFF_IN2RANK);
   uint32_t *bhead   = (uint32_t *)(base + NBZ_DICT20_OFF_BHEAD);
@@ -2367,7 +2423,7 @@ static inline const nbz_sha512_dict20_t *nbz_get_sha512_dict20(void) {
   return g_sha512_dict20.ready ? &g_sha512_dict20 : NULL;
 }
 
-/* ---------------- Clean-Room NIST FIPS 202 Keccak-f[1600] (SHA3-512 & 1024-Bit SHAKE-256 XOF) ---------------- */
+/* ---------------- clean-room nist fips 202 keccak-f[1600] (sha3-512 & 1024-bit shake-256 xof) ---------------- */
 
 static inline uint64_t rotl64(uint64_t x, unsigned int n) {
   n &= 63U;
@@ -2423,7 +2479,7 @@ static void nbz_keccak_sponge(const uint8_t *in_buf, size_t in_len,
                               uint8_t *out_buf, size_t out_len) {
   uint64_t st[25];
   memset(st, 0, sizeof(st));
-  uint8_t *sb = (uint8_t *)st; /* Note: Oryon/x86_64 are little-endian; enforce byte-exact LE below */
+  uint8_t *sb = (uint8_t *)st; /* note: oryon/x86_64 are little-endian; enforce byte-exact le below */
   (void)sb;
 
   uint8_t blk[144];
@@ -2470,13 +2526,13 @@ static inline void nbz_shake256_xof(const void *data, size_t len, uint8_t *out, 
   nbz_keccak_sponge((const uint8_t *)data, len, 136U, 0x1FU, out, out_len);
 }
 
-/* ---------------- Disk-Backed mmap 24-Bit (16,777,216-Word) 1024-Bit SHAKE-256 Rainbow Dictionary ---------------- */
+/* ---------------- disk-backed mmap 24-bit (16,777,216-word) 1024-bit shake-256 rainbow dictionary ---------------- */
 
 #define NBZ_DICT24_BITS 24U
 #define NBZ_DICT24_SIZE (1U << NBZ_DICT24_BITS) /* 16,777,216 */
 #define NBZ_DICT24_SMAX (NBZ_DICT24_SIZE / 2U)  /* 8,388,608 */
 
-/* Disk mmap layout (320 MiB + 64B header) */
+/* disk mmap layout (320 mib + 64b header) */
 #define NBZ_DICT24_OFF_HDR       0ULL
 #define NBZ_DICT24_OFF_IN2RANK   64ULL
 #define NBZ_DICT24_OFF_BHEAD     (NBZ_DICT24_OFF_IN2RANK  + (uint64_t)NBZ_DICT24_SIZE * 4ULL)
@@ -2514,14 +2570,14 @@ typedef struct {
 static inline uint32_t nbz_shake256_word_bucket24(uint32_t w) {
   uint64_t st[25];
   memset(st, 0, sizeof(st));
-  /* Absorb 3-byte big-endian word + SHAKE-256 0x1F suffix + rate=136 closing bit */
+  /* absorb 3-byte big-endian word + shake-256 0x1f suffix + rate=136 closing bit */
   st[0]  = (uint64_t)((w >> 16U) & 0xFFU) |
            ((uint64_t)((w >> 8U) & 0xFFU) << 8U) |
            ((uint64_t)(w & 0xFFU) << 16U) |
            ((uint64_t)0x1FU << 24U);
   st[16] = 0x8000000000000000ULL;
   nbz_keccak_f1600(st);
-  /* Fold all 1,024 bits (16 lanes x 64 bits) of SHAKE-256 output into a 24-bit bucket */
+  /* fold all 1,024 bits (16 lanes x 64 bits) of shake-256 output into a 24-bit bucket */
   uint64_t acc = 0ULL;
   for (int k = 0; k < 16; ++k) acc ^= rotl64(st[k], (unsigned int)(k * 3));
   return (uint32_t)((acc ^ (acc >> 24U) ^ (acc >> 48U)) & 0xFFFFFFU);
@@ -2604,7 +2660,7 @@ static void nbz_resolve_cache_dir(char out_dir[PATH_MAX]) {
   char exe_p[PATH_MAX];
   if (nbz_get_self_exe_path(exe_p)) {
 #if defined(_WIN32)
-    /* Never place scratch cache on a UNC / \\wsl.localhost 9P share; use local NTFS %TEMP% instead */
+    /* never place scratch cache on a unc / \\wsl.localhost 9p share; use local ntfs %temp% instead */
     int is_unc = ((exe_p[0] == '/' && exe_p[1] == '/') || (exe_p[0] == '\\' && exe_p[1] == '\\'));
 #else
     int is_unc = 0;
@@ -2671,7 +2727,7 @@ static void nbz_init_shake256_dict24_once(void) {
 
   void *mp = mmap(NULL, (size_t)NBZ_DICT24_FILE_BYTES, PROT_READ | PROT_WRITE,
                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  if (mp == MAP_FAILED) return;
+  if (mp == MAP_FAILED || !mp) return;
   uint8_t  *base    = (uint8_t *)mp;
   uint32_t *in2rank = (uint32_t *)(base + NBZ_DICT24_OFF_IN2RANK);
   uint32_t *bhead   = (uint32_t *)(base + NBZ_DICT24_OFF_BHEAD);
@@ -2754,7 +2810,7 @@ static inline const nbz_shake256_dict24_t *nbz_get_shake256_dict24(void) {
 }
 
 /* ============================================================================
- * 3. Entropy Coders: RLE0, 256-Symbol Order-0 rANS & Canonical Huffman
+ * 3. entropy coders: rle0, 256-symbol order-0 rans & canonical huffman
  * ============================================================================ */
 
 #define RANS_SCALE_BITS 12U
@@ -2899,7 +2955,7 @@ static size_t nbz_rans0_encode_raw(const uint8_t *in_buf, size_t in_len, uint8_t
     if (freq[s] > 0U) op += put_uvarint(out_buf + op, (uint64_t)(freq[s] - 1U));
   }
 
-  /* Cap reverse stream buffer to in_len since any expansion >= in_len aborts immediately */
+  /* cap reverse stream buffer to in_len since any expansion >= in_len aborts immediately */
   size_t rev_cap = in_len;
   uint8_t *rev = (uint8_t *)malloc(rev_cap);
   if (!rev) return 0U;
@@ -2942,7 +2998,7 @@ static size_t nbz_rans_compress(const uint8_t *in_buf, size_t in_len, uint8_t *o
   size_t best_len = nbz_rans0_encode_raw(in_buf, in_len, out_buf, out_cap);
 
   if (in_len >= 16U && memchr(in_buf, 0, in_len) != NULL) {
-    /* Always attempt RLE0 + rANS; retain only if strictly smaller than best_len and in_len */
+    /* always attempt rle0 + rans; retain only if strictly smaller than best_len and in_len */
     size_t rle_cap = in_len + 16U;
     uint8_t *rle_buf = (uint8_t *)malloc(rle_cap);
     if (rle_buf) {
@@ -3065,7 +3121,7 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
 static int nbz_bighash_lz_decode_raw_safe(const uint8_t *in_buf, size_t in_len,
                                           uint8_t *out_buf, size_t expected_orig_len);
 
-/* In-place sub-plane packer (mode 0=raw, 1=Order-0 rANS, 2=BigHash-LZ, 3=Compact Alphabet Bitpack <=64 syms) */
+/* in-place sub-plane packer (mode 0=raw, 1=order-0 rans, 2=bighash-lz, 3=compact alphabet bitpack <=64 syms) */
 static size_t nbz_pack_small_alphabet(const uint8_t *plane, size_t plen, uint8_t *out, size_t out_cap) {
   if (plen < 6U || out_cap < 4U) return 0U;
   uint8_t present[256];
@@ -3291,7 +3347,7 @@ static int nbz_unpack_subplane_safe(const uint8_t *src, size_t src_len, size_t *
   return 1;
 }
 
-/* Clustered Order-1 (256-ctx) & Big-Hash Order-2 (1024-ctx) Multi-Stream rANS */
+/* clustered order-1 (256-ctx) & big-hash order-2 (1024-ctx) multi-stream rans */
 static inline uint32_t nbz_ctx_hash2(uint8_t c2, uint8_t c1) {
   return (((uint32_t)c2 * 16777619U) ^ ((uint32_t)c1 * 2166136261U)) >> 22U; /* 10-bit [0..1023] */
 }
@@ -3314,7 +3370,7 @@ static uint64_t nbz_cluster_contexts(const uint32_t *cnt_mat, const uint32_t *ct
   uint8_t  seed_top[16];
   uint32_t n_seeds = 0U;
 
-  /* Pick high-mass contexts with distinct modal symbols first */
+  /* pick high-mass contexts with distinct modal symbols first */
   uint8_t used_ctx[1024];
   memset(used_ctx, 0, n_ctxs);
   for (uint32_t pass = 0U; pass < 2U && n_seeds < n_grps; ++pass) {
@@ -3392,7 +3448,7 @@ static uint64_t nbz_cluster_contexts(const uint32_t *cnt_mat, const uint32_t *ct
     }
   }
 
-  /* Estimate total compressed bit cost including per-group table headers */
+  /* estimate total compressed bit cost including per-group table headers */
   uint64_t est_bits = (uint64_t)n_ctxs * 4ULL + 128ULL;
   for (uint32_t g = 0U; g < n_seeds; ++g) {
     if (grp_tot[g] == 0U) continue;
@@ -3493,6 +3549,7 @@ static size_t nbz_ctx_rans_compress(const uint8_t *in_buf, size_t in_len, uint8_
   out_buf[op++] = (uint8_t)((use_order2 ? 0x80U : 0x00U) | (uint8_t)n_grps);
 
   uint8_t packed_map[512];
+  memset(packed_map, 0, sizeof(packed_map));
   size_t map_bytes = n_ctxs / 2U;
   for (size_t k = 0U; k < map_bytes; ++k) {
     packed_map[k] = (uint8_t)(((cmap[2U * k] & 0x0FU) << 4U) | (cmap[2U * k + 1U] & 0x0FU));
@@ -3774,7 +3831,7 @@ static int nbz_huffman_decompress_safe(const uint8_t *in_buf, size_t in_len, uin
 }
 
 /* ============================================================================
- * 4. 16 Orthogonal Sequences/Transforms, Lookahead LZ77, & Genuine BWT+MTF
+ * 4. 16 orthogonal sequences/transforms, lookahead lz77, & genuine bwt+mtf
  * ============================================================================ */
 
 static const uint16_t k_primes16[32] = {
@@ -3786,7 +3843,7 @@ static const uint8_t k_lucas_mod[32] = {
   159, 243, 146, 133, 23, 156, 179, 79, 2, 81, 83, 164, 247, 155, 146, 45
 };
 
-/* Zero-malloc forward sequence transform when in_buf != out_buf (saves 64 MiB per worker at -b 64!) */
+/* zero-malloc forward sequence transform when in_buf != out_buf (saves 64 mib per worker at -b 64!) */
 static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t *out_buf, size_t len) {
   if (len == 0U) return;
   uint8_t *src_copy = NULL;
@@ -3851,7 +3908,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       }
       break;
     }
-    case 6U: { /* Nibble plane split */
+    case 6U: { /* nibble plane split */
       size_t half = len / 2U;
       for (size_t i = 0U; i < half; ++i) {
         uint8_t b0 = in_buf[2U * i], b1 = in_buf[2U * i + 1U];
@@ -3861,7 +3918,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
       break;
     }
-    case 7U: { /* Gray-code Walsh butterfly + XOR delta */
+    case 7U: { /* gray-code walsh butterfly + xor delta */
       uint8_t prev = 0U;
       for (size_t i = 0U; i < len; ++i) {
         uint8_t g = (uint8_t)(in_buf[i] ^ (in_buf[i] >> 1U));
@@ -3870,7 +3927,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       }
       break;
     }
-    case 8U: { /* 1st-order ZigZag byte delta */
+    case 8U: { /* 1st-order zigzag byte delta */
       uint8_t prev = 0U;
       for (size_t i = 0U; i < len; ++i) {
         uint8_t v = in_buf[i];
@@ -3880,7 +3937,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       }
       break;
     }
-    case 9U: { /* 16-bit Stride-2 Byte-Plane Split + XOR delta */
+    case 9U: { /* 16-bit stride-2 byte-plane split + xor delta */
       size_t half = len / 2U;
       uint8_t ph = 0U, pl = 0U;
       for (size_t i = 0U; i < half; ++i) {
@@ -3892,7 +3949,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
       break;
     }
-    case 10U: { /* 32-bit Stride-4 Byte-Plane Split + byte delta */
+    case 10U: { /* 32-bit stride-4 byte-plane split + byte delta */
       size_t q = len / 4U;
       uint8_t p0 = 0U, p1 = 0U, p2 = 0U, p3 = 0U;
       for (size_t i = 0U; i < q; ++i) {
@@ -3907,7 +3964,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       for (size_t r = 4U * q; r < len; ++r) out_buf[r] = in_buf[r];
       break;
     }
-    case 11U: { /* BF16/FP16 Sign-Separated 8-bit Exponent + Sign/Mantissa Plane Split (.safetensors!) */
+    case 11U: { /* bf16/fp16 sign-separated 8-bit exponent + sign/mantissa plane split (.safetensors!) */
       size_t half = len / 2U;
       for (size_t i = 0U; i < half; ++i) {
         uint8_t lo = in_buf[2U * i], hi = in_buf[2U * i + 1U];
@@ -3917,7 +3974,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       if (len & 1U) out_buf[len - 1U] = in_buf[len - 1U];
       break;
     }
-    case 12U: { /* FP32 Sign-Separated 8-bit Exponent + 3 Mantissa Planes Split */
+    case 12U: { /* fp32 sign-separated 8-bit exponent + 3 mantissa planes split */
       size_t q = len / 4U;
       for (size_t i = 0U; i < q; ++i) {
         uint8_t b0 = in_buf[4U * i], b1 = in_buf[4U * i + 1U];
@@ -3930,7 +3987,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       for (size_t r = 4U * q; r < len; ++r) out_buf[r] = in_buf[r];
       break;
     }
-    case 13U: { /* x86 E8/E9 CALL/JMP relative-to-absolute filter */
+    case 13U: { /* x86 e8/e9 call/jmp relative-to-absolute filter */
       if (in_buf != out_buf) memcpy(out_buf, in_buf, len);
       for (size_t i = 0U; i + 5U <= len; ++i) {
         if (out_buf[i] == 0xE8U || out_buf[i] == 0xE9U) {
@@ -3941,7 +3998,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       }
       break;
     }
-    case 14U: { /* 8x8 Bit-Matrix Transpose */
+    case 14U: { /* 8x8 bit-matrix transpose */
       size_t groups = len / 8U;
       for (size_t g = 0U; g < groups; ++g) {
         const uint8_t *s = in_buf + g * 8U;
@@ -3956,7 +4013,7 @@ static void nbz_seq_transform_fwd(uint8_t seq_id, const uint8_t *in_buf, uint8_t
       for (size_t r = groups * 8U; r < len; ++r) out_buf[r] = in_buf[r];
       break;
     }
-    default: { /* Case 15: Stride-8 Record Column Transpose */
+    default: { /* case 15: stride-8 record column transpose */
       size_t rows = len / 8U;
       for (size_t c = 0U; c < 8U; ++c) {
         for (size_t r = 0U; r < rows; ++r) {
@@ -4159,7 +4216,7 @@ static void nbz_seq_transform_inv(uint8_t seq_id, const uint8_t *in_buf, uint8_t
   free(src_copy);
 }
 
-/* Partition-aware entropy + run-length bit cost probe (scores planar halves separately!) */
+/* partition-aware entropy + run-length bit cost probe (scores planar halves separately!) */
 static uint64_t nbz_estimate_part_bits(const uint8_t *buf, size_t len) {
   if (len == 0U) return 0ULL;
   uint32_t cnt[256];
@@ -4226,7 +4283,7 @@ static int nbz_lz_extract_lookahead(const uint8_t *in_buf, size_t in_len, int le
   int32_t *head  = (int32_t *)malloc((size_t)h_size * sizeof(int32_t));
   size_t chain_mask = 131071U;
   int32_t *chain = (int32_t *)malloc((chain_mask + 1U) * sizeof(int32_t));
-  /* Each match covers >= 3 bytes, so cmd/off need at most ~in_len/2 + 256 bytes */
+  /* each match covers >= 3 bytes, so cmd/off need at most ~in_len/2 + 256 bytes */
   out->cmd_cap = (in_len / 2U) + 256U;
   out->off_cap = (in_len / 2U) + 256U;
   out->cmd = (uint8_t *)malloc(out->cmd_cap);
@@ -4526,7 +4583,7 @@ static void nbz_sort_bwt_rots(nbz_bwt_rot_t *arr, size_t n) {
 
 #define BWT_CHUNK_MAX 65536U
 
-/* Shared 16-Bit Radix + Larsson-Sadakane Tie-Run Prefix-Doubling Circular BWT + MTF Forward Engine */
+/* shared 16-bit radix + larsson-sadakane tie-run prefix-doubling circular bwt + mtf forward engine */
 static int nbz_bwt_mtf_chunks_fwd(const uint8_t *in_buf, size_t in_len, size_t chunk_max,
                                   uint8_t *mtf_all, uint32_t *prim_idxs) {
   size_t n_chunks = (in_len + chunk_max - 1U) / chunk_max;
@@ -4593,7 +4650,7 @@ static int nbz_bwt_mtf_chunks_fwd(const uint8_t *in_buf, size_t in_len, size_t c
         n_runs = nn;
       }
     } else {
-      /* 1. O(N) 16-bit counting distribution on first 2 bytes + 8-byte key (bytes [2..9]) within buckets! */
+      /* 1. o(n) 16-bit counting distribution on first 2 bytes + 8-byte key (bytes [2..9]) within buckets! */
       memset(bkt_cnt, 0, 65537U * sizeof(uint32_t));
       for (size_t i = 0U; i + 1U < clen; ++i) {
         uint32_t b16 = ((uint32_t)s[i] << 8U) | (uint32_t)s[i + 1U];
@@ -4625,7 +4682,7 @@ static int nbz_bwt_mtf_chunks_fwd(const uint8_t *in_buf, size_t in_len, size_t c
         rots[dst].idx  = (uint32_t)i;
       }
 
-      /* Sort each non-trivial 16-bit bucket by bytes [2..9] (10-byte initial prefix!) and record ONLY tied runs */
+      /* sort each non-trivial 16-bit bucket by bytes [2..9] (10-byte initial prefix!) and record only tied runs */
       size_t n_runs = 0U;
       size_t b_lo = 0U;
       for (uint32_t b = 0U; b < 65536U; ++b) {
@@ -4651,7 +4708,7 @@ static int nbz_bwt_mtf_chunks_fwd(const uint8_t *in_buf, size_t in_len, size_t c
         b_lo = b_hi;
       }
 
-      /* 2. Larsson-Sadakane tie-run-only prefix doubling from step = 10, 20, 40, 80, ... */
+      /* 2. larsson-sadakane tie-run-only prefix doubling from step = 10, 20, 40, 80, ... */
       for (size_t step = 10U; step < clen && n_runs > 0U; step <<= 1U) {
         uint32_t uclen = (uint32_t)clen;
         uint32_t ustep = (uint32_t)step;
@@ -4810,7 +4867,7 @@ static int nbz_bwt_mtf_rans_decompress_safe(const uint8_t *in_buf, size_t in_len
 }
 
 /* ============================================================================
- * 5. Audited SHA-256 Multi-Round Engine (Default) & 8-Algo Ultra Tournament (-u)
+ * 5. audited sha-256 multi-round engine (default) & 8-algo ultra tournament (-u)
  * ============================================================================ */
 
 typedef enum {
@@ -4829,17 +4886,19 @@ typedef enum {
   NBZ_CODEC_BWT_LARGE_CTX    = 12,
   NBZ_CODEC_SHAKE_RAINBOW24  = 13,
   NBZ_CODEC_BIGHASH_CM       = 14,
-  NBZ_CODEC_SHA256_DYADIC_BF = 15
+  NBZ_CODEC_SHA256_DYADIC_BF = 15,
+  NBZ_CODEC_VEC2D            = 16
 } nbz_codec_id_t;
 
 static const char *nbz_codec_name(uint8_t id) {
-  static const char *const names[16] = {
+  static const char *const names[17] = {
     "sha256-multiround",  "lz77-fast",         "lz-huffman",        "bwt-mtf-rans",
     "lz-rans-planar",     "shuffle-delta",     "order1-rans",       "bittuple-sieve",
     "subblock-split",     "sha512-rainbow",    "sha512-bighash-lz", "bighash-ctx-lzp",
-    "bwt4m-rle0-ctx",     "shake256-rainbow24","shake256-bighash-cm","sha256-dyadic-bf"
+    "bwt4m-rle0-ctx",     "shake256-rainbow24","shake256-bighash-cm","sha256-dyadic-bf",
+    "visual-vec2d-536m"
   };
-  return (id < 16U) ? names[id] : "raw-stored";
+  return (id < 17U) ? names[id] : "raw-stored";
 }
 
 typedef struct {
@@ -4874,7 +4933,7 @@ static void nbz_build_singleton_alignment_perm(const uint16_t *top_words, uint32
   }
 }
 
-/* Shared Truncated-Binary Ordinal Bit-Stream Writer & Reader for Rainbow Collision Disambiguation */
+/* shared truncated-binary ordinal bit-stream writer & reader for rainbow collision disambiguation */
 typedef struct {
   uint8_t     *buf;
   size_t       len;
@@ -5194,7 +5253,7 @@ static int nbz_sha256_rainbow_core_decode_safe(const uint8_t *in_buf, size_t in_
   return 1;
 }
 
-/* Memory-lean Lookahead LZ77 + SHA-256 Rainbow / Huffman / rANS encoder */
+/* memory-lean lookahead lz77 + sha-256 rainbow / huffman / rans encoder */
 static size_t nbz_encode_lz_plus_sha256(const uint8_t *seq_buf, size_t len, int level,
                                         int allow_sha_lit, int use_huffman,
                                         uint8_t *out_buf, size_t out_cap) {
@@ -5239,7 +5298,7 @@ static size_t nbz_encode_lz_plus_sha256(const uint8_t *seq_buf, size_t len, int 
     return (op < len) ? op : 0U;
   }
 
-  /* Pack direct rANS subplane into out_buf + op first (zero extra buffer!) */
+  /* pack direct rans subplane into out_buf + op first (zero extra buffer!) */
   size_t rans_lit_len = nbz_pack_subplane(lzp.lit, lzp.lit_len, out_buf + op, out_cap - op);
   if (allow_sha_lit && lzp.lit_len >= 16U) {
     size_t cap_s = lzp.lit_len + 128U;
@@ -5321,7 +5380,7 @@ static int nbz_decode_lz_plus_sha256_safe(const uint8_t *in_buf, size_t in_len,
   return ok;
 }
 
-/* Multi-window lookahead sequence ranker (samples 4 spread windows on large blocks so headers don't bias tensors!) */
+/* multi-window lookahead sequence ranker (samples 4 spread windows on large blocks so headers don't bias tensors!) */
 static int nbz_gpu_seq_transform(const uint8_t *in_buf, size_t len, uint32_t n_seqs, uint32_t n_wins, uint8_t *out_buf);
 static int nbz_gpu_seq_transform_ex(const uint8_t *in_buf, size_t len, uint32_t mode, uint32_t n_wins, uint8_t *out_buf, int nonblocking_try);
 static int nbz_gpu_seq_transform_selected(const uint8_t *in_buf, size_t in_len, const uint8_t *seqs, uint32_t n_seqs, uint8_t *out_planes);
@@ -5363,15 +5422,15 @@ static void nbz_rank_sequences_lookahead(const uint8_t *in_buf, size_t in_len,
   uint64_t id_cost = 0ULL;
   for (size_t w = 0U; w < n_wins; ++w) {
     size_t off = ((in_len - win_len) * w) / (n_wins > 1U ? (n_wins - 1U) : 1U);
-    off &= ~7ULL; /* Maintain 8-byte alignment for float16/float32/stride8 probes! */
+    off &= ~7ULL; /* maintain 8-byte alignment for float16/float32/stride8 probes! */
     id_cost += nbz_estimate_stream_bits(in_buf + off, win_len);
   }
   if (id_cost_out) *id_cost_out = id_cost;
   top_seqs[0]  = 0U;
   top_costs[0] = id_cost;
 
-  /* Keep 8 KiB (4 x 2 KiB) lookahead sampling in CPU L1 cache (< 15 us) so VMBus / hardware GPU slots
-   * stay dedicated to multi-hundred-KiB / 4 MiB full-block macro-dispatches! */
+  /* keep 8 kib (4 x 2 kib) lookahead sampling in cpu l1 cache (< 15 us) so vmbus / hardware gpu slots
+   * stay dedicated to multi-hundred-kib / 4 mib full-block macro-dispatches! */
   int gpu_seq_done = 0;
   uint8_t *gpu_planes = NULL;
 
@@ -5556,7 +5615,7 @@ static int nbz_bittuple_sieve_decode_safe(const uint8_t *in_buf, size_t in_len, 
 }
 
 /* ============================================================================
- * 5B. SHA-512 Full-Singleton 16b/20b Rainbow, Sign-Mag FP8/BF16, & Big-Hash LZ/LZP/BWT
+ * 5b. sha-512 full-singleton 16b/20b rainbow, sign-mag fp8/bf16, & big-hash lz/lzp/bwt
  * ============================================================================ */
 
 typedef struct {
@@ -5583,7 +5642,7 @@ static int cmp_u32_asc(const void *a, const void *b) {
   return (va < vb) ? -1 : ((va > vb) ? 1 : 0);
 }
 
-/* Full-Singleton (up to 16,384 words / 64 tiers) 16-bit SHA-512 Rainbow + Conditional rank_lo|rank_hi */
+/* full-singleton (up to 16,384 words / 64 tiers) 16-bit sha-512 rainbow + conditional rank_lo|rank_hi */
 static size_t nbz_sha512_rainbow16_full_encode(const uint8_t *in_buf, size_t in_len,
                                                uint8_t *out_buf, size_t out_cap) {
   if (!in_buf || in_len < 16U || out_cap < 64U) return 0U;
@@ -5613,7 +5672,7 @@ static size_t nbz_sha512_rainbow16_full_encode(const uint8_t *in_buf, size_t in_
   uint32_t max_k = (dict->num_singletons < 16384U) ? dict->num_singletons : 16384U;
   if (n_cand > max_k) n_cand = max_k;
 
-  /* Retain tiers where total occurrences justify sorted delta dictionary cost (~180 B / 256 words) */
+  /* retain tiers where total occurrences justify sorted delta dictionary cost (~180 b / 256 words) */
   uint32_t k_total = 0U;
   for (uint32_t t = 0U; t * 256U < n_cand && t < 64U; ++t) {
     uint32_t base = t * 256U;
@@ -5630,7 +5689,7 @@ static size_t nbz_sha512_rainbow16_full_encode(const uint8_t *in_buf, size_t in_
   for (uint32_t j = 0U; j < k_total; ++j) aligned[j] = cand[j].word;
   free(cand);
 
-  /* Sort each 256-word tier ascending: rank_hi stays == tier, while delta coding shrinks dict 5x! */
+  /* sort each 256-word tier ascending: rank_hi stays == tier, while delta coding shrinks dict 5x! */
   for (uint32_t base = 0U; base < k_total; base += 256U) {
     uint32_t tlen = (k_total - base > 256U) ? 256U : (k_total - base);
     qsort(aligned + base, tlen, sizeof(uint16_t), cmp_u16_asc);
@@ -5700,7 +5759,7 @@ static size_t nbz_sha512_rainbow16_full_encode(const uint8_t *in_buf, size_t in_
   }
   op += s_hi;
 
-  /* Compare flat rank_lo vs conditional rank_lo|rank_hi demux across active tiers */
+  /* compare flat rank_lo vs conditional rank_lo|rank_hi demux across active tiers */
   size_t flat_lo_len = nbz_pack_subplane(rank_lo, n_words, out_buf + op, out_cap - op);
   uint32_t n_tiers = (k_total + 255U) / 256U;
   if (n_words >= 4096U && n_tiers >= 2U && n_tiers <= 64U) {
@@ -5893,7 +5952,7 @@ static int nbz_sha512_rainbow16_full_decode_safe(const uint8_t *in_buf, size_t i
   return 1;
 }
 
-/* 20-Bit (1,048,576-Word) SHA-512 Rainbow Dictionary Encoder & Safe Decoder */
+/* 20-bit (1,048,576-word) sha-512 rainbow dictionary encoder & safe decoder */
 static void nbz_build_singleton_perm20_full(const uint32_t *aligned_words, uint32_t k_cnt,
                                             const nbz_sha512_dict20_t *dict,
                                             uint32_t *fwd_perm, uint32_t *inv_perm) {
@@ -6164,7 +6223,7 @@ static int nbz_sha512_rainbow20_decode_safe(const uint8_t *in_buf, size_t in_len
   return 1;
 }
 
-/* Unified SHA-512 Rainbow Encoder: [0] 16b+Seq, [1] BF16 Sign+Mag15, [2] FP8 Sign+Mag14, [3] 20b SHA-512 */
+/* unified sha-512 rainbow encoder: [0] 16b+seq, [1] bf16 sign+mag15, [2] fp8 sign+mag14, [3] 20b sha-512 */
 static uint8_t *nbz_sha512_rainbow_any_encode_ranked(const uint8_t *in_buf, size_t in_len, int level,
                                                      const uint8_t cand_seqs[5], const uint64_t cand_costs[5],
                                                      const uint8_t *const *pre_planes, size_t *out_len) {
@@ -6216,11 +6275,11 @@ static uint8_t *nbz_sha512_rainbow_any_encode_ranked(const uint8_t *in_buf, size
     }
   }
 
-  /* Attempt Submode 1 (BF16 1-bit Sign + 15-bit Magnitude) & Submode 2 (FP8 Sign + 14-bit Magnitude-Pair) directly */
+  /* attempt submode 1 (bf16 1-bit sign + 15-bit magnitude) & submode 2 (fp8 sign + 14-bit magnitude-pair) directly */
   if (in_len >= 16U) {
     size_t n_words = in_len / 2U;
 
-    /* Submode 1: BF16 1-bit Sign + 15-bit Magnitude Word */
+    /* submode 1: bf16 1-bit sign + 15-bit magnitude word */
     {
       size_t sign_bytes = (n_words + 7U) / 8U;
       uint8_t *s_plane  = (uint8_t *)calloc(sign_bytes, 1U);
@@ -6248,7 +6307,7 @@ static uint8_t *nbz_sha512_rainbow_any_encode_ranked(const uint8_t *in_buf, size
       }
     }
 
-    /* Submode 2: FP8 (E4M3/E5M2) 1-bit Sign + 14-bit Magnitude-Pair Word */
+    /* submode 2: fp8 (e4m3/e5m2) 1-bit sign + 14-bit magnitude-pair word */
     if (level >= 4) {
       size_t n_even     = n_words * 2U;
       size_t sign_bytes = (n_even + 7U) / 8U;
@@ -6280,7 +6339,7 @@ static uint8_t *nbz_sha512_rainbow_any_encode_ranked(const uint8_t *in_buf, size
     }
   }
 
-  /* Submode 3: 20-Bit (1,048,576-word) SHA-512 Rainbow Dictionary */
+  /* submode 3: 20-bit (1,048,576-word) sha-512 rainbow dictionary */
   if (in_len >= 32768U && level >= 6) {
     uint8_t seq20 = cand_seqs[0];
     const uint8_t *s_in = in_buf;
@@ -6376,7 +6435,7 @@ static int nbz_sha512_rainbow_any_decode_safe(const uint8_t *in_buf, size_t in_l
   return 0;
 }
 
-/* ---------------- Whole-Block 64-Bit + 32-Bit Big-Hash LZ + Context rANS ---------------- */
+/* ---------------- whole-block 64-bit + 32-bit big-hash lz + context rans ---------------- */
 
 static inline uint32_t nbz_hash8_big(const uint8_t *p, unsigned int hbits) {
   uint64_t v = read_be64(p);
@@ -6438,7 +6497,7 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
   for (uint32_t i = 0U; i < h8_size; ++i) head8[i] = -1;
   for (size_t i = 0U; i < chain_sz; ++i)  chain[i] = -1;
 
-  /* Offload exhaustive local sliding-window 4-byte+ match search (up to 4 KiB in on-chip GPU SRAM) to Multi-GPU Op 6 */
+  /* offload exhaustive local sliding-window 4-byte+ match search (up to 4 kib in on-chip gpu sram) to multi-gpu op 6 */
   uint16_t *gpu_hints   = NULL;
   size_t    gpu_win_max = 0U;
   if (!g_opt_sha_bf && in_len >= 131072U && in_len <= (16U << 20U) && nbz_gpu_is_enabled_for_op()) {
@@ -6472,7 +6531,7 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
     int    best_rep  = -1;
     int    best_gain = 9; /* minimum net bit savings threshold */
 
-    /* 1. Probe 4 repeat offsets */
+    /* 1. probe 4 repeat offsets */
     for (int r = 0; r < 4; ++r) {
       size_t d = rep[r];
       if (d <= ip && memcmp(in_buf + ip - d, in_buf + ip, 3U) == 0) {
@@ -6488,7 +6547,7 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
       }
     }
 
-    /* 1b. Consume GPU Op 6 exhaustive local-window longest match [1 .. gpu_win_max] (up to 4096 B) */
+    /* 1b. consume gpu op 6 exhaustive local-window longest match [1 .. gpu_win_max] (up to 4096 b) */
     if (gpu_hints) {
       uint16_t gh = gpu_hints[ip];
       if (gh != 0U) {
@@ -6510,7 +6569,7 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
       }
     }
 
-    /* 2. Probe 64-bit (8-byte) 2-way/4-way Big-Hash across the FULL up-to-64-MiB block! */
+    /* 2. probe 64-bit (8-byte) 2-way/4-way big-hash across the full up-to-64-mib block! */
     if (ip + 8U <= in_len) {
       uint32_t h8 = nbz_hash8_big(in_buf + ip, h8_bits);
       int32_t *ways = &head8[(size_t)h8 * (size_t)h8_ways];
@@ -6538,7 +6597,7 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
       ways[0] = (int32_t)ip;
     }
 
-    /* 3. Probe 32-bit (4-byte) hash chain (skipping distances <= gpu_win_max already exhaustively searched on GPU) */
+    /* 3. probe 32-bit (4-byte) hash chain (skipping distances <= gpu_win_max already exhaustively searched on gpu) */
     uint32_t h4 = nbz_hash4(in_buf + ip, h4_bits);
     int32_t cand = head4[h4];
     chain[ip & chain_mask] = cand;
@@ -6573,7 +6632,7 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
       if (dist > gpu_win_max) steps++;
     }
 
-    /* 4. 1-step lazy lookahead on GPU local window + 8-byte & 4-byte hashes */
+    /* 4. 1-step lazy lookahead on gpu local window + 8-byte & 4-byte hashes */
     if (use_lazy && best_len >= 4U && best_len < 96U && ip + 9U <= in_len) {
       size_t ml2 = 0U;
       if (gpu_hints && gpu_hints[ip + 1U] != 0U) {
@@ -6726,7 +6785,7 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
   }
   free(eb_buf);
 
-  /* Race 3 literal encoders: [0] 4-lane rANS/RLE0, [1] Clustered Context rANS, [2] SHA-512 Rainbow */
+  /* race 3 literal encoders: [0] 4-lane rans/rle0, [1] clustered context rans, [2] sha-512 rainbow */
   uint8_t best_lit_mode = 0U;
   size_t best_lit_sz = nbz_pack_subplane(lits, lit_len, out_buf + op, out_cap - op);
 
@@ -6757,9 +6816,9 @@ static size_t nbz_bighash_lz_encode_raw(const uint8_t *in_buf, size_t in_len, in
           }
         }
       }
-      /* Two-stage LZ -> BWT (lit_mode 3) and LZ -> 11-Model Context Mixer (lit_mode 4):
-       * After 4 MiB 4-way LZ77 removes long-range duplicate strings, code compressible unmatched
-       * literals with Circular BWT (-7..-9) or Big-Hash Context Mixer (-9) instead of Order-1/2 rANS! */
+      /* two-stage lz -> bwt (lit_mode 3) and lz -> 11-model context mixer (lit_mode 4):
+       * after 4 mib 4-way lz77 removes long-range duplicate strings, code compressible unmatched
+       * literals with circular bwt (-7..-9) or big-hash context mixer (-9) instead of order-1/2 rans! */
       if (lit_len >= 32768U && level >= 7 &&
           best_lit_sz > 0U && (uint64_t)best_lit_sz * 100ULL < (uint64_t)lit_len * 70ULL &&
           c_cap >= lit_len + 128U) {
@@ -6959,25 +7018,25 @@ static int nbz_bighash_lz_decode_raw_safe(const uint8_t *in_buf, size_t in_len,
 }
 
 /* ============================================================================
- * 5D. Universal Zero-SDK Multi-GPU & Heterogeneous GPU Compute Pool Engine
- *     - Platforms: Windows (x64/x86/ARM64: MSVC, clang-cl, MinGW-w64),
- *       macOS (Apple Silicon M1-M4+ & Intel Mac Pro multi-GPU),
- *       Linux / BSD / POSIX (x86_64, ARM64, RISC-V, LoongArch64, MIPS64, Power)
- *     - Runtime Backends (100% dynamic dlopen/LoadLibraryA, zero SDK headers):
- *       [1] Apple Metal (Metal.framework via pure-C Objective-C runtime, multi-device)
- *       [2] CUDA Family: NVIDIA CUDA, Moore Threads MUSA, Iluvatar CoreX IXUCA,
- *           Denglin Goldwasser DLGPU (embedded PTX + NVRTC/MURTC/IXRTC)
- *       [3] HIP/ROCm Family: AMD Instinct/Radeon ROCm, Hygon DCU DTK,
- *           MetaX MACA, Biren SUPA, Enflame Tops (HIPRTC/MCRTC/BRRTC/TOPSRTC)
- *       [4] Vulkan 1.0+ Compute (embedded pure-32-bit SPIR-V, multi-device)
- *       [5] OpenCL 1.2-3.0 Compute (system ICD + standalone industrial/Chinese ICDs)
- *       [6] Windows Direct3D 12 Compute (inbox d3d12.dll + dxgi + d3dcompiler_47)
- *     - Multi-GPU & Heterogeneous Combinations:
- *       Discovers all GPUs/accelerators across all active backends, deduplicates
- *       physical cards via PCI Domain:Bus:Dev / 128-bit UUID / 64-bit LUID,
- *       verifies every device with live NIST SHA-256/SHA-512/SHAKE-256 canaries,
+ * 5d. universal zero-sdk multi-gpu & heterogeneous gpu compute pool engine
+ *     - platforms: windows (x64/x86/arm64: msvc, clang-cl, mingw-w64),
+ *       macos (apple silicon m1-m4+ & intel mac pro multi-gpu),
+ *       linux / bsd / posix (x86_64, arm64, risc-v, loongarch64, mips64, power)
+ *     - runtime backends (100% dynamic dlopen/loadlibrarya, zero sdk headers):
+ *       [1] apple metal (metal.framework via pure-c objective-c runtime, multi-device)
+ *       [2] cuda family: nvidia cuda, moore threads musa, iluvatar corex ixuca,
+ *           denglin goldwasser dlgpu (embedded ptx + nvrtc/murtc/ixrtc)
+ *       [3] hip/rocm family: amd instinct/radeon rocm, hygon dcu dtk,
+ *           metax maca, biren supa, enflame tops (hiprtc/mcrtc/brrtc/topsrtc)
+ *       [4] vulkan 1.0+ compute (embedded pure-32-bit spir-v, multi-device)
+ *       [5] opencl 1.2-3.0 compute (system icd + standalone industrial/chinese icds)
+ *       [6] windows direct3d 12 compute (inbox d3d12.dll + dxgi + d3dcompiler_47)
+ *     - multi-gpu & heterogeneous combinations:
+ *       discovers all gpus/accelerators across all active backends, deduplicates
+ *       physical cards via pci domain:bus:dev / 128-bit uuid / 64-bit luid,
+ *       verifies every device with live nist sha-256/sha-512/shake-256 canaries,
  *       and stripes/balances workloads concurrently across homogeneous & mixed
- *       multi-vendor GPU combinations with automatic per-tile CPU fallback.
+ *       multi-vendor gpu combinations with automatic per-tile cpu fallback.
  * ============================================================================ */
 
 #define NBZ_GPU_CSRC_RAW_LEN 27662U
@@ -11737,7 +11796,7 @@ static const uint8_t k_NBZ_GPU_DXRS_lz[92] = {
 };
 
 #define NBZ_MAX_GPU_DEVS 32U
-#define NBZ_GPU_MAX_GRID_X 32768U /* <= 65535 (Direct3D 12 / WSL2 Mesa Dozen / Vulkan 1.0 hard limit per dimension) */
+#define NBZ_GPU_MAX_GRID_X 32768U /* <= 65535 (direct3d 12 / wsl2 mesa dozen / vulkan 1.0 hard limit per dimension) */
 
 static inline void nbz_gpu_calc_grid_2d(uint32_t n_threads, uint32_t *gx_out, uint32_t *gy_out) {
   uint32_t total_groups = (n_threads + 63U) / 64U;
@@ -11754,14 +11813,14 @@ static inline void nbz_gpu_calc_grid_2d(uint32_t n_threads, uint32_t *gx_out, ui
 typedef enum {
   NBZ_GPU_API_NONE   = 0,
   NBZ_GPU_API_METAL  = 1,
-  NBZ_GPU_API_CUDA   = 2, /* NVIDIA CUDA, Moore Threads MUSA, Iluvatar IXUCA, Denglin */
-  NBZ_GPU_API_HIP    = 3, /* AMD ROCm/HIP, Hygon DTK, MetaX MACA, Biren SUPA, Enflame Tops */
+  NBZ_GPU_API_CUDA   = 2, /* nvidia cuda, moore threads musa, iluvatar ixuca, denglin */
+  NBZ_GPU_API_HIP    = 3, /* amd rocm/hip, hygon dtk, metax maca, biren supa, enflame tops */
   NBZ_GPU_API_VULKAN = 4,
   NBZ_GPU_API_OPENCL = 5,
   NBZ_GPU_API_D3D12  = 6
 } nbz_gpu_api_t;
 
-/* GPU selection state:
+/* gpu selection state:
  *   g_opt_gpu_spec: "auto" (default), "off", "all", "sw", or '+'/',' list of
  *                   backend[:idx] tokens (e.g. "cuda+musa", "vulkan+opencl",
  *                   "cuda:0,cuda:1,maca:0,opencl:1").
@@ -11805,7 +11864,7 @@ static const char *nbz_gpu_classify_vendor(uint32_t vendor_id, const char *dev_n
     return "Software Compute (CPU-Emulated)";
   }
 
-  /* Match explicit Chinese & Industrial GPU signatures first (handles CUDA/ROCm vendor-ID spoofing) */
+  /* match explicit chinese & industrial gpu signatures first (handles cuda/rocm vendor-id spoofing) */
   if (strstr(combined, "moore") || strstr(combined, "musa") || strstr(combined, "mtt s") ||
       strstr(combined, "mtt x") || strstr(combined, "pesudo_mt") || vendor_id == 0x1ED5U)
     return "Moore Threads (MUSA)";
@@ -11904,7 +11963,7 @@ static const char *nbz_gpu_classify_vendor(uint32_t vendor_id, const char *dev_n
   return "Hardware Compute Accelerator";
 }
 
-/* Parse PCI "domain:bus:dev.fn" string (e.g. "0000:65:00.0") */
+/* parse pci "domain:bus:dev.fn" string (e.g. "0000:65:00.0") */
 static int nbz_gpu_parse_pci_str(const char *s, uint32_t *dom, uint32_t *bus, uint32_t *dev) {
   if (!s || !*s) return 0;
   unsigned int a = 0U, b = 0U, c = 0U;
@@ -11919,7 +11978,7 @@ static int nbz_gpu_parse_pci_str(const char *s, uint32_t *dom, uint32_t *bus, ui
   return 0;
 }
 
-/* Dynamic Library Loader Abstraction (Windows LoadLibraryA / POSIX dlopen) */
+/* dynamic library loader abstraction (windows loadlibrarya / posix dlopen) */
 #ifdef _WIN32
 static void *nbz_dlopen(const char *name) { return (void *)LoadLibraryA(name); }
 static void *nbz_dlsym(void *lib, const char *sym) {
@@ -11935,7 +11994,7 @@ static void *nbz_dlsym(void *lib, const char *sym) { return lib ? dlsym(lib, sym
   memcpy(&(fn_var), &nbz_s_, sizeof(fn_var)); \
 } while (0)
 
-/* Unpack LZ-compressed embedded 5-language kernel + SPIR-V + PTX + signed DXIL/DXRS blobs once on demand */
+/* unpack lz-compressed embedded 5-language kernel + spir-v + ptx + signed dxil/dxrs blobs once on demand */
 static char      *g_gpu_csrc_str   = NULL;
 static uint8_t   *g_gpu_spv_bin    = NULL;
 static char      *g_gpu_ptx_str    = NULL;
@@ -11994,8 +12053,8 @@ static void nbz_unpack_gpu_blobs_once(void) {
 #define NBZ_GPU_PIPE_SLOTS     2U
 
 #if defined(__linux__)
-/* Detect WSL2 (ARM64 & x86_64 Windows Pro) where /dev/dxg paravirtualizes D3D12/CUDA
- * and native Linux DRM /dev/dri/... ICDs (freedreno, panfrost, virtio, etc.) must not be probed. */
+/* detect wsl2 (arm64 & x86_64 windows pro) where /dev/dxg paravirtualizes d3d12/cuda
+ * and native linux drm /dev/dri/... icds (freedreno, panfrost, virtio, etc.) must not be probed. */
 static int nbz_is_wsl2(void) {
   static volatile int s_cached = -1;
   int c = nbz_atomic_load_int(&s_cached);
@@ -12043,21 +12102,23 @@ static int nbz_wsl2_has_dxg_bridge(void) {
 }
 
 static void nbz_wsl2_preload_dx_libs(void) {
+  static void *s_preloaded[3] = { NULL, NULL, NULL };
   char wdir[PATH_MAX];
   nbz_wsl2_resolve_lib_dir(wdir);
   static const char *const k_names[] = { "libdxcore.so", "libd3d12core.so", "libd3d12.so", NULL };
-  for (size_t i = 0U; k_names[i]; ++i) {
+  for (size_t i = 0U; i < 3U && k_names[i]; ++i) {
+    if (s_preloaded[i]) continue;
     char p[PATH_MAX];
     int n = snprintf(p, sizeof(p), "%.4000s/%s", wdir, k_names[i]);
     if (n > 0 && (size_t)n < sizeof(p) && access(p, R_OK) == 0) {
-      (void)dlopen(p, RTLD_LAZY | RTLD_GLOBAL);
+      s_preloaded[i] = dlopen(p, RTLD_LAZY | RTLD_GLOBAL);
     }
   }
 }
 
-/* Filter Vulkan ICD manifests on WSL2 so only /dev/dxg-capable ICDs (Mesa Dozen dzn_icd*.json,
- * NVIDIA WSL, or explicit software lvp_icd*.json when allow_sw) are loaded — preventing Mesa DRM
- * ICDs (freedreno, panfrost, virtio, radeon, intel) from probing /dev/dri/renderD* or /dev/dri/card*. */
+/* filter vulkan icd manifests on wsl2 so only /dev/dxg-capable icds (mesa dozen dzn_icd*.json,
+ * nvidia wsl, or explicit software lvp_icd*.json when allow_sw) are loaded -- preventing mesa drm
+ * icds (freedreno, panfrost, virtio, radeon, intel) from probing /dev/dri/renderd* or /dev/dri/card*. */
 static int nbz_wsl2_configure_vulkan_icds(int allow_sw) {
   if (!nbz_is_wsl2()) return 1;
 
@@ -12069,9 +12130,9 @@ static int nbz_wsl2_configure_vulkan_icds(int allow_sw) {
     has_dxg = 0;
     if (!allow_sw && !has_nv_wsl) return 0;
   }
-  /* Preload WSL2 DirectX host bridge libraries with RTLD_GLOBAL and enable Mesa Dozen experimental flag
-   * BEFORE checking VK_ICD_FILENAMES — Mesa 22..24 libvulkan_dzn.so refuses to enumerate VkPhysicalDevice
-   * unless DZN_DEBUG=experimental is set prior to vkCreateInstance! */
+  /* preload wsl2 directx host bridge libraries with rtld_global and enable mesa dozen experimental flag
+   * before checking vk_icd_filenames -- mesa 22..24 libvulkan_dzn.so refuses to enumerate vkphysicaldevice
+   * unless dzn_debug=experimental is set prior to vkcreateinstance! */
   if (has_dxg) {
     nbz_wsl2_preload_dx_libs();
     (void)setenv("DZN_DEBUG", "experimental", 0);
@@ -12154,7 +12215,7 @@ static int nbz_wsl2_configure_vulkan_icds(int allow_sw) {
     (void)setenv("VK_ICD_FILENAMES", selected, 0);
     return 1;
   }
-  /* If /dev/dxg or WSL CUDA exists (e.g. non-standard ICD dir), still allow Vulkan probing (stderr is muted) */
+  /* if /dev/dxg or wsl cuda exists (e.g. non-standard icd dir), still allow vulkan probing (stderr is muted) */
   return (allow_sw || has_dxg || has_nv_wsl) ? 1 : 0;
 }
 
@@ -12181,7 +12242,7 @@ static int nbz_wsl2_should_probe_system_opencl(int allow_sw) {
       nbz_gpu_str_lower(ents[i], lo, sizeof(lo));
       size_t nl = strlen(lo);
       if (nl > 4U && strcmp(lo + nl - 4U, ".icd") == 0) {
-        /* Mesa rusticl.icd & clover only probe Linux DRM /dev/dri/... unless OpenCLOn12 / vendor ICD is present */
+        /* mesa rusticl.icd & clover only probe linux drm /dev/dri/... unless openclon12 / vendor icd is present */
         if (strstr(lo, "clon12") != NULL || strstr(lo, "d3d12") != NULL || strstr(lo, "microsoft") != NULL ||
             (strstr(lo, "rusticl") == NULL && strstr(lo, "mesa") == NULL && strstr(lo, "pocl") == NULL)) {
           has_wsl_capable = 1;
@@ -12195,8 +12256,8 @@ static int nbz_wsl2_should_probe_system_opencl(int allow_sw) {
 }
 #endif
 
-/* Mute third-party ICD/driver stderr chatter during single-threaded GPU pool initialization
- * unless NBZ_GPU_DEBUG=1 is set. */
+/* mute third-party icd/driver stderr chatter during single-threaded gpu pool initialization
+ * unless nbz_gpu_debug=1 is set. */
 static int nbz_gpu_stderr_mute_begin(void) {
   const char *dbg = getenv("NBZ_GPU_DEBUG");
   if (dbg && *dbg && strcmp(dbg, "0") != 0) return -1;
@@ -12297,7 +12358,7 @@ static char *nbz_rtc_compile_helper(void *lib_rtc, const char *pfx, const char *
   return out;
 }
 
-/* ---------------- Backend 1: Apple Metal (macOS Pure-C Multi-Device Runtime) ---------------- */
+/* ---------------- backend 1: apple metal (macos pure-c multi-device runtime) ---------------- */
 #ifdef __APPLE__
 typedef void *nbz_id_t;
 typedef void *nbz_sel_t;
@@ -12447,7 +12508,7 @@ static int nbz_metal_wait_slot(nbz_mtl_dev_t *m, uint32_t s, void *b2, size_t b2
 }
 #endif
 
-/* ---------------- Backend 2: CUDA / MUSA / IXUCA / Denglin Multi-Device Family ---------------- */
+/* ---------------- backend 2: cuda / musa / ixuca / denglin multi-device family ---------------- */
 #ifdef _WIN32
 #define NBZ_CUDA_CALL __stdcall
 #else
@@ -12500,7 +12561,7 @@ typedef struct {
   int             in_flight[NBZ_GPU_PIPE_SLOTS];
 } nbz_cuda_dev_t;
 
-/* 4 CUDA-family slots: [0]=CUDA, [1]=MUSA (Moore Threads), [2]=IXUCA (Iluvatar CoreX), [3]=DLGPU (Denglin) */
+/* 4 cuda-family slots: [0]=cuda, [1]=musa (moore threads), [2]=ixuca (iluvatar corex), [3]=dlgpu (denglin) */
 static nbz_cuda_drv_t g_cuda_drvs[4];
 
 static int nbz_cuda_load_flavor(int flavor_id) {
@@ -12563,7 +12624,7 @@ static int nbz_cuda_load_flavor(int flavor_id) {
     if (d->lib_drv) break;
   }
   if (!d->lib_drv) return 0;
-  /* Avoid loading the exact same dlopen handle twice if IXUCA symlinked system libcuda.so */
+  /* avoid loading the exact same dlopen handle twice if ixuca symlinked system libcuda.so */
   if (flavor_id >= 2 && g_cuda_drvs[0].lib_drv == d->lib_drv) {
     d->lib_drv = NULL;
     return 0;
@@ -12678,7 +12739,7 @@ static int nbz_cuda_wait_slot(nbz_cuda_dev_t *c, uint32_t s, void *b2, size_t b2
   return 1;
 }
 
-/* ---------------- Backend 3: HIP / ROCm / Hygon DTK / MetaX MACA / Biren SUPA / Enflame Tops ---------------- */
+/* ---------------- backend 3: hip / rocm / hygon dtk / metax maca / biren supa / enflame tops ---------------- */
 typedef struct {
   void       *lib_rt;
   void       *lib_rtc;
@@ -12718,7 +12779,7 @@ typedef struct {
   int            in_flight[NBZ_GPU_PIPE_SLOTS];
 } nbz_hip_dev_t;
 
-/* 5 HIP-family slots: [0]=ROCm/HIP, [1]=Hygon DTK, [2]=MetaX MACA, [3]=Biren SUPA, [4]=Enflame Tops */
+/* 5 hip-family slots: [0]=rocm/hip, [1]=hygon dtk, [2]=metax maca, [3]=biren supa, [4]=enflame tops */
 static nbz_hip_drv_t g_hip_drvs[5];
 
 static int nbz_hip_load_flavor(int flavor_id) {
@@ -12793,7 +12854,7 @@ static int nbz_hip_load_flavor(int flavor_id) {
     return 0;
   }
 
-  /* Biren SUPA may export either supa* or br* symbols */
+  /* biren supa may export either supa* or br* symbols */
   if (flavor_id == 3 && !nbz_dlsym(d->lib_rt, "supaGetDeviceCount") && nbz_dlsym(d->lib_rt, "brGetDeviceCount")) {
     sym_pfx = "br";
     d->rtc_pfx = "brrtc";
@@ -12896,7 +12957,7 @@ static int nbz_hip_wait_slot(nbz_hip_dev_t *h, uint32_t s, void *b2, size_t b2_s
   return 1;
 }
 
-/* ---------------- Backend 4: Universal Vulkan 1.0+ SPIR-V Multi-Device Compute ---------------- */
+/* ---------------- backend 4: universal vulkan 1.0+ spir-v multi-device compute ---------------- */
 #if defined(_WIN32) && !defined(_WIN64)
 #define NBZ_VK_CALL __stdcall
 #else
@@ -13097,7 +13158,7 @@ static int nbz_vk_load_drv(int allow_sw) {
   NBZ_VK_IPROC(fn_createInst, "vkCreateInstance");
   if (!fn_createInst) return 0;
 
-  /* Try Vulkan 1.1 first (enables vkGetPhysicalDeviceProperties2 for UUID/PCI), fallback to 1.0 */
+  /* try vulkan 1.1 first (enables vkgetphysicaldeviceproperties2 for uuid/pci), fallback to 1.0 */
   nbz_vk_app_info_t app = { 0U, NULL, "neobyter", 1U, "nbz", 1U, (1U << 22U) | (1U << 12U) };
   nbz_vk_inst_ci_t ici;
   memset(&ici, 0, sizeof(ici));
@@ -13166,8 +13227,8 @@ static int nbz_vk_ensure_buf(nbz_vk_dev_t *v, uint32_t s, int idx, size_t need) 
   memset(&mr, 0, sizeof(mr));
   v->vkGetBufferMemoryRequirements(v->device, v->buf[s][idx], &mr);
 
-  /* Prefer HOST_CACHED coherent UMA/system memory (0x0F -> 0x0E -> 0x06), avoiding uncached
-   * write-combining (0x07) traps across Hyper-V / WSL2 ARM64 Stage-2 GPA mappings & slow readbacks. */
+  /* prefer host_cached coherent uma/system memory (0x0f -> 0x0e -> 0x06), avoiding uncached
+   * write-combining (0x07) traps across hyper-v / wsl2 arm64 stage-2 gpa mappings & slow readbacks. */
   uint32_t mt = 0U;
   int found_mt = nbz_vk_find_mem_type(v, mr.memoryTypeBits, 0x0FU, &mt) ||
                  nbz_vk_find_mem_type(v, mr.memoryTypeBits, 0x0EU, &mt) ||
@@ -13202,7 +13263,7 @@ static int nbz_vk_init_phys(void *phys_dev, nbz_vk_dev_t *v) {
   if (qcnt > 32U) qcnt = 32U;
   nbz_vk_qfam_t qfams[32];
   g_vk_drv.vkGetPhysicalDeviceQueueFamilyProperties(phys_dev, &qcnt, qfams);
-  /* Prefer primary universal Graphics+Compute queue family (0x03) for 100% CU/GPC access & OS scheduler priority */
+  /* prefer primary universal graphics+compute queue family (0x03) for 100% cu/gpc access & os scheduler priority */
   int found_q = -1;
   for (uint32_t q = 0U; q < qcnt; ++q) {
     if ((qfams[q].queueFlags & 0x02U) && qfams[q].queueCount > 0U) {
@@ -13357,7 +13418,7 @@ static int nbz_vk_submit_slot(nbz_vk_dev_t *v, uint32_t s, const void *b0, size_
 
   uint32_t sc = ++v->submit_cnt[s];
   if ((sc & 63U) == 0U && v->vkDestroyCommandPool && v->vkCreateCommandPool && v->vkAllocateCommandBuffers) {
-    /* Periodically recycle the VkCommandPool so Mesa Dozen (dzn) frees all pool-scoped barrier/descriptor allocations */
+    /* periodically recycle the vkcommandpool so mesa dozen (dzn) frees all pool-scoped barrier/descriptor allocations */
     if (v->vkFreeCommandBuffers && v->cmd_buf[s]) {
       v->vkFreeCommandBuffers(v->device, v->cpool[s], 1U, &v->cmd_buf[s]);
       v->cmd_buf[s] = NULL;
@@ -13369,14 +13430,14 @@ static int nbz_vk_submit_slot(nbz_vk_dev_t *v, uint32_t s, const void *b0, size_
     nbz_vk_cbuf_ai_t cb_ai = { 40U, NULL, v->cpool[s], 0U, 1U };
     if (v->vkAllocateCommandBuffers(v->device, &cb_ai, &v->cmd_buf[s]) != 0) return 0;
   } else {
-    uint32_t rflags = ((sc & 7U) == 0U) ? 0x01U /* VK_COMMAND_POOL_RESET_RELEASE_RESOURCES_BIT */ : 0U;
+    uint32_t rflags = ((sc & 7U) == 0U) ? 0x01U /* vk_command_pool_reset_release_resources_bit */ : 0U;
     if (v->vkResetCommandPool(v->device, v->cpool[s], rflags) != 0) return 0;
   }
   nbz_vk_cbuf_bi_t bi = { 42U, NULL, 0x01U, NULL };
   if (v->vkBeginCommandBuffer(v->cmd_buf[s], &bi) != 0) return 0;
 
-  /* Note: vkQueueSubmit provides an implicit host-write -> device visibility domain guarantee
-   * for HOST_COHERENT memory (Vulkan 1.0 Sec. 6.9); only post-dispatch SHADER_WRITE -> HOST_READ is needed. */
+  /* note: vkqueuesubmit provides an implicit host-write -> device visibility domain guarantee
+   * for host_coherent memory (vulkan 1.0 sec. 6.9); only post-dispatch shader_write -> host_read is needed. */
   nbz_vk_mem_bar_t mb_out = { 46U, NULL, 0x0040U, 0x2000U };
   uint32_t gx = 1U, gy = 1U;
   nbz_gpu_calc_grid_2d(n_threads, &gx, &gy);
@@ -13405,7 +13466,7 @@ static int nbz_vk_wait_slot(nbz_vk_dev_t *v, uint32_t s, void *b2, size_t b2_sz)
   return 1;
 }
 
-/* ---------------- Backend 5: Universal Multi-Library / Multi-Platform OpenCL 1.2-3.0 ---------------- */
+/* ---------------- backend 5: universal multi-library / multi-platform opencl 1.2-3.0 ---------------- */
 #ifdef _WIN32
 #define NBZ_CL_CALL __stdcall
 #else
@@ -13462,7 +13523,7 @@ static void nbz_cl_load_all_libs(int allow_sw) {
   (void)allow_sw;
   static const char *const k_cl_paths[] = { "/System/Library/Frameworks/OpenCL.framework/OpenCL", NULL };
 #else
-  /* System ICD loader + standalone Chinese / Embedded OpenCL runtimes when ICD /etc/OpenCL/vendors isn't registered */
+  /* system icd loader + standalone chinese / embedded opencl runtimes when icd /etc/opencl/vendors isn't registered */
   static const char *const k_cl_paths[] = {
     "libOpenCL.so.1", "libOpenCL.so", "libmali.so",
     "/usr/local/tops/lib/libOpenCL.so",
@@ -13542,7 +13603,7 @@ static int nbz_cl_ensure_buf(nbz_cl_dev_t *c, uint32_t s, int idx, size_t need) 
 static int nbz_cl_is_dev_ver_2_plus(nbz_cl_lib_t *drv, void *cl_dev_id) {
   char vstr[128] = "";
   if (!drv->clGetDeviceInfo) return 0;
-  if (drv->clGetDeviceInfo(cl_dev_id, 0x102FU /* CL_DEVICE_VERSION */, sizeof(vstr) - 1U, vstr, NULL) != 0) return 0;
+  if (drv->clGetDeviceInfo(cl_dev_id, 0x102FU /* cl_device_version */, sizeof(vstr) - 1U, vstr, NULL) != 0) return 0;
   const char *p = strstr(vstr, "OpenCL ");
   if (!p) return 0;
   p += 7;
@@ -13556,7 +13617,7 @@ static int nbz_cl_init_dev(nbz_cl_lib_t *drv, void *cl_plat_id, void *cl_dev_id,
   c->drv    = drv;
   c->cl_dev = cl_dev_id;
   int32_t err = 0;
-  intptr_t ctx_props[3] = { (intptr_t)0x1084 /* CL_CONTEXT_PLATFORM */, (intptr_t)cl_plat_id, 0 };
+  intptr_t ctx_props[3] = { (intptr_t)0x1084 /* cl_context_platform */, (intptr_t)cl_plat_id, 0 };
   c->ctx = drv->clCreateContext(cl_plat_id ? (const void *)ctx_props : NULL, 1U, &cl_dev_id, NULL, NULL, &err);
   if (!c->ctx || err != 0) return 0;
 
@@ -13568,8 +13629,8 @@ static int nbz_cl_init_dev(nbz_cl_lib_t *drv, void *cl_plat_id, void *cl_dev_id,
 
   int is_cl2 = nbz_cl_is_dev_ver_2_plus(drv, cl_dev_id);
   for (uint32_t s = 0U; s < NBZ_GPU_PIPE_SLOTS; ++s) {
-    /* Prefer universal OpenCL 1.0..3.0 core clCreateCommandQueue first so OpenCL 2.x/3.0 ICD loaders
-     * never jump through an unpopulated slot #113 on OpenCL 1.2 vendor ICDs. */
+    /* prefer universal opencl 1.0..3.0 core clcreatecommandqueue first so opencl 2.x/3.0 icd loaders
+     * never jump through an unpopulated slot #113 on opencl 1.2 vendor icds. */
     if (drv->clCreateCommandQueue) {
       c->queue[s] = drv->clCreateCommandQueue(c->ctx, cl_dev_id, 0ULL, &err);
     }
@@ -13595,9 +13656,9 @@ static int nbz_cl_submit_slot(nbz_cl_dev_t *c, uint32_t s, const void *b0, size_
       !nbz_cl_ensure_buf(c, s, 1, b1_sz > 0U ? b1_sz : 4U) ||
       !nbz_cl_ensure_buf(c, s, 2, b2_sz > 0U ? b2_sz : 4U)) return 0;
 
-  /* Use blocking=1U on host write if clFlush is absent, else non-blocking? Wait: caller may reuse b0_host
-   * immediately when priming slot 1! So b0 MUST be copied safely (`blocking=1U` for tiny 1.5 KiB b0,
-   * and `blocking=0U` or `1U` for b1 which remains immutable in caller until wait_slot!). */
+  /* use blocking=1u on host write if clflush is absent, else non-blocking? wait: caller may reuse b0_host
+   * immediately when priming slot 1! so b0 must be copied safely (`blocking=1u` for tiny 1.5 kib b0,
+   * and `blocking=0u` or `1u` for b1 which remains immutable in caller until wait_slot!). */
   if (drv->clEnqueueWriteBuffer(c->queue[s], c->buf[s][0], 1U, 0U, b0_sz, b0, 0U, NULL, NULL) != 0) return 0;
   if (b1 && b1_sz > 0U && drv->clEnqueueWriteBuffer(c->queue[s], c->buf[s][1], 0U, 0U, b1_sz, b1, 0U, NULL, NULL) != 0) return 0;
 
@@ -13627,7 +13688,7 @@ static int nbz_cl_wait_slot(nbz_cl_dev_t *c, uint32_t s, void *b2, size_t b2_sz)
   return (drv->clFinish(c->queue[s]) == 0) ? 1 : 0;
 }
 
-/* ---------------- Backend 6: Windows & WSL2 (/dev/dxg) Native Direct3D 12 Multi-Adapter Compute ---------------- */
+/* ---------------- backend 6: windows & wsl2 (/dev/dxg) native direct3d 12 multi-adapter compute ---------------- */
 #if defined(_WIN32) || defined(__linux__)
 #ifdef _WIN32
 #define NBZ_D3D_CALL __stdcall
@@ -13791,11 +13852,11 @@ static int nbz_d3d12_ensure_bufs(nbz_d3d12_dev_t *d, uint32_t s, size_t b0_sz, s
       size_t nc = (in_sz[i] + 65535U) & ~(size_t)65535U;
       nbz_com_release(&d->up_buf[s][i]);
       nbz_com_release(&d->srv_buf[s][i]);
-      d->up_buf[s][i] = nbz_d3d12_create_buf(d, 2 /* UPLOAD */, nc, 0, 0xAC3 /* GENERIC_READ */);
+      d->up_buf[s][i] = nbz_d3d12_create_buf(d, 2 /* upload */, nc, 0, 0xAC3 /* generic_read */);
       if (!d->up_buf[s][i]) return 0;
       if (d->use_vram_srv) {
-        /* WDDM 3.x / Windows ARM64 / WSL2 D3D12 require DEFAULT-heap buffers to start in COMMON (0) state */
-        d->srv_buf[s][i]   = nbz_d3d12_create_buf(d, 1 /* DEFAULT VRAM */, nc, 0, 0 /* COMMON */);
+        /* wddm 3.x / windows arm64 / wsl2 d3d12 require default-heap buffers to start in common (0) state */
+        d->srv_buf[s][i]   = nbz_d3d12_create_buf(d, 1 /* default vram */, nc, 0, 0 /* common */);
         d->srv_state[s][i] = 0;
         if (!d->srv_buf[s][i]) return 0;
       }
@@ -13807,9 +13868,9 @@ static int nbz_d3d12_ensure_bufs(nbz_d3d12_dev_t *d, uint32_t s, size_t b0_sz, s
     size_t nc = (osz + 65535U) & ~(size_t)65535U;
     nbz_com_release(&d->uav_buf[s]);
     nbz_com_release(&d->rb_buf[s]);
-    d->uav_buf[s]   = nbz_d3d12_create_buf(d, 1 /* DEFAULT */, nc, 0x4 /* ALLOW_UNORDERED_ACCESS */, 0 /* COMMON */);
+    d->uav_buf[s]   = nbz_d3d12_create_buf(d, 1 /* default */, nc, 0x4 /* allow_unordered_access */, 0 /* common */);
     d->uav_state[s] = 0;
-    d->rb_buf[s]    = nbz_d3d12_create_buf(d, 3 /* READBACK */, nc, 0, 0x400 /* COPY_DEST */);
+    d->rb_buf[s]    = nbz_d3d12_create_buf(d, 3 /* readback */, nc, 0, 0x400 /* copy_dest */);
     if (!d->uav_buf[s] || !d->rb_buf[s]) return 0;
     d->out_cap[s] = nc;
   }
@@ -13848,7 +13909,7 @@ static int nbz_d3d12_init_dev(nbz_com_t *d3d_device, nbz_d3d12_dev_t *d, int has
   psd.CS.BytecodeLength   = NBZ_GPU_DXIL_RAW_LEN;
   if (fn_cPSO(d->device, &psd, &k_iid_d3d12_pso, (void **)&d->pso) < 0 || !d->pso) {
 #ifdef _WIN32
-    /* Legacy pre-SM6.0 Win10 driver fallback via d3dcompiler_47.dll cs_5_0 (never valid on MCDM 1_0_CORE) */
+    /* legacy pre-sm6.0 win10 driver fallback via d3dcompiler_47.dll cs_5_0 (never valid on mcdm 1_0_core) */
     if (!is_mcdm_core && !g_d3d_drv.cs50_blob && g_gpu_csrc_str) {
       void *hc = nbz_dlopen("d3dcompiler_47.dll");
       int32_t (__stdcall *fn_comp)(const void *, size_t, const char *, const nbz_d3d_macro_t *,
@@ -13877,7 +13938,7 @@ static int nbz_d3d12_init_dev(nbz_com_t *d3d_device, nbz_d3d12_dev_t *d, int has
 #endif
   }
 
-  /* Prefer DIRECT (0) command queue; fall back to COMPUTE (2) for MCDM compute-only WSL2/NPU adapters */
+  /* prefer direct (0) command queue; fall back to compute (2) for mcdm compute-only wsl2/npu adapters */
   static const nbz_guid_t k_iid_fn_exact = { 0x0a753dcfU, 0xc4d8U, 0x4b91U, {0xad,0xf6,0xbe,0x5a,0x60,0xd9,0x5a,0x76} };
   d->cmd_type = 0;
   nbz_d3d12_qdesc_t qd = { 0, 0, 0, 0U };
@@ -13917,7 +13978,7 @@ static int nbz_d3d12_wait_fence_val(nbz_d3d12_dev_t *d, uint64_t fv) {
   WaitForSingleObject(d->fence_ev, INFINITE);
   return 1;
 #else
-  /* WSL2 libd3d12.so supports synchronous blocking SetEventOnCompletion(fv, NULL) via /dev/dxg */
+  /* wsl2 libd3d12.so supports synchronous blocking seteventoncompletion(fv, null) via /dev/dxg */
   if (fn_ev(d->fence, fv, NULL) >= 0 && fn_done(d->fence) >= fv) return 1;
   if (d->fence_efd >= 0) {
     if (fn_ev(d->fence, fv, (void *)(intptr_t)d->fence_efd) < 0) return 0;
@@ -14002,7 +14063,7 @@ static int nbz_d3d12_submit_slot(nbz_d3d12_dev_t *d, uint32_t s, const void *b0,
       ib[nb].u.Transition.pResource   = d->srv_buf[s][0];
       ib[nb].u.Transition.Subresource = 0xFFFFFFFFU;
       ib[nb].u.Transition.StateBefore = d->srv_state[s][0];
-      ib[nb].u.Transition.StateAfter  = 0x400; /* COPY_DEST */
+      ib[nb].u.Transition.StateAfter  = 0x400; /* copy_dest */
       ib_idx[nb] = 0U;
       nb++;
     }
@@ -14025,7 +14086,7 @@ static int nbz_d3d12_submit_slot(nbz_d3d12_dev_t *d, uint32_t s, const void *b0,
     ob[nob].u.Transition.pResource   = d->srv_buf[s][0];
     ob[nob].u.Transition.Subresource = 0xFFFFFFFFU;
     ob[nob].u.Transition.StateBefore = 0x400;
-    ob[nob].u.Transition.StateAfter  = 0x40; /* NON_PIXEL_SHADER_RESOURCE */
+    ob[nob].u.Transition.StateAfter  = 0x40; /* non_pixel_shader_resource */
     d->srv_state[s][0] = 0x40;
     nob++;
     if (b1 && b1_sz > 0U) {
@@ -14044,8 +14105,8 @@ static int nbz_d3d12_submit_slot(nbz_d3d12_dev_t *d, uint32_t s, const void *b0,
     memset(&ub, 0, sizeof(ub));
     ub.u.Transition.pResource   = d->uav_buf[s];
     ub.u.Transition.Subresource = 0xFFFFFFFFU;
-    ub.u.Transition.StateBefore = 0;   /* COMMON */
-    ub.u.Transition.StateAfter  = 0x8; /* UNORDERED_ACCESS */
+    ub.u.Transition.StateBefore = 0;   /* common */
+    ub.u.Transition.StateAfter  = 0x8; /* unordered_access */
     cl_bar(d->cmd_list[s], 1U, &ub);
     d->uav_state[s] = 0x8;
   }
@@ -14063,7 +14124,7 @@ static int nbz_d3d12_submit_slot(nbz_d3d12_dev_t *d, uint32_t s, const void *b0,
     br.u.Transition.pResource   = d->uav_buf[s];
     br.u.Transition.Subresource = 0xFFFFFFFFU;
     br.u.Transition.StateBefore = 0x8;
-    br.u.Transition.StateAfter  = 0x800; /* COPY_SOURCE */
+    br.u.Transition.StateAfter  = 0x800; /* copy_source */
     cl_bar(d->cmd_list[s], 1U, &br);
     cl_copy(d->cmd_list[s], d->rb_buf[s], 0ULL, d->uav_buf[s], 0ULL, (uint64_t)b2_sz);
     br.u.Transition.StateBefore = 0x800;
@@ -14102,7 +14163,7 @@ static int nbz_d3d12_wait_slot(nbz_d3d12_dev_t *d, uint32_t s, void *b2, size_t 
 #endif
 
 /* ============================================================================
- * Unified Multi-GPU & Heterogeneous Pool Orchestrator
+ * unified multi-gpu & heterogeneous pool orchestrator
  * ============================================================================ */
 
 typedef struct {
@@ -14120,7 +14181,7 @@ typedef struct {
   uint64_t          vram_bytes;
   int               is_software;
 
-  /* Physical hardware identity for cross-API deduplication */
+  /* physical hardware identity for cross-api deduplication */
   int               has_pci;
   uint32_t          pci_domain, pci_bus, pci_dev;
   int               has_uuid;
@@ -14128,7 +14189,7 @@ typedef struct {
   int               has_luid;
   uint8_t           luid[8];
 
-  /* Per-device concurrency & host constant staging */
+  /* per-device concurrency & host constant staging */
   nbz_mutex_t       dev_mtx;
   uint32_t         *b0_host;
   size_t            b0_host_cap;
@@ -14237,7 +14298,7 @@ static int nbz_gpu_dev_dispatch_locked(nbz_gpu_dev_t *d, const void *b0, size_t 
          nbz_gpu_dev_wait_slot_locked(d, 0U, b2, b2_sz);
 }
 
-/* 4-Stage Live Cryptographic & Transform Canary Gate per GPU Device */
+/* 4-stage live cryptographic & transform canary gate per gpu device */
 static int nbz_gpu_verify_canary_dev(nbz_gpu_dev_t *d) {
   d->healthy = 1;
   if (!nbz_gpu_dev_ensure_b0_locked(d, 512U)) { d->healthy = 0; return 0; }
@@ -14247,7 +14308,7 @@ static int nbz_gpu_verify_canary_dev(nbz_gpu_dev_t *d) {
   b1[0] = 0x00636261U; /* "abc" */
   uint32_t b2[32];
 
-  /* 1. NIST FIPS 180-4 SHA-256("abc") */
+  /* 1. nist fips 180-4 sha-256("abc") */
   b0[0] = 1U; b0[1] = 0U; b0[2] = 0U; b0[3] = 3U;
   b0[364] = 0U; b0[365] = 3U;
   memset(b2, 0, sizeof(b2));
@@ -14256,7 +14317,7 @@ static int nbz_gpu_verify_canary_dev(nbz_gpu_dev_t *d) {
   nbz_sha256_buf((const uint8_t *)"abc", 3U, exp_sha256);
   if (memcmp(b2, exp_sha256, 32U) != 0) { d->healthy = 0; return 0; }
 
-  /* 2. NIST FIPS 202 SHAKE-256("abc", 1024-bit) */
+  /* 2. nist fips 202 shake-256("abc", 1024-bit) */
   b0[0] = 1U; b0[1] = 32U; b0[2] = 0U; b0[3] = 2U;
   memset(b2, 0, sizeof(b2));
   if (!nbz_gpu_dev_dispatch_locked(d, b0, 366U * sizeof(uint32_t), b1, 8U, b2, 128U, 1U)) return 0;
@@ -14264,13 +14325,13 @@ static int nbz_gpu_verify_canary_dev(nbz_gpu_dev_t *d) {
   nbz_shake256_xof("abc", 3U, exp_shake, 128U);
   if (memcmp(b2, exp_shake, 128U) != 0) { d->healthy = 0; return 0; }
 
-  /* 3. SHA-512 20-bit Rainbow word 0xABCDE */
+  /* 3. sha-512 20-bit rainbow word 0xabcde */
   b0[0] = 1U; b0[1] = 0xABCDEU; b0[2] = 0U; b0[3] = 1U;
   b2[0] = 0xFFFFFFFFU;
   if (!nbz_gpu_dev_dispatch_locked(d, b0, NBZ_GPU_B0_CONST_WORDS * sizeof(uint32_t), b1, 8U, b2, 4U, 1U)) return 0;
   if (b2[0] != (nbz_sha512_word_top24(0xABCDEU, 20U) >> 4U)) { d->healthy = 0; return 0; }
 
-  /* 4. Op 4 Sequence Transform (BF16 plane split seq=11 on 64 bytes) */
+  /* 4. op 4 sequence transform (bf16 plane split seq=11 on 64 bytes) */
   uint8_t tin[64], tout_gpu[64], tout_cpu[64];
   for (uint32_t i = 0U; i < 64U; ++i) tin[i] = (uint8_t)(i * 37U + 11U);
   nbz_seq_transform_fwd(11U, tin, tout_cpu, 64U);
@@ -14282,7 +14343,7 @@ static int nbz_gpu_verify_canary_dev(nbz_gpu_dev_t *d) {
     return 0;
   }
 
-  /* 5. Op 6 Parallel Exhaustive Sliding-Window LZ77 Match-Finder Canary */
+  /* 5. op 6 parallel exhaustive sliding-window lz77 match-finder canary */
   uint8_t lzin[32];
   for (uint32_t i = 0U; i < 16U; ++i) lzin[i] = (uint8_t)(0x41U + (i & 7U));
   memcpy(lzin + 16U, lzin + 4U, 12U); /* exact 12-byte match at ip=16 with dist=12 */
@@ -14293,14 +14354,14 @@ static int nbz_gpu_verify_canary_dev(nbz_gpu_dev_t *d) {
     d->healthy = 0;
     return 0;
   }
-  /* gid=8 -> ip=16 (low 16 bits): match length=12 -> lc=12-3=9, dist=12 -> d-1=11 -> (9<<12)|11 = 0x900BU */
+  /* gid=8 -> ip=16 (low 16 bits): match length=12 -> lc=12-3=9, dist=12 -> d-1=11 -> (9<<12)|11 = 0x900bu */
   if ((b2[8] & 0xFFFFU) != ((9U << 12U) | 11U)) {
     d->healthy = 0;
     return 0;
   }
 
   d->consec_fails  = 0U;
-  d->dispatches    = 0U; /* Reset telemetry counters after canary */
+  d->dispatches    = 0U; /* reset telemetry counters after canary */
   d->total_threads = 0ULL;
   return 1;
 }
@@ -14315,9 +14376,9 @@ static int nbz_gpu_same_physical_card(const nbz_gpu_dev_t *a, const nbz_gpu_dev_
   if (a->has_luid && b->has_luid) {
     return (memcmp(a->luid, b->luid, 8U) == 0) ? 1 : 0;
   }
-  /* Never treat two devices from the same API/flavor as the same card if PCI/UUID was unavailable */
+  /* never treat two devices from the same api/flavor as the same card if pci/uuid was unavailable */
   if (a->api == b->api && strcmp(a->api_name, b->api_name) == 0) return 0;
-  /* Cross-API fallback (e.g. Metal vs MoltenVK on macOS, or PanVK vs Mali OpenCL on SoC): */
+  /* cross-api fallback (e.g. metal vs moltenvk on macos, or panvk vs mali opencl on soc): */
   if (a->dev_name[0] && b->dev_name[0] && strcasecmp(a->dev_name, b->dev_name) == 0 &&
       a->backend_ordinal == b->backend_ordinal) {
     return 1;
@@ -14388,7 +14449,7 @@ static int nbz_gpu_validate_spec_str(const char *spec) {
               strcmp(tok, "opencl") == 0 || strcmp(tok, "cl") == 0 ||
               strcmp(tok, "d3d12") == 0 || strcmp(tok, "dx12") == 0 || strcmp(tok, "directx") == 0);
     if (!ok) {
-      /* Also accept bare integer device index e.g. --gpu 0,1 */
+      /* also accept bare integer device index e.g. --gpu 0,1 */
       int all_dig = (tok[0] != '\0');
       for (size_t k = 0U; tok[k]; ++k) if (tok[k] < '0' || tok[k] > '9') all_dig = 0;
       if (!all_dig) return 0;
@@ -14431,12 +14492,12 @@ static int nbz_gpu_try_register_candidate(nbz_gpu_dev_t *cand, int skip_dedup) {
   if (!skip_dedup) {
     for (uint32_t i = 0U; i < g_gpu_pool.count; ++i) {
       if (nbz_gpu_same_physical_card(&g_gpu_pool.devs[i], cand)) {
-        return 0; /* Physical GPU already claimed by a higher-priority native runtime */
+        return 0; /* physical gpu already claimed by a higher-priority native runtime */
       }
     }
   }
 
-  /* Compute throughput weight (1..64) from compute units & memory class */
+  /* compute throughput weight (1..64) from compute units & memory class */
   uint32_t w = (cand->compute_units > 0U) ? ((cand->compute_units + 3U) / 4U) : 4U;
   if (cand->is_software) w = 1U;
   else if (cand->vram_bytes >= (16ULL << 30U) && w < 16U) w = 16U;
@@ -14620,9 +14681,9 @@ static NBZ_NOINLINE void nbz_gpu_probe_d3d12_backend(const nbz_gpu_probe_ctx_t *
   }
 #endif
 
-  /* On Windows, DXGI already enumerates all D3D12 GPUs; only fall back to DXCore on Windows
-   * when DXGI enumerated 0 adapters (e.g. headless Server Core) or --gpu=d3d12 was explicit.
-   * On Linux WSL2 (/dev/dxg), DXCore is always the primary native D3D12 enumeration path. */
+  /* on windows, dxgi already enumerates all d3d12 gpus; only fall back to dxcore on windows
+   * when dxgi enumerated 0 adapters (e.g. headless server core) or --gpu=d3d12 was explicit.
+   * on linux wsl2 (/dev/dxg), dxcore is always the primary native d3d12 enumeration path. */
   if (g_d3d_drv.DXCoreCreateAdapterFactory
 #ifdef _WIN32
       && (dxgi_seen == 0U || nbz_gpu_req_explicit_tag(pc, "d3d12"))
@@ -14655,7 +14716,7 @@ static NBZ_NOINLINE void nbz_gpu_probe_d3d12_backend(const nbz_gpu_probe_ctx_t *
           memcpy(&fn_prop,   &ad->vtbl[6], sizeof(fn_prop));
           memcpy(&fn_propSz, &ad->vtbl[7], sizeof(fn_propSz));
 
-          /* Exclude NPU-only and Media-only MCDM devices (e.g. Hexagon NPU / Intel AI Boost) */
+          /* exclude npu-only and media-only mcdm devices (e.g. hexagon npu / intel ai boost) */
           if (fn_isAttr) {
             if ((fn_isAttr(ad, &k_dxcore_hw_npu) & 1U) != 0U) { nbz_com_release(&ad); continue; }
             if ((fn_isAttr(ad, &k_dxcore_hw_media) & 1U) != 0U &&
@@ -14666,7 +14727,7 @@ static NBZ_NOINLINE void nbz_gpu_probe_d3d12_backend(const nbz_gpu_probe_ctx_t *
           }
 
           uint8_t luid[8] = {0};
-          int has_luid = (fn_prop(ad, 0U /* InstanceLuid */, 8U, luid) >= 0);
+          int has_luid = (fn_prop(ad, 0U /* instanceluid */, 8U, luid) >= 0);
           if (has_luid) {
             int alr = 0;
             for (size_t sl = 0U; sl < n_seen_luids; ++sl) {
@@ -14678,7 +14739,7 @@ static NBZ_NOINLINE void nbz_gpu_probe_d3d12_backend(const nbz_gpu_probe_ctx_t *
 
           char dname[256] = "";
           size_t dsz = 0U;
-          if (fn_propSz(ad, 2U /* DriverDescription */, &dsz) >= 0 && dsz > 0U) {
+          if (fn_propSz(ad, 2U /* driverdescription */, &dsz) >= 0 && dsz > 0U) {
             char *dbuf = (char *)calloc(1U, dsz + 1U);
             if (dbuf) {
               if (fn_prop(ad, 2U, dsz, dbuf) >= 0) snprintf(dname, sizeof(dname), "%s", dbuf);
@@ -14691,12 +14752,12 @@ static NBZ_NOINLINE void nbz_gpu_probe_d3d12_backend(const nbz_gpu_probe_ctx_t *
           if (!nbz_gpu_req_wanted(pc, "d3d12", cur_ord)) { nbz_com_release(&ad); continue; }
 
           nbz_dxcore_hwid_t hwid = { 0U, 0U, 0U, 0U };
-          (void)fn_prop(ad, 3U /* HardwareID */, sizeof(hwid), &hwid);
+          (void)fn_prop(ad, 3U /* hardwareid */, sizeof(hwid), &hwid);
           uint64_t ded_mem = 0ULL, sh_mem = 0ULL;
-          (void)fn_prop(ad, 7U /* DedicatedAdapterMemory */, sizeof(ded_mem), &ded_mem);
-          (void)fn_prop(ad, 9U /* SharedSystemMemory */,     sizeof(sh_mem),  &sh_mem);
+          (void)fn_prop(ad, 7U /* dedicatedadaptermemory */, sizeof(ded_mem), &ded_mem);
+          (void)fn_prop(ad, 9U /* sharedsystemmemory */,     sizeof(sh_mem),  &sh_mem);
           uint8_t is_hw = 1U;
-          (void)fn_prop(ad, 11U /* IsHardware */, sizeof(is_hw), &is_hw);
+          (void)fn_prop(ad, 11U /* ishardware */, sizeof(is_hw), &is_hw);
 
           int is_sw = (!is_hw) || nbz_gpu_is_software_name(dname);
           if (!is_sw || pc->allow_sw) {
@@ -14740,7 +14801,7 @@ static void nbz_vk_one_cb(void *a) {
   if (is_sw && !x->pc->allow_sw) return;
 
 #ifdef _WIN32
-  /* On Windows, skip redundant Dozen (Vulkan-on-D3D12) translation wrapper when native D3D12 is already active */
+  /* on windows, skip redundant dozen (vulkan-on-d3d12) translation wrapper when native d3d12 is already active */
   if (!x->explicit_vk && !x->pc->explicit_multi_combo && g_gpu_pool.count > 0U &&
       strncmp(pr.deviceName, "Microsoft Direct3D12", 20U) == 0) {
     return;
@@ -14831,7 +14892,7 @@ static NBZ_NOINLINE void nbz_gpu_probe_vulkan_backend(const nbz_gpu_probe_ctx_t 
   void *pdevs[32];
   memset(pdevs, 0, sizeof(pdevs));
   int32_t ep_rc = g_vk_drv.vkEnumeratePhysicalDevices(g_vk_drv.instance, &pcnt, pdevs);
-  if (ep_rc != 0 && ep_rc != 5 /* VK_INCOMPLETE */) return;
+  if (ep_rc != 0 && ep_rc != 5 /* vk_incomplete */) return;
   if (pcnt > 32U) pcnt = 32U;
 
   int explicit_vk = nbz_gpu_req_explicit_tag(pc, "vulkan");
@@ -14874,12 +14935,12 @@ static void nbz_cl_one_cb(void *a) {
   uint32_t vid = 0U, cus = 0U;
   char dname[256] = "";
   char clexts[1024] = "";
-  (void)drv->clGetDeviceInfo(x->dev, 0x1000U /* CL_DEVICE_TYPE */, sizeof(dtype), &dtype, NULL);
-  (void)drv->clGetDeviceInfo(x->dev, 0x1001U /* CL_DEVICE_VENDOR_ID */, sizeof(vid), &vid, NULL);
-  (void)drv->clGetDeviceInfo(x->dev, 0x1002U /* CL_DEVICE_MAX_COMPUTE_UNITS */, sizeof(cus), &cus, NULL);
-  (void)drv->clGetDeviceInfo(x->dev, 0x101FU /* CL_DEVICE_GLOBAL_MEM_SIZE */, sizeof(gmem), &gmem, NULL);
-  (void)drv->clGetDeviceInfo(x->dev, 0x102BU /* CL_DEVICE_NAME */, sizeof(dname) - 1U, dname, NULL);
-  (void)drv->clGetDeviceInfo(x->dev, 0x1030U /* CL_DEVICE_EXTENSIONS */, sizeof(clexts) - 1U, clexts, NULL);
+  (void)drv->clGetDeviceInfo(x->dev, 0x1000U /* cl_device_type */, sizeof(dtype), &dtype, NULL);
+  (void)drv->clGetDeviceInfo(x->dev, 0x1001U /* cl_device_vendor_id */, sizeof(vid), &vid, NULL);
+  (void)drv->clGetDeviceInfo(x->dev, 0x1002U /* cl_device_max_compute_units */, sizeof(cus), &cus, NULL);
+  (void)drv->clGetDeviceInfo(x->dev, 0x101FU /* cl_device_global_mem_size */, sizeof(gmem), &gmem, NULL);
+  (void)drv->clGetDeviceInfo(x->dev, 0x102BU /* cl_device_name */, sizeof(dname) - 1U, dname, NULL);
+  (void)drv->clGetDeviceInfo(x->dev, 0x1030U /* cl_device_extensions */, sizeof(clexts) - 1U, clexts, NULL);
 
   int is_sw = (((dtype & 4ULL) == 0ULL && (dtype & 8ULL) == 0ULL) ||
                nbz_gpu_is_software_name(dname) || nbz_gpu_is_software_name(x->pname));
@@ -14897,11 +14958,11 @@ static void nbz_cl_one_cb(void *a) {
   snprintf(cand.dev_name,  sizeof(cand.dev_name),  "%s", dname[0] ? dname : "OpenCL Accelerator");
   snprintf(cand.plat_name, sizeof(cand.plat_name), "%s", x->pname);
 
-  /* Strictly gate KHR & vendor-private cl_device_info queries on CL_DEVICE_EXTENSIONS and vendor_id */
+  /* strictly gate khr & vendor-private cl_device_info queries on cl_device_extensions and vendor_id */
   size_t rsz = 0U;
   if (strstr(clexts, "cl_khr_pci_bus_info") != NULL) {
     uint32_t k_pci[4] = {0};
-    if (drv->clGetDeviceInfo(x->dev, 0x410FU /* CL_DEVICE_PCI_BUS_INFO_KHR */, sizeof(k_pci), k_pci, &rsz) == 0 &&
+    if (drv->clGetDeviceInfo(x->dev, 0x410FU /* cl_device_pci_bus_info_khr */, sizeof(k_pci), k_pci, &rsz) == 0 &&
         rsz == sizeof(k_pci)) {
       cand.has_pci = 1; cand.pci_domain = k_pci[0]; cand.pci_bus = k_pci[1]; cand.pci_dev = k_pci[2];
     }
@@ -14920,12 +14981,12 @@ static void nbz_cl_one_cb(void *a) {
     }
   }
   if (strstr(clexts, "cl_khr_device_uuid") != NULL) {
-    if (drv->clGetDeviceInfo(x->dev, 0x106AU /* CL_DEVICE_UUID_KHR */, 16U, cand.uuid, &rsz) == 0 && rsz == 16U) {
+    if (drv->clGetDeviceInfo(x->dev, 0x106AU /* cl_device_uuid_khr */, 16U, cand.uuid, &rsz) == 0 && rsz == 16U) {
       cand.has_uuid = 1;
     }
     uint32_t luid_ok = 0U;
-    if (drv->clGetDeviceInfo(x->dev, 0x106CU /* CL_DEVICE_LUID_VALID_KHR */, 4U, &luid_ok, &rsz) == 0 && luid_ok &&
-        drv->clGetDeviceInfo(x->dev, 0x106DU /* CL_DEVICE_LUID_KHR */, 8U, cand.luid, &rsz) == 0 && rsz == 8U) {
+    if (drv->clGetDeviceInfo(x->dev, 0x106CU /* cl_device_luid_valid_khr */, 4U, &luid_ok, &rsz) == 0 && luid_ok &&
+        drv->clGetDeviceInfo(x->dev, 0x106DU /* cl_device_luid_khr */, 8U, cand.luid, &rsz) == 0 && rsz == 8U) {
       cand.has_luid = 1;
     }
   }
@@ -15154,7 +15215,7 @@ static void nbz_gpu_init_once(void) {
   if (nbz_gpu_is_disabled_spec(g_opt_gpu_spec)) return;
   nbz_call_once(&g_gpu_blobs_once, nbz_unpack_gpu_blobs_once);
 
-  /* Parse g_opt_gpu_spec into request tokens */
+  /* parse g_opt_gpu_spec into request tokens */
   nbz_gpu_req_tok_t toks[16];
   size_t n_toks = 0U;
   int allow_sw = 0;
@@ -15215,7 +15276,7 @@ static void nbz_gpu_init_once(void) {
   nbz_gpu_probe_ctx_t pctx = { toks, n_toks, allow_sw, explicit_multi_combo };
   int saved_driver_stderr = nbz_gpu_stderr_mute_begin();
 
-  /* 1. Apple Metal (macOS multi-GPU: Apple Silicon + Mac Pro multi-Radeon Pro + eGPU) */
+  /* 1. apple metal (macos multi-gpu: apple silicon + mac pro multi-radeon pro + egpu) */
 #ifdef __APPLE__
   if (nbz_gpu_req_any(&pctx, "metal") && g_gpu_csrc_str && nbz_metal_load_drv()) {
     nbz_id_t (*fn_copyAll)(void) = NULL;
@@ -15305,7 +15366,7 @@ static void nbz_gpu_init_once(void) {
   }
 #endif
 
-  /* 2. CUDA Family: [0]=CUDA, [1]=Moore Threads MUSA, [2]=Iluvatar IXUCA, [3]=Denglin DLGPU */
+  /* 2. cuda family: [0]=cuda, [1]=moore threads musa, [2]=iluvatar ixuca, [3]=denglin dlgpu */
   {
     static const char *const k_cu_btags[4] = { "cuda", "musa", "ixuca", "dlgpu" };
     for (int fl = 0; fl < 4; ++fl) {
@@ -15315,7 +15376,7 @@ static void nbz_gpu_init_once(void) {
     }
   }
 
-  /* 3. HIP Family: [0]=AMD ROCm, [1]=Hygon DTK, [2]=MetaX MACA, [3]=Biren SUPA, [4]=Enflame Tops */
+  /* 3. hip family: [0]=amd rocm, [1]=hygon dtk, [2]=metax maca, [3]=biren supa, [4]=enflame tops */
   {
     static const char *const k_hip_btags[5] = { "hip", "dtk", "maca", "supa", "tops" };
     for (int fl = 0; fl < 5; ++fl) {
@@ -15326,8 +15387,8 @@ static void nbz_gpu_init_once(void) {
   }
 
 #ifdef _WIN32
-  /* On Windows, probe native Direct3D 12 BEFORE Vulkan/OpenCL so native WDDM 3.x D3D12 (with precompiled
-   * Microsoft-signed SM 6.0 DXIL) claims physical GPUs by LUID prior to Dozen / OpenCLOn12 wrappers. */
+  /* on windows, probe native direct3d 12 before vulkan/opencl so native wddm 3.x d3d12 (with precompiled
+   * microsoft-signed sm 6.0 dxil) claims physical gpus by luid prior to dozen / openclon12 wrappers. */
   (void)nbz_gpu_try_call("Direct3D12:enumerate", nbz_probe_d3d12_top_cb,  &pctx);
   (void)nbz_gpu_try_call("Vulkan:enumerate",     nbz_probe_vulkan_top_cb, &pctx);
   (void)nbz_gpu_try_call("OpenCL:enumerate",     nbz_probe_opencl_top_cb, &pctx);
@@ -15463,14 +15524,14 @@ static nbz_gpu_dev_t *nbz_gpu_acquire_any_locked(void) {
   return NULL;
 }
 
-/* Bounded on-deck GPU acquisition for multi-core CPU + GPU co-execution:
- * Allows 1 active worker + at most 1 queued on-deck waiter per GPU so the hardware WDDM / WSL2 /dev/dxg
- * queue never goes idle between kernels, while all remaining CPU cores immediately continue on CPU SIMD
- * without stalling on dev_mtx (preventing 50% CPU mutex serialization on 8..64-core systems!). */
+/* bounded on-deck gpu acquisition for multi-core cpu + gpu co-execution:
+ * allows 1 active worker + at most 1 queued on-deck waiter per gpu so the hardware wddm / wsl2 /dev/dxg
+ * queue never goes idle between kernels, while all remaining cpu cores immediately continue on cpu simd
+ * without stalling on dev_mtx (preventing 50% cpu mutex serialization on 8..64-core systems!). */
 static nbz_gpu_dev_t *nbz_gpu_acquire_ondeck_locked(void) {
   nbz_gpu_dev_t *fast = nbz_gpu_try_acquire_any_locked();
   if (fast) return fast;
-  /* On software-emulated CPU drivers (llvmpipe/PoCL), never block CPU worker threads waiting for an emulated GPU */
+  /* on software-emulated cpu drivers (llvmpipe/pocl), never block cpu worker threads waiting for an emulated gpu */
   if (!nbz_gpu_has_hardware_dev()) return NULL;
   uint32_t n = g_gpu_pool.count;
   if (n == 0U) return NULL;
@@ -15496,10 +15557,10 @@ static nbz_gpu_dev_t *nbz_gpu_acquire_ondeck_locked(void) {
   return d;
 }
 
-/* ---------------- Multi-GPU Dynamic Work-Stealing & 2-Slot Pipelined Rainbow Workers (Ops 0 & 1) ---------------- */
+/* ---------------- multi-gpu dynamic work-stealing & 2-slot pipelined rainbow workers (ops 0 & 1) ---------------- */
 
 typedef struct {
-  uint32_t          op_id;       /* 0 = 24b SHAKE-256, 1 = 20b SHA-512 */
+  uint32_t          op_id;       /* 0 = 24b shake-256, 1 = 20b sha-512 */
   uint32_t          total_words;
   uint32_t          tile_words;
   uint32_t          num_tiles;
@@ -15526,7 +15587,7 @@ static void *nbz_mgpu_rainbow_worker(void *arg) {
   int      slot_act[2]  = { 0, 0 };
   int      no_more      = 0;
 
-  /* Prime both hardware queue slots back-to-back before waiting on slot 0 (eliminates WSL2 /dev/dxg VMBus idle gaps!) */
+  /* prime both hardware queue slots back-to-back before waiting on slot 0 (eliminates wsl2 /dev/dxg vmbus idle gaps!) */
   for (uint32_t s = 0U; s < NBZ_GPU_PIPE_SLOTS && !no_more; ++s) {
     uint32_t ti = nbz_atomic_fetch_add_u32(&sh->next_tile, 1U);
     if (ti >= sh->num_tiles) { no_more = 1; break; }
@@ -15619,7 +15680,7 @@ static int nbz_gpu_compute_rainbow_striped(uint32_t op_id, uint32_t total_words,
     for (uint32_t i = 0U; i < spawned; ++i) nbz_thread_join(tids[i]);
   }
 
-  /* Verify every tile completed; if one GPU dropped out mid-run, finish missing tiles on CPU! */
+  /* verify every tile completed; if one gpu dropped out mid-run, finish missing tiles on cpu! */
   int any_gpu_tile = 0;
   for (uint32_t ti = 0U; ti < num_tiles; ++ti) {
     if (done[ti]) {
@@ -15648,7 +15709,7 @@ static void nbz_gpu_mark_all_unhealthy(void) {
   }
 }
 
-/* Op 0: 24-bit (16,777,216-entry) 1024-bit SHAKE-256 Rainbow Dictionary (2-slot pipelined 2M-word / 512K-thread tiles + verification) */
+/* op 0: 24-bit (16,777,216-entry) 1024-bit shake-256 rainbow dictionary (2-slot pipelined 2m-word / 512k-thread tiles + verification) */
 static int nbz_gpu_compute_dict24(uint32_t *out_buckets) {
   if (!nbz_gpu_is_enabled_for_op()) return 0;
   uint32_t tile_w = (g_gpu_pool.count > 1U) ? 1048576U : 2097152U;
@@ -15669,7 +15730,7 @@ static int nbz_gpu_compute_dict24(uint32_t *out_buckets) {
   return 1;
 }
 
-/* Op 1: 20-bit (1,048,576-entry) SHA-512 Rainbow Dictionary (2-slot pipelined 512K-word / 128K-thread tiles + verification) */
+/* op 1: 20-bit (1,048,576-entry) sha-512 rainbow dictionary (2-slot pipelined 512k-word / 128k-thread tiles + verification) */
 static int nbz_gpu_compute_dict20(uint32_t *out_buckets) {
   if (!nbz_gpu_is_enabled_for_op()) return 0;
   uint32_t tile_w = (g_gpu_pool.count > 1U) ? 262144U : 524288U;
@@ -15691,7 +15752,7 @@ static int nbz_gpu_compute_dict20(uint32_t *out_buckets) {
   return 1;
 }
 
-/* ---------------- Op 2: Multi-GPU Striped, Length-Sorted & 2-Slot Pipelined Variable-Chunk SHAKE-256 XOF ---------------- */
+/* ---------------- op 2: multi-gpu striped, length-sorted & 2-slot pipelined variable-chunk shake-256 xof ---------------- */
 
 typedef struct {
   uint32_t off;
@@ -15751,7 +15812,7 @@ static int nbz_gpu_shake_half_prep(nbz_gpu_shake_half_t *h, const uint8_t *in_bu
     h->b1_ptr = h->padded;
   }
 
-  /* Sort chunks >= 32 by byte length descending so all 64 lanes in each GPU warp run identical Keccak round counts! */
+  /* sort chunks >= 32 by byte length descending so all 64 lanes in each gpu warp run identical keccak round counts! */
   if (cnt >= 32U) {
     h->sorted  = (nbz_gpu_shake_desc_t *)malloc((size_t)cnt * sizeof(nbz_gpu_shake_desc_t));
     h->tmp_out = (uint8_t *)malloc((size_t)cnt * dig_bytes);
@@ -15782,8 +15843,8 @@ static int nbz_gpu_shake256_subbatch_on_dev(nbz_gpu_dev_t *d, const uint8_t *in_
                                             uint32_t dig_bytes, uint8_t *out_digests) {
   if (n_chunks == 0U) return 1;
 
-  /* Split large batches >= 2048 chunks into 2 double-buffered async hardware queue slots so slot 1 H2D copy + VMBus
-   * submission overlaps slot 0 GPU Keccak execution while keeping >= 16 workgroups per submit! */
+  /* split large batches >= 2048 chunks into 2 double-buffered async hardware queue slots so slot 1 h2d copy + vmbus
+   * submission overlaps slot 0 gpu keccak execution while keeping >= 16 workgroups per submit! */
   uint32_t n_halves = (n_chunks >= 2048U) ? 2U : 1U;
   uint32_t split_c  = (n_halves == 2U) ? ((n_chunks / 2U) & ~63U) : n_chunks;
   if (split_c == 0U || split_c >= n_chunks) { n_halves = 1U; split_c = n_chunks; }
@@ -15875,7 +15936,7 @@ static int nbz_gpu_shake256_batch(const uint8_t *in_buf, size_t in_len,
   if (!in_buf || in_len == 0U || n_chunks < 8U || (dig_bytes & 3U) != 0U ||
       in_len > (128U << 20U) || !nbz_gpu_is_enabled_for_op()) return 0;
 
-  /* Collect healthy GPUs */
+  /* collect healthy gpus */
   nbz_gpu_dev_t *hdevs[NBZ_MAX_GPU_DEVS];
   uint32_t nh = 0U, tot_w = 0U;
   for (uint32_t i = 0U; i < g_gpu_pool.count && nh < 8U; ++i) {
@@ -15887,7 +15948,7 @@ static int nbz_gpu_shake256_batch(const uint8_t *in_buf, size_t in_len,
   }
   if (nh == 0U) return 0;
 
-  /* Single-GPU or small batch: acquire one available GPU */
+  /* single-gpu or small batch: acquire one available gpu */
   if (nh == 1U || n_chunks < 32U) {
     nbz_gpu_dev_t *d = nbz_gpu_acquire_any_locked();
     if (!d) return 0;
@@ -15895,7 +15956,7 @@ static int nbz_gpu_shake256_batch(const uint8_t *in_buf, size_t in_len,
     return nbz_gpu_shake256_subbatch_on_dev(d, in_buf, in_len, offs_and_lens, n_chunks, dig_bytes, out_digests);
   }
 
-  /* Capability-weighted parallel multi-GPU striping across heterogeneous GPUs */
+  /* capability-weighted parallel multi-gpu striping across heterogeneous gpus */
   nbz_mgpu_shake_job_t jobs[8];
   nbz_thread_t tids[8];
   uint32_t cur_c = 0U, nj = 0U, rem_w = tot_w;
@@ -15934,7 +15995,7 @@ static int nbz_gpu_shake256_batch(const uint8_t *in_buf, size_t in_len,
     (void)map_idx;
   }
 
-  /* CPU fallback for any single GPU stripe that encountered a transient failure */
+  /* cpu fallback for any single gpu stripe that encountered a transient failure */
   int any_ok = 0;
   for (uint32_t j = 0U; j < nj; ++j) {
     if (jobs[j].ok) {
@@ -15950,7 +16011,7 @@ static int nbz_gpu_shake256_batch(const uint8_t *in_buf, size_t in_len,
   return any_ok;
 }
 
-/* ---------------- Op 3: Multi-GPU Striped Batch Multi-Slice SHA-256 ---------------- */
+/* ---------------- op 3: multi-gpu striped batch multi-slice sha-256 ---------------- */
 
 static int nbz_gpu_sha256_subbatch_on_dev(nbz_gpu_dev_t *d, const uint8_t *const *slices,
                                           const size_t *lens, uint32_t n_slices,
@@ -16077,7 +16138,7 @@ static int nbz_gpu_sha256_batch_slices(const uint8_t *const *slices, const size_
   return any_ok;
 }
 
-/* ---------------- Op 4: Multi-Worker Lockless Round-Robin 16-Sequence Transform ---------------- */
+/* ---------------- op 4: multi-worker lockless round-robin 16-sequence transform ---------------- */
 
 static int nbz_gpu_seq_transform_ex(const uint8_t *in_buf, size_t in_len,
                                     uint32_t mode, uint32_t n_wins, uint8_t *out_buf,
@@ -16116,9 +16177,9 @@ static int nbz_gpu_seq_transform_ex(const uint8_t *in_buf, size_t in_len,
 
   if (mode >= 16U && n_wins == 1U && wlen >= 262144U) {
     /* 2-slot double-buffered ping-pong across the 13 active planes:
-     *   - Uploads b1 ONCE per slot (eliminates 44 MiB of redundant uploads on 4 MiB blocks!)
-     *   - Overlaps GPU->host readback memcpy on slot s with GPU shader execution on slot s^1
-     *   - Caps per-slot SSBO size to wlen (<= 4 MiB instead of 64 MiB) and eliminates WDDM/VMBus bubbles! */
+     *   - uploads b1 once per slot (eliminates 44 mib of redundant uploads on 4 mib blocks!)
+     *   - overlaps gpu->host readback memcpy on slot s with gpu shader execution on slot s^1
+     *   - caps per-slot ssbo size to wlen (<= 4 mib instead of 64 mib) and eliminates wddm/vmbus bubbles! */
     static const uint32_t k_act_seqs[13] = { 1U, 2U, 3U, 5U, 6U, 7U, 8U, 9U, 10U, 11U, 12U, 14U, 15U };
     uint32_t p_words = wlen >> 2U;
     size_t   p_b2    = (size_t)p_words * sizeof(uint32_t);
@@ -16187,7 +16248,7 @@ static int nbz_gpu_seq_transform_ex(const uint8_t *in_buf, size_t in_len,
   int ok = nbz_gpu_dev_dispatch_locked(d, d->b0_host, NBZ_GPU_B0_CONST_WORDS * sizeof(uint32_t),
                                        b1_ptr, b1_sz, pad_out ? pad_out : out_buf, b2_sz, n_words);
   if (!ok && mode >= 16U && n_wins == 1U && nbz_atomic_load_int(&d->healthy)) {
-    /* Low-VRAM / constrained-SSBO fallback: stream individual planes sequentially using <= wlen buffers */
+    /* low-vram / constrained-ssbo fallback: stream individual planes sequentially using <= wlen buffers */
     uint32_t p_words = wlen >> 2U;
     size_t p_b2 = (size_t)p_words * sizeof(uint32_t);
     memcpy(out_buf, in_buf, wlen);
@@ -16219,9 +16280,9 @@ static int nbz_gpu_seq_transform(const uint8_t *in_buf, size_t in_len,
   return nbz_gpu_seq_transform_ex(in_buf, in_len, mode, n_wins, out_buf, 0);
 }
 
-/* Single-submit selected multi-plane Op 4 (mode == 17):
- * Computes ONLY the 1..8 requested non-zero sequence planes in ONE coarse GPU dispatch,
- * reducing host RAM from 64 MiB (16 planes) to <= 12 MiB (3 ranked planes) and VMBus submits from 13 to 1! */
+/* single-submit selected multi-plane op 4 (mode == 17):
+ * computes only the 1..8 requested non-zero sequence planes in one coarse gpu dispatch,
+ * reducing host ram from 64 mib (16 planes) to <= 12 mib (3 ranked planes) and vmbus submits from 13 to 1! */
 static int nbz_gpu_seq_transform_selected(const uint8_t *in_buf, size_t in_len,
                                           const uint8_t *seqs, uint32_t n_seqs,
                                           uint8_t *out_planes) {
@@ -16232,7 +16293,7 @@ static int nbz_gpu_seq_transform_selected(const uint8_t *in_buf, size_t in_len,
   uint32_t wwords = (uint32_t)(in_len >> 2U);
   uint32_t tot_words = wwords * n_seqs;
   uint32_t min_words = nbz_gpu_has_hardware_dev() ? 65536U : 524288U;
-  if (tot_words < min_words) return 0; /* >= 1,024 workgroups (256 KiB) on hw GPU; >= 8,192 workgroups on sw */
+  if (tot_words < min_words) return 0; /* >= 1,024 workgroups (256 kib) on hw gpu; >= 8,192 workgroups on sw */
   nbz_gpu_dev_t *d = nbz_gpu_acquire_ondeck_locked();
   if (!d) return 0;
   if (!nbz_gpu_dev_ensure_b0_locked(d, 376U)) {
@@ -16277,7 +16338,7 @@ static void nbz_gpu_print_telemetry_if_verbose(void) {
   }
 }
 
-/* ---------------- Op 5: Multi-GPU Striped & 2-Slot Double-Buffered Truncated-SHA256 Brute-Force Sweep ---------------- */
+/* ---------------- op 5: multi-gpu striped & 2-slot double-buffered truncated-sha256 brute-force sweep ---------------- */
 
 typedef struct {
   nbz_gpu_dev_t  *dev;
@@ -16301,7 +16362,7 @@ static int nbz_gpu_shabf_subbatch_on_dev(nbz_gpu_dev_t *d, uint32_t start_p, uin
                                          const uint32_t *ht_interleaved, size_t ht_bytes,
                                          uint32_t *out_words) {
   if (start_p >= end_p) return 1;
-  /* Tile into 524,288-candidate (131,072-thread) 2-slot double-buffered waves so GPU SMs run back-to-back */
+  /* tile into 524,288-candidate (131,072-thread) 2-slot double-buffered waves so gpu sms run back-to-back */
   const uint32_t tile_p = 524288U;
   uint32_t total_p = end_p - start_p;
   uint32_t n_tiles = (total_p + tile_p - 1U) / tile_p;
@@ -16385,7 +16446,7 @@ static void *nbz_mgpu_shabf_worker(void *arg) {
   return NULL;
 }
 
-/* Executes Op 5 across [0, n_poss) striped across all healthy GPUs; writes packed (uid<<4)|mask words to out_words[(n_poss+3)/4] */
+/* executes op 5 across [0, n_poss) striped across all healthy gpus; writes packed (uid<<4)|mask words to out_words[(n_poss+3)/4] */
 static int nbz_gpu_sha256_bf_sweep(uint32_t n_poss, uint32_t A, size_t L, unsigned int t_bits,
                                    const uint8_t sym[16], const uint8_t want_h1_bits[512],
                                    const uint32_t *ht_keys, const uint32_t *ht_vals, uint32_t ht_mask,
@@ -16471,7 +16532,7 @@ static int nbz_gpu_sha256_bf_sweep(uint32_t n_poss, uint32_t A, size_t L, unsign
   return 1;
 }
 
-/* ---------------- Op 6: Multi-GPU Striped Parallel Sliding-Window LZ77 Match-Finder ---------------- */
+/* ---------------- op 6: multi-gpu striped parallel sliding-window lz77 match-finder ---------------- */
 
 typedef struct {
   nbz_gpu_dev_t *dev;
@@ -16489,9 +16550,9 @@ static int nbz_gpu_lz_subbatch_on_dev(nbz_gpu_dev_t *d, const uint8_t *in_buf, s
                                       uint32_t *out_packed) {
   if (n_pairs == 0U) return 1;
 
-  /* Coarse 4 MiB macro-tiles (2,097,152 pairs = 32,768 workgroups per submit!) so each hardware dispatch
-   * saturates all GPU CUs/SMs for tens of milliseconds instead of drowning WSL2 /dev/dxg VMBus in micro-submits;
-   * blocks > 4 MiB automatically 2-slot ping-pong across Slot 0 and Slot 1! */
+  /* coarse 4 mib macro-tiles (2,097,152 pairs = 32,768 workgroups per submit!) so each hardware dispatch
+   * saturates all gpu cus/sms for tens of milliseconds instead of drowning wsl2 /dev/dxg vmbus in micro-submits;
+   * blocks > 4 mib automatically 2-slot ping-pong across slot 0 and slot 1! */
   uint32_t tile_pairs = (n_pairs > 2097152U) ? 2097152U : n_pairs;
   if (tile_pairs < 64U) tile_pairs = n_pairs;
   uint32_t n_tiles = (n_pairs + tile_pairs - 1U) / tile_pairs;
@@ -16707,7 +16768,7 @@ static int nbz_gpu_lz_matchfind(const uint8_t *in_buf, size_t in_len, uint32_t w
   return nbz_gpu_lz_matchfind_ex(in_buf, in_len, win_max, out_hints, 0);
 }
 
-/* ---------------- Host Hardware & Multi-GPU Compute Pool Inventory (--gpu-info) ---------------- */
+/* ---------------- host hardware & multi-gpu compute pool inventory (--gpu-info) ---------------- */
 
 static void nbz_print_gpu_info(void) {
   printf("neobyter %s -- Cross-Platform, Industrial, Chinese & Multi-GPU Compute Inventory\n", NBZ_VERSION_STR);
@@ -16770,7 +16831,7 @@ static void nbz_print_gpu_info(void) {
     }
     free(plat_devs);
   }
-  /* Probe dedicated industrial/Chinese accelerator /dev nodes */
+  /* probe dedicated industrial/chinese accelerator /dev nodes */
   static const struct { const char *dev_path; const char *label; } k_acc_nodes[] = {
     { "/dev/davinci0",   "Huawei Ascend NPU (/dev/davinci*)" },
     { "/dev/cambricon_dev0", "Cambricon MLU (/dev/cambricon_dev*)" },
@@ -16795,7 +16856,7 @@ static void nbz_print_gpu_info(void) {
   printf("\n");
 #endif
 
-  /* When running --gpu-info under default "auto", probe all available backends (including software ICDs if no hw GPU) */
+  /* when running --gpu-info under default "auto", probe all available backends (including software icds if no hw gpu) */
   if (!g_opt_gpu_spec_set && strcmp(g_opt_gpu_spec, "auto") == 0) {
     snprintf(g_opt_gpu_spec, sizeof(g_opt_gpu_spec), "all");
   }
@@ -16842,7 +16903,7 @@ static void nbz_print_gpu_info(void) {
 }
 
 
-/* ---------------- 64-Bit Order-8 / Order-4 Big-Hash LZP + Context rANS ---------------- */
+/* ---------------- 64-bit order-8 / order-4 big-hash lzp + context rans ---------------- */
 
 static inline uint32_t nbz_lzp_hash8(const uint8_t *p, unsigned int hbits) {
   uint64_t v = read_be64(p);
@@ -16854,16 +16915,16 @@ static size_t nbz_bighash_ctx_lzp_encode(const uint8_t *in_buf, size_t in_len, i
   if (!in_buf || in_len < 256U || out_cap < 128U) return 0U;
   size_t best_len = 0U;
 
-  /* Submode 0: Direct Clustered Order-1 / Big-Hash Order-2 Context rANS */
+  /* submode 0: direct clustered order-1 / big-hash order-2 context rans */
   size_t l_ctx = nbz_ctx_rans_compress(in_buf, in_len, out_buf + 1U, out_cap - 1U);
   if (l_ctx > 0U && (1U + l_ctx) < in_len) {
     out_buf[0] = 0U;
     best_len   = 1U + l_ctx;
   }
 
-  /* Submode 1: 64-Bit Order-8 + 32-Bit Order-4 Dual Big-Hash LZP Predictor + Context rANS */
+  /* submode 1: 64-bit order-8 + 32-bit order-4 dual big-hash lzp predictor + context rans */
   if (in_len >= 512U && level >= 4) {
-    const unsigned int hbits = 18U; /* 262,144-entry LZP prediction hash table */
+    const unsigned int hbits = 18U; /* 262,144-entry lzp prediction hash table */
     const uint32_t h_sz = 1U << hbits;
     int32_t *ht_slab = (int32_t *)calloc((size_t)h_sz * 2U, sizeof(int32_t));
     uint8_t *tok = (uint8_t *)malloc(in_len);
@@ -16936,7 +16997,7 @@ static size_t nbz_bighash_ctx_lzp_encode(const uint8_t *in_buf, size_t in_len, i
         uint8_t *cand = (uint8_t *)malloc(c_cap);
         if (cand) {
           size_t cop = 0U;
-          cand[cop++] = 1U; /* submode 1 (LZP8+LZP4) */
+          cand[cop++] = 1U; /* submode 1 (lzp8+lzp4) */
           size_t lm_pos = cop++;
           cop += put_uvarint(cand + cop, (uint64_t)tok_len);
           cop += put_uvarint(cand + cop, (uint64_t)lit_len);
@@ -17092,7 +17153,7 @@ static int nbz_bighash_ctx_lzp_decode_safe(const uint8_t *in_buf, size_t in_len,
   return ok ? 1 : 0;
 }
 
-/* ---------------- 4 MiB Large-Window BWT + MTF + Bijective RLE0 + Context rANS ---------------- */
+/* ---------------- 4 mib large-window bwt + mtf + bijective rle0 + context rans ---------------- */
 
 #define BWT_LARGE_CHUNK_MAX 4194304U
 
@@ -17119,7 +17180,7 @@ static size_t nbz_mtf_rle0_encode(const uint8_t *mtf_in, size_t in_len, uint8_t 
       ip += zrun;
       size_t v = zrun;
       while (v > 0U) {
-        rle_out[op++] = (uint8_t)((v - 1U) & 1U); /* 0 = RUNA, 1 = RUNB */
+        rle_out[op++] = (uint8_t)((v - 1U) & 1U); /* 0 = runa, 1 = runb */
         v = (v - 1U) >> 1U;
       }
     } else {
@@ -17190,7 +17251,7 @@ static size_t nbz_bwt512k_ctx_compress(const uint8_t *in_buf, size_t in_len, uin
   uint8_t mtf_mode = 0U;
   size_t payload_len = 0U;
 
-  /* Submode 2: Bijective RUNA/RUNB Zero-Run Encoding + Context/Order-0 rANS (crushes BWT+MTF zero runs!) */
+  /* submode 2: bijective runa/runb zero-run encoding + context/order-0 rans (crushes bwt+mtf zero runs!) */
   uint8_t *rle_buf = (uint8_t *)malloc(in_len * 2U + 16U);
   size_t rle_len = 0U;
   if (rle_buf) {
@@ -17198,7 +17259,7 @@ static size_t nbz_bwt512k_ctx_compress(const uint8_t *in_buf, size_t in_len, uin
     uint8_t *r_cand = (uint8_t *)malloc(rle_len + 256U);
     if (r_cand) {
       size_t r_hdr = put_uvarint(r_cand, (uint64_t)rle_len);
-      /* Try both Order-0 subplane and Clustered Context rANS on the RLE0 stream */
+      /* try both order-0 subplane and clustered context rans on the rle0 stream */
       size_t sp0 = nbz_pack_subplane(rle_buf, rle_len, r_cand + r_hdr + 1U, rle_len + 240U - r_hdr);
       if (sp0 > 0U) {
         r_cand[r_hdr] = 0U;
@@ -17228,7 +17289,7 @@ static size_t nbz_bwt512k_ctx_compress(const uint8_t *in_buf, size_t in_len, uin
     free(rle_buf);
   }
 
-  /* Only run non-RLE mtf_all passes when RUNA/RUNB did not already collapse MTF zero runs by >= 12%! */
+  /* only run non-rle mtf_all passes when runa/runb did not already collapse mtf zero runs by >= 12%! */
   if (payload_len == 0U || (uint64_t)rle_len * 100ULL >= (uint64_t)in_len * 88ULL) {
     uint8_t *alt = (uint8_t *)malloc(in_len + 128U);
     if (alt) {
@@ -17321,9 +17382,9 @@ static int nbz_bwt512k_ctx_decompress_safe(const uint8_t *in_buf, size_t in_len,
 }
 
 /* ============================================================================
- * 5C. NB5 Ultra-Long-Hash Codecs:
- *     - Codec 13: 1024-Bit SHAKE-256 Disk-mmap 24-Bit (16.77M) Rainbow + Exact Factored Tensor Planes
- *     - Codec 14: 11-Model Long-Context Big-Hash Mixer (up to 512 MiB RAM/mmap) + Match Model + Arithmetic Coder
+ * 5c. nb5 ultra-long-hash codecs:
+ *     - codec 13: 1024-bit shake-256 disk-mmap 24-bit (16.77m) rainbow + exact factored tensor planes
+ *     - codec 14: 11-model long-context big-hash mixer (up to 512 mib ram/mmap) + match model + arithmetic coder
  * ============================================================================ */
 
 static inline void nbz_arm64_bl_adrp_fwd(const uint8_t *in_buf, uint8_t *out_buf, size_t len) {
@@ -17373,7 +17434,7 @@ static inline void nbz_arm64_bl_adrp_inv(uint8_t *buf, size_t len) {
   }
 }
 
-/* ---------------- Codec 13: 24-Bit SHAKE-256 Rainbow + Exact Factored Tensor Planes ---------------- */
+/* ---------------- codec 13: 24-bit shake-256 rainbow + exact factored tensor planes ---------------- */
 
 typedef struct {
   uint32_t word;
@@ -17409,7 +17470,7 @@ static inline uint32_t nbz_swap24_apply(const nbz_swap24_slot_t ht[65536], uint3
   return k;
 }
 
-/* Builds exact Cycle-2 Disjoint Swap Involution mapping sorted `top_asc[0..m_cnt)` <-> `d24->singleton_words[0..m_cnt)` */
+/* builds exact cycle-2 disjoint swap involution mapping sorted `top_asc[0..m_cnt)` <-> `d24->singleton_words[0..m_cnt)` */
 static int nbz_build_swap24_involution(const uint32_t *top_asc, uint32_t m_cnt,
                                        const nbz_shake256_dict24_t *d24,
                                        nbz_swap24_slot_t ht[65536]) {
@@ -17427,7 +17488,7 @@ static int nbz_build_swap24_involution(const uint32_t *top_asc, uint32_t m_cnt,
   memcpy(sing_asc, d24->singleton_words, m_cnt * sizeof(uint32_t));
   qsort(sing_asc, m_cnt, sizeof(uint32_t), cmp_u32_asc);
 
-  /* Set-difference on two sorted arrays of equal size m_cnt => |A \ B| == |B \ A| guaranteed! */
+  /* set-difference on two sorted arrays of equal size m_cnt => |a \ b| == |b \ a| guaranteed! */
   uint32_t ia = 0U, ib = 0U, na = 0U, nb = 0U;
   while (ia < m_cnt && ib < m_cnt) {
     if (top_asc[ia] == sing_asc[ib]) {
@@ -17459,7 +17520,7 @@ static size_t nbz_rainbow24_words_encode(const uint32_t *words, size_t n_words,
   const nbz_shake256_dict24_t *d24 = nbz_get_shake256_dict24();
   if (!d24) return 0U;
 
-  /* Fast 1,048,576-slot open-addressed frequency counter for 24-bit words */
+  /* fast 1,048,576-slot open-addressed frequency counter for 24-bit words */
   const size_t fcap = 1048576U, fmask = fcap - 1U;
   nbz_word24_freq_t *fht = (nbz_word24_freq_t *)calloc(fcap, sizeof(nbz_word24_freq_t));
   if (!fht) return 0U;
@@ -17493,7 +17554,7 @@ static size_t nbz_rainbow24_words_encode(const uint32_t *words, size_t n_words,
 
   if (nc > 1U) qsort(cands, nc, sizeof(nbz_word24_freq_t), cmp_w24_freq_desc);
   uint32_t m_cnt = (nc > 16384U) ? 16384U : (uint32_t)nc;
-  /* Trim tail words whose frequency doesn't amortize ~1.5 bytes of sorted delta */
+  /* trim tail words whose frequency doesn't amortize ~1.5 bytes of sorted delta */
   while (m_cnt > 0U && cands[m_cnt - 1U].count < 4U) m_cnt--;
 
   uint32_t *top_asc = (uint32_t *)malloc((m_cnt > 0U ? m_cnt : 1U) * sizeof(uint32_t));
@@ -17559,7 +17620,7 @@ static size_t nbz_rainbow24_words_encode(const uint32_t *words, size_t n_words,
   if (s_top == 0U) { free(r_top); free(r_hi); free(r_lo); free(ords); return 0U; }
   op += s_top;
 
-  /* Pack r_hi with Order-0 or Clustered Context rANS */
+  /* pack r_hi with order-0 or clustered context rans */
   if (op + 8U > out_cap) { free(r_top); free(r_hi); free(r_lo); free(ords); return 0U; }
   size_t hi_mode_pos = op++;
   out_buf[hi_mode_pos] = 0U;
@@ -17583,13 +17644,13 @@ static size_t nbz_rainbow24_words_encode(const uint32_t *words, size_t n_words,
   if (s_hi == 0U) { free(r_top); free(r_hi); free(r_lo); free(ords); return 0U; }
   op += s_hi;
 
-  /* Pack r_lo conditioned on r_hi when beneficial */
+  /* pack r_lo conditioned on r_hi when beneficial */
   if (op + 8U > out_cap) { free(r_top); free(r_hi); free(r_lo); free(ords); return 0U; }
   size_t lo_mode_pos = op++;
   out_buf[lo_mode_pos] = 0U;
   size_t s_lo = nbz_pack_subplane(r_lo, n_words, out_buf + op, out_cap - op);
   if (n_words >= 512U) {
-    /* Demux r_lo by clustered r_hi! */
+    /* demux r_lo by clustered r_hi! */
     uint32_t *cnt_m = (uint32_t *)calloc(256U * 256U, sizeof(uint32_t));
     uint32_t tot_m[256];
     memset(tot_m, 0, sizeof(tot_m));
@@ -17792,7 +17853,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
   uint8_t *best = NULL;
   size_t best_sz = in_len;
 
-  /* Submode 0: BF16 Exact Factored (24-Bit SHAKE-256 Exponent-Triple Rainbow + Exact Per-Exponent man7 + Sign) */
+  /* submode 0: bf16 exact factored (24-bit shake-256 exponent-triple rainbow + exact per-exponent man7 + sign) */
   if ((in_len & 1U) == 0U && level >= 3) {
     size_t nw = in_len >> 1U;
     size_t sb_len = (nw + 7U) >> 3U;
@@ -17812,11 +17873,11 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
         exp_cnt[e]++;
       }
 
-      /* Attempt Submode 0 (BF16 Factored) directly without pre-filtering; retain iff op < best_sz */
+      /* attempt submode 0 (bf16 factored) directly without pre-filtering; retain iff op < best_sz */
       {
         size_t op = 0U;
         cand[op++] = (uint8_t)NBZ_CODEC_SHAKE_RAINBOW24;
-        cand[op++] = 0U; /* Submode 0: BF16 Factored */
+        cand[op++] = 0U; /* submode 0: bf16 factored */
 
         size_t s_sgn = nbz_pack_subplane(sgn_b, sb_len, cand + op, cap - op);
         if (s_sgn > 0U) {
@@ -17825,7 +17886,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
           cand[emode_pos] = 1U;
           size_t s_exp = nbz_pack_subplane(exps, nw, cand + op, cap - op);
 
-          /* Try Clustered Context rANS on exponents */
+          /* try clustered context rans on exponents */
           if (nw >= 512U) {
             uint8_t *alt = (uint8_t *)malloc(nw + 64U);
             if (alt) {
@@ -17843,7 +17904,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
             }
           }
 
-          /* Try 24-Bit SHAKE-256 Rainbow on Exponent Triples (exp[3k], exp[3k+1], exp[3k+2])! */
+          /* try 24-bit shake-256 rainbow on exponent triples (exp[3k], exp[3k+1], exp[3k+2])! */
           size_t nt = nw / 3U, rem_e = nw % 3U;
           if (nt >= 128U) {
             uint32_t *ew24 = (uint32_t *)malloc(nt * sizeof(uint32_t));
@@ -17867,7 +17928,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
 
           if (s_exp > 0U) {
             op += s_exp;
-            /* Exact Per-Exponent man7 demux (group 0 = rare exponents < 128 occurrences; 1..63 = exact dedicated tables!) */
+            /* exact per-exponent man7 demux (group 0 = rare exponents < 128 occurrences; 1..63 = exact dedicated tables!) */
             uint8_t grp_of_exp[256];
             memset(grp_of_exp, 0, sizeof(grp_of_exp));
             uint32_t n_grps = 1U;
@@ -17910,7 +17971,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
     free(sgn_b); free(exps); free(mans); free(cand);
   }
 
-  /* Submode 1: FP8 E4M3 Factored (Sign Plane + 24-Bit SHAKE-256 Exp4-Hexatuple / Context Pairs + Exact man3_pair | exp_bin) */
+  /* submode 1: fp8 e4m3 factored (sign plane + 24-bit shake-256 exp4-hexatuple / context pairs + exact man3_pair | exp_bin) */
   if (level >= 5 && (in_len & 1U) == 0U) {
     size_t np = in_len >> 1U;
     size_t sb_len = (in_len + 7U) >> 3U;
@@ -17930,7 +17991,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
 
       size_t op = 0U;
       cand[op++] = (uint8_t)NBZ_CODEC_SHAKE_RAINBOW24;
-      cand[op++] = 1U; /* Submode 1: FP8 Factored */
+      cand[op++] = 1U; /* submode 1: fp8 factored */
       size_t s_sgn = nbz_pack_subplane(sgn_b, sb_len, cand + op, cap - op);
       if (s_sgn > 0U) {
         op += s_sgn;
@@ -17955,7 +18016,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
           }
         }
 
-        /* 24-Bit SHAKE-256 Rainbow on 3 epairs = 6 x 4-bit FP8 exponents (24 bits)! */
+        /* 24-bit shake-256 rainbow on 3 epairs = 6 x 4-bit fp8 exponents (24 bits)! */
         size_t nt = np / 3U, rem_ep = np % 3U;
         if (nt >= 128U) {
           uint32_t *ew24 = (uint32_t *)malloc(nt * sizeof(uint32_t));
@@ -17979,7 +18040,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
 
         if (s_exp > 0U) {
           op += s_exp;
-          /* Demux 6-bit mantissa pairs [0..63] by 16-group clustered epairs[k] context! */
+          /* demux 6-bit mantissa pairs [0..63] by 16-group clustered epairs[k] context! */
           uint32_t *cnt_m = (uint32_t *)calloc(256U * 256U, sizeof(uint32_t));
           uint32_t tot_m[256];
           memset(tot_m, 0, sizeof(tot_m));
@@ -17992,7 +18053,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
             uint64_t est = nbz_cluster_contexts(cnt_m, tot_m, 256U, 16U, cmap);
             free(cnt_m);
 
-            /* Compare Order-0 mpairs vs 16-group epair-conditioned mpairs */
+            /* compare order-0 mpairs vs 16-group epair-conditioned mpairs */
             size_t m_mode_pos = op++;
             cand[m_mode_pos] = 0U;
             size_t s_man = nbz_pack_subplane(mpairs, np, cand + op, cap - op);
@@ -18037,7 +18098,7 @@ static uint8_t *nbz_shake_rainbow24_encode(const uint8_t *in_buf, size_t in_len,
     free(sgn_b); free(epairs); free(mpairs); free(cand);
   }
 
-  /* Submode 2: Direct 24-Bit (3-Byte Tuple) SHAKE-256 Rainbow (in -8/-9 or when --hash-bits >= 24) */
+  /* submode 2: direct 24-bit (3-byte tuple) shake-256 rainbow (in -8/-9 or when --hash-bits >= 24) */
   if ((level >= 8 || g_opt_hash_bits >= 24U) && in_len >= 768U) {
     size_t nt = in_len / 3U, rem_b = in_len % 3U;
     uint32_t *w24  = (uint32_t *)malloc(nt * sizeof(uint32_t));
@@ -18255,7 +18316,7 @@ static int nbz_shake_rainbow24_decode_safe(const uint8_t *in_buf, size_t in_len,
   return 0;
 }
 
-/* ---------------- Codec 14: 11-Model Big-Hash Context Mixer + Match Model + PAQ Arithmetic Coder ---------------- */
+/* ---------------- codec 14: 11-model big-hash context mixer + match model + paq arithmetic coder ---------------- */
 
 static int32_t       g_cm_stretch[4096];
 static int32_t       g_cm_squash[4096];
@@ -18343,7 +18404,7 @@ static inline uint64_t nbz_cm_mix128_64(uint64_t a, uint64_t b) {
   return z;
 }
 
-/* Packed 3-byte slot: 16-bit verification tag + 8-bit state => 40..45-bit effective context hash! */
+/* packed 3-byte slot: 16-bit verification tag + 8-bit state => 40..45-bit effective context hash! */
 typedef struct {
   uint8_t tag_lo;
   uint8_t tag_hi;
@@ -18378,7 +18439,7 @@ typedef struct {
   int32_t      (*weights)[NBZ_CM_NMODELS];
   uint16_t       state_p[8][256];
 
-  /* Per-byte / per-bit causal state (incl. 128b..2048b O(1) cyclic rolling match hashes) */
+  /* per-byte / per-bit causal state (incl. 128b..2048b o(1) cyclic rolling match hashes) */
   uint64_t       h_run4, h_run6, h_run8, h_run16a, h_run16b;
   uint64_t       rh32, rh64, rh128, rh256;
   uint64_t       word_h, prev_word_h;
@@ -18387,7 +18448,7 @@ typedef struct {
   uint8_t        c1;
   uint32_t       ctx_b;
 
-  /* Saved pointers from predict_bit for commit_bit */
+  /* saved pointers from predict_bit for commit_bit */
   nbz_cm_slot_t *s_ptrs[8];
   uint16_t       s_tags[8];
   uint8_t        st0, st1;
@@ -18423,8 +18484,8 @@ static int nbz_cm_engine_init(nbz_cm_engine_t *e, uint32_t cm_bits) {
 
 #ifdef MAP_ANONYMOUS
   if (cm_bits >= 21U) {
-    /* Demand-paged anonymous mmap: untouched slots consume 0 physical RAM, 0 ext4 disk I/O,
-     * and munmap immediately releases 100% of pages without polluting WSL2 vmmemWSL page cache! */
+    /* demand-paged anonymous mmap: untouched slots consume 0 physical ram, 0 ext4 disk i/o,
+     * and munmap immediately releases 100% of pages without polluting wsl2 vmmemwsl page cache! */
     void *mp = mmap(NULL, e->ht_bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (mp != MAP_FAILED) {
       e->ht         = (nbz_cm_slot_t *)mp;
@@ -18437,8 +18498,8 @@ static int nbz_cm_engine_init(nbz_cm_engine_t *e, uint32_t cm_bits) {
     if (!e->ht) return 0;
   }
 
-  /* Demand-paged zero-initialized match-finder slab (0U is never a valid pos >= 4..256):
-   * avoids 42 MiB of upfront memset(0xFF) page faults on every encode/decode block! */
+  /* demand-paged zero-initialized match-finder slab (0u is never a valid pos >= 4..256):
+   * avoids 42 mib of upfront memset(0xff) page faults on every encode/decode block! */
   const size_t total_mht = (1U << 20U) + 4U * (1U << 21U) + (1U << 20U) + (1U << 19U);
   e->mht_slab = (uint32_t *)calloc(total_mht, sizeof(uint32_t));
   e->o1_st    = (uint8_t  *)calloc(65536U, 1U);
@@ -18499,7 +18560,7 @@ static inline void nbz_cm_prepare_byte(nbz_cm_engine_t *e, const uint8_t *hist_b
       e->match_len = 0U;
     }
   }
-  /* 7-Tier Long-Hash Match Hierarchy: 2048b(256B) -> 1024b(128B) -> 512b(64B) -> 256b(32B) -> 128b(16B) -> 64b(8B) -> 32b(4B) */
+  /* 7-tier long-hash match hierarchy: 2048b(256b) -> 1024b(128b) -> 512b(64b) -> 256b(32b) -> 128b(16b) -> 64b(8b) -> 32b(4b) */
   if (i >= 256U) {
     uint32_t idx256 = (uint32_t)(nbz_cm_mix128_64(e->rh256, e->rh128 ^ 0xAA775533ULL) & ((1U << 19U) - 1U));
     uint32_t p256   = e->mht256[idx256];
@@ -18821,7 +18882,7 @@ static inline void nbz_keep_smaller_pkt(uint8_t **best_pkt, size_t *best_cap, si
 }
 
 static inline uint64_t nbz_zz_enc64(int64_t v) {
-  return ((uint64_t)v << 1U) ^ (uint64_t)(v >> 63);
+  return ((uint64_t)v << 1U) ^ (v < 0 ? ~0ULL : 0ULL);
 }
 static inline int64_t nbz_zz_dec64(uint64_t u) {
   return (int64_t)((u >> 1U) ^ (~(u & 1ULL) + 1ULL));
@@ -18979,18 +19040,18 @@ static int nbz_try_parse_canonical_ustar512(const uint8_t b[512], char name_out[
 }
 
 /* ============================================================================
- * Truncated-SHA256 Inner-Loop Early-Exit + Dyadic-Collision Brute-Force Codec
- * (NBZ_CODEC_SHA256_DYADIC_BF = 15, "sha256-dyadic-bf")
+ * truncated-sha256 inner-loop early-exit + dyadic-collision brute-force codec
+ * (nbz_codec_sha256_dyadic_bf = 15, "sha256-dyadic-bf")
  *
- *   - Exhaustively covers every possibility in [0, A^L) across 8 KiB (8,192 = 2^13)
- *     to 8 MiB (8,388,608 = 2^23) brute-force attempts per block.
- *   - Computes the first full-length T-bit truncated hash (h1) at the end of
- *     SHA-256's first 16-round inner loop (rounds 0..15, before W[16..63] schedule
+ *   - exhaustively covers every possibility in [0, a^l) across 8 kib (8,192 = 2^13)
+ *     to 8 mib (8,388,608 = 2^23) brute-force attempts per block.
+ *   - computes the first full-length t-bit truncated hash (h1) at the end of
+ *     sha-256's first 16-round inner loop (rounds 0..15, before w[16..63] schedule
  *     expansion); on mismatch, immediately moves on without running rounds 16..63.
- *   - Computes the second/final full-length T-bit truncated hash (h2) from official
- *     FIPS 180-4 64-round digest words H[3] and H[7], which are already finalized
- *     at round 60 (skipping W[61..63] and rounds 61..63).
- *   - Resolves truncated-hash collisions by emitting literal chunk bytes in exact
+ *   - computes the second/final full-length t-bit truncated hash (h2) from official
+ *     fips 180-4 64-round digest words h[3] and h[7], which are already finalized
+ *     at round 60 (skipping w[61..63] and rounds 61..63).
+ *   - resolves truncated-hash collisions by emitting literal chunk bytes in exact
  *     dyadic order: 0% (first), 100% (last), 50% (nearest to centre, +1 if tie),
  *     25% & 75%, 12.5% & 87.5%, 37.5% & 62.5%, etc., stopping as soon as unique.
  * ============================================================================ */
@@ -19084,7 +19145,7 @@ static inline uint32_t nbz_sha256_bf_finish60(const uint32_t W_in[16], const uin
   return (h3_64 ^ rotr32(h7_64, 7U)) >> (32U - t_bits);
 }
 
-/* 4-lane parallel SHA-256 Inner Loop 1 (rounds 0..15) using ARM64 NEON, x86 SSE2, or portable scalar */
+/* 4-lane parallel sha-256 inner loop 1 (rounds 0..15) using arm64 neon, x86 sse2, or portable scalar */
 static inline void nbz_sha256_bf_inner16_x4(uint32_t W4[16][4], uint32_t st16_4[8][4],
                                             unsigned int t_bits, uint32_t h1_out[4]) {
 #if defined(__aarch64__) || defined(_M_ARM64)
@@ -19155,7 +19216,7 @@ static inline void nbz_sha256_bf_inner16_x4(uint32_t W4[16][4], uint32_t st16_4[
 #endif
 }
 
-/* 4-lane parallel SHA-256 Round-60 finality (rounds 16..60) using ARM64 NEON, x86 SSE2, or portable scalar */
+/* 4-lane parallel sha-256 round-60 finality (rounds 16..60) using arm64 neon, x86 sse2, or portable scalar */
 static inline void nbz_sha256_bf_finish60_x4(uint32_t W4_in[16][4], uint32_t st16_4[8][4],
                                              unsigned int t_bits, uint32_t h2_out[4]) {
 #if defined(__aarch64__) || defined(_M_ARM64)
@@ -19240,7 +19301,7 @@ static uint32_t nbz_sha256_bf_effective_budget(int level, int ultra_mode) {
   if (g_opt_sha_bf_budget >= NBZ_SHABF_MIN_BUDGET && g_opt_sha_bf_budget <= NBZ_SHABF_MAX_BUDGET) {
     return g_opt_sha_bf_budget;
   }
-  /* When a hardware GPU is active, scale Op 5 brute-force search spaces up to 64M to saturate GPU SMs & boost ratio */
+  /* when a hardware gpu is active, scale op 5 brute-force search spaces up to 64m to saturate gpu sms & boost ratio */
   if (nbz_gpu_has_hardware_dev()) {
     if (g_opt_sha_bf && (ultra_mode || level >= 9)) return 67108864U;
     if (ultra_mode || level >= 9) return 16777216U;
@@ -19271,7 +19332,7 @@ static uint32_t nbz_sha256_bf_effective_budget(int level, int ultra_mode) {
   }
 }
 
-/* Select combined truncated SHA-256 inner/outer hash bit-widths (t1_bits, t2_bits) sized to n_poss (8K..64M) */
+/* select combined truncated sha-256 inner/outer hash bit-widths (t1_bits, t2_bits) sized to n_poss (8k..64m) */
 static inline void nbz_sha256_bf_pick_tbits_pair(uint32_t n_poss, int gpu_12b_sym,
                                                  unsigned int *t1_out, unsigned int *t2_out) {
   unsigned int b = 13U;
@@ -19317,7 +19378,7 @@ static inline void nbz_sha256_bf_index_to_chunk(uint32_t p, uint32_t A, size_t L
 static inline void nbz_bf_prepare_w4(uint32_t base_p, uint32_t A, size_t L, const uint8_t sym[16],
                                      uint8_t c4[4][32], uint32_t W4[16][4]) {
   const size_t active_words = (L + 4U) / 4U;
-  if ((base_p & 3U) == 0U && A == 2U && L >= 4U) {
+  if ((base_p & 3U) == 0U && A == 2U && L >= 4U && L <= 26U) {
     memset(c4[0], 0, 32U);
     for (size_t j = 2U; j < L; ++j) c4[0][j] = sym[(base_p >> j) & 1U];
     c4[0][L] = 0x80U;
@@ -19335,7 +19396,7 @@ static inline void nbz_bf_prepare_w4(uint32_t base_p, uint32_t A, size_t L, cons
     }
     return;
   }
-  if ((base_p & 3U) == 0U && (A == 4U || A == 8U || A == 16U) && L >= 4U) {
+  if ((base_p & 3U) == 0U && (A == 4U || A == 8U || A == 16U) && L >= 4U && L <= 26U) {
     const uint32_t sh_a = (A == 4U) ? 2U : ((A == 8U) ? 3U : 4U);
     const uint32_t mk_a = A - 1U;
     memset(c4[0], 0, 32U);
@@ -19422,7 +19483,7 @@ static void *nbz_bf_enc_worker(void *arg) {
     if (pass_mask == 0U) continue;
     uint32_t h2_4[4] = { 0U, 0U, 0U, 0U };
     if ((pass_mask & (pass_mask - 1U)) != 0U) {
-      /* 2..4 lanes passed Stage 1: run 4-lane SIMD finish60_x4 in one shot! */
+      /* 2..4 lanes passed stage 1: run 4-lane simd finish60_x4 in one shot! */
       nbz_sha256_bf_finish60_x4(W4, st16_4, jb->t2_bits, h2_4);
     }
     for (uint32_t k = 0U; k < 4U; ++k) {
@@ -19489,9 +19550,9 @@ static void *nbz_bf_enc_worker(void *arg) {
 
 static volatile int g_in_parallel_block_pool = 0;
 
-/* Process-wide thread-safe canonical (A, L, t1_bits, t2_bits) collision-graph memoization cache:
- * eliminates O(n_poss) brute-force SHA-256 re-sweeping across every block and submode after the first
- * parallel 4-lane SIMD table build (~40..150 ms once per process, < 8 ms per MiB block thereafter!). */
+/* process-wide thread-safe canonical (a, l, t1_bits, t2_bits) collision-graph memoization cache:
+ * eliminates o(n_poss) brute-force sha-256 re-sweeping across every block and submode after the first
+ * parallel 4-lane simd table build (~40..150 ms once per process, < 8 ms per mib block thereafter!). */
 #define NBZ_BF_MEMO_MAX 8U
 typedef struct {
   uint32_t  A;
@@ -19605,7 +19666,9 @@ static const nbz_bf_memo_entry_t *nbz_get_or_build_bf_memo(uint32_t A, size_t L,
     if (ncpu > 16L) ncpu = 16L;
     if (ncpu > 1L) nth = (uint32_t)ncpu;
   }
+  if (nth == 0U) nth = 1U;
   nbz_bf_memo_job_t jobs[16];
+  memset(jobs, 0, sizeof(jobs));
   pthread_t tids[16];
   uint32_t spawned = 0U;
   uint32_t per = ((n_poss / nth) + 3U) & ~3U;
@@ -19746,8 +19809,8 @@ static size_t nbz_sha256_dyadic_bf_core_encode_lim(const uint8_t *src, size_t le
     u_cnt  = 2U;
   }
   uint32_t A = u_cnt;
-  /* When active symbols lie in canonical {0 .. pow2_A - 1} (Submodes 1, 2, 3, 4),
-   * canonicalize `sym = {0, 1, ..., pow2_A - 1}` so the exact collision table memoizes
+  /* when active symbols lie in canonical {0 .. pow2_a - 1} (submodes 1, 2, 3, 4),
+   * canonicalize `sym = {0, 1, ..., pow2_a - 1}` so the exact collision table memoizes
    * across all blocks in the session with 100% wire compatibility! */
   int is_canon_pow2 = 0;
   {
@@ -19798,7 +19861,7 @@ static size_t nbz_sha256_dyadic_bf_core_encode_lim(const uint8_t *src, size_t le
     (void)nbz_dyadic_byte_order(L, order);
     size_t total_dyadic = 0U;
 
-    /* 4-chunk parallel SIMD SHA-256 hash + O(1) memoized collision lookup! */
+    /* 4-chunk parallel simd sha-256 hash + o(1) memoized collision lookup! */
     const size_t active_words = (L + 4U) / 4U;
     const uint32_t bit_len = (uint32_t)(L * 8U);
     uint32_t W4[16][4];
@@ -20353,7 +20416,7 @@ static void *nbz_bf_dec_worker(void *arg) {
     nbz_sha256_bf_inner16_x4(W4, st16_4, jb->t1_bits, h1_4);
     for (uint32_t k = 0U; k < 4U; ++k) {
       uint32_t h1 = h1_4[k];
-      /* SHA-256 inner-loop early rejection: skip W[16..60] and rounds 16..60 on mismatch! */
+      /* sha-256 inner-loop early rejection: skip w[16..60] and rounds 16..60 on mismatch! */
       if (!(jb->want_h1_bits[h1 >> 3U] & (uint8_t)(1U << (h1 & 7U)))) continue;
       uint32_t wk[16], sk[8];
       for (int r = 0; r < 16; ++r) wk[r] = W4[r][k];
@@ -20505,7 +20568,7 @@ static int nbz_sha256_dyadic_bf_core_decode_safe(const uint8_t *in_buf, size_t i
   uint64_t direct_thresh = (t1_bits == t2_bits && t1_bits <= 12U && nbz_gpu_is_enabled_for_op())
                              ? (uint64_t)(n_poss / 16U) : (uint64_t)(n_poss / 2U);
   if (rem_unres > 0 && direct_cost <= direct_thresh) {
-    /* Direct pruned per-chunk brute-force: fix known dyadic bytes upfront and test only unfixed positions */
+    /* direct pruned per-chunk brute-force: fix known dyadic bytes upfront and test only unfixed positions */
     for (size_t i = 0U; i < n_chunks; ++i) {
       if (res[i]) continue;
       uint32_t th1 = (((uint32_t)h1_top[i] << 8U) | (uint32_t)h1_lo[i]) & t1_mask;
@@ -20541,7 +20604,7 @@ static int nbz_sha256_dyadic_bf_core_decode_safe(const uint8_t *in_buf, size_t i
         uint32_t W[16], st16[8];
         nbz_sha256_bf_pack_msg(cb, L, W);
         uint32_t h1 = nbz_sha256_bf_inner16(W, st16, t1_bits);
-        if (h1 != th1) continue; /* Inner-loop early rejection */
+        if (h1 != th1) continue; /* inner-loop early rejection */
         uint32_t h2 = nbz_sha256_bf_finish60(W, st16, t2_bits);
         if (h2 == th2) {
           memcpy(out_buf + i * L, cb, L);
@@ -20557,7 +20620,7 @@ static int nbz_sha256_dyadic_bf_core_decode_safe(const uint8_t *in_buf, size_t i
     }
     rem_unres = 0;
   } else if (rem_unres > 0) {
-    /* Batched parallel 4-way SIMD brute-force sweep across [0, n_poss) */
+    /* batched parallel 4-way simd brute-force sweep across [0, n_poss) */
     uint32_t ht_cap = 32U;
     while (ht_cap < (uint32_t)(n_chunks * 2U + 16U)) ht_cap <<= 1U;
     uint32_t *ht_keys  = (uint32_t *)malloc((size_t)ht_cap * sizeof(uint32_t));
@@ -20745,7 +20808,7 @@ static int nbz_sha256_dyadic_bf_core_decode_safe(const uint8_t *in_buf, size_t i
   return 1;
 }
 
-/* Submode 0 (direct small-alphabet raw chunks), Submodes 1..3 (Order-2 MTF + clamp + escape), & Submode 4 (planar nibbles) */
+/* submode 0 (direct small-alphabet raw chunks), submodes 1..3 (order-2 mtf + clamp + escape), & submode 4 (planar nibbles) */
 static size_t nbz_sha256_dyadic_bf_encode_lim(const uint8_t *in_buf, size_t in_len, int level, int ultra_mode,
                                               uint8_t *out_buf, size_t out_cap, size_t target_best_len) {
   if (!in_buf || in_len < 32U || out_cap < 48U) return 0U;
@@ -20758,11 +20821,11 @@ static size_t nbz_sha256_dyadic_bf_encode_lim(const uint8_t *in_buf, size_t in_l
   }
   size_t best_len = (target_best_len > 0U && target_best_len < in_len) ? target_best_len : in_len;
 
-  /* 1. Try Submode 0: direct raw-alphabet chunks when block uses <= 16 distinct byte values */
+  /* 1. try submode 0: direct raw-alphabet chunks when block uses <= 16 distinct byte values */
   if (best_len > 8U) {
     uint8_t *tmp0 = (uint8_t *)malloc(out_cap);
     if (tmp0) {
-      tmp0[0] = 0U; /* Submode 0 */
+      tmp0[0] = 0U; /* submode 0 */
       size_t c0 = nbz_sha256_dyadic_bf_core_encode_lim(in_buf, in_len, budget, tmp0 + 1U, out_cap - 1U, best_len - 1U);
       if (c0 > 0U && (1U + c0) < best_len && (1U + c0) <= out_cap) {
         memcpy(out_buf, tmp0, 1U + c0);
@@ -20772,7 +20835,7 @@ static size_t nbz_sha256_dyadic_bf_encode_lim(const uint8_t *in_buf, size_t in_l
     }
   }
 
-  /* 2. Try Submode 1 (A=2), Submode 2 (A=4), & Submode 3 (A=8) Order-2 Adaptive MTF */
+  /* 2. try submode 1 (a=2), submode 2 (a=4), & submode 3 (a=8) order-2 adaptive mtf */
   if (best_len > 24U && (best_len == in_len || g_opt_sha_bf || ultra_mode)) {
     uint8_t (*mtf)[256] = (uint8_t (*)[256])malloc(256U * 256U);
     uint8_t *rks        = (uint8_t *)malloc(in_len);
@@ -20838,7 +20901,7 @@ static size_t nbz_sha256_dyadic_bf_encode_lim(const uint8_t *in_buf, size_t in_l
     free(mtf); free(rks); free(clamped); free(esc); free(esc_pkt); free(tmp1);
   }
 
-  /* 3. Try Submode 4: Zero-escape Base-16 nibble decomposition (A <= 16, 2 * in_len nibbles) */
+  /* 3. try submode 4: zero-escape base-16 nibble decomposition (a <= 16, 2 * in_len nibbles) */
   if (best_len > 16U &&
       (best_len == in_len || g_opt_sha_bf || g_opt_round_robin || ultra_mode) &&
       budget >= 256U && in_len <= (8U << 20U)) {
@@ -20851,7 +20914,7 @@ static size_t nbz_sha256_dyadic_bf_encode_lim(const uint8_t *in_buf, size_t in_l
         nibs[i]          = (uint8_t)(b >> 4U);
         nibs[in_len + i] = (uint8_t)(b & 0x0FU);
       }
-      tmp4[0] = 4U; /* Submode 4: Planar zero-escape Base-16 nibble decomposition */
+      tmp4[0] = 4U; /* submode 4: planar zero-escape base-16 nibble decomposition */
       size_t c4 = nbz_sha256_dyadic_bf_core_encode_lim(nibs, nib_len, budget, tmp4 + 1U, out_cap - 1U, best_len - 1U);
       if (c4 > 0U && (1U + c4) < best_len && (1U + c4) <= out_cap) {
         memcpy(out_buf, tmp4, 1U + c4);
@@ -20946,7 +21009,1377 @@ static int nbz_sha256_dyadic_bf_decode_safe(const uint8_t *in_buf, size_t in_len
   return 0;
 }
 
-/* Reversible Bit-Exact Byte-Aligned USTAR + Zero-Run Stream Encoder (filt_id = 18 under NBZ_CODEC_BIGHASH_LZ) */
+/* ============================================================================
+ * 5j. visual 2d vector-image compression codec (nbz_codec_vec2d = 16)
+ *     folds arbitrary 1d binary data into multi-channel 2d visual canvases and
+ *     synthesizes overlapping vector fields from 536,870,912 (2^29) deterministic
+ *     integer mathematical equations x 16 feathered spatial windows (8.59b reps)
+ * ============================================================================ */
+
+#define NBZ_MANIFOLD_EQ_COUNT     536870912ULL
+#define NBZ_MANIFOLD_WINDOW_COUNT 16U
+#define NBZ_VEC2D_MAX_LAYERS      12U
+
+static const int16_t k_nbz_v2d_icos256[256] = {
+   127,  127,  127,  127,  126,  126,  126,  125,  125,  124,  123,  122,  121,  120,  119,  118,
+   117,  116,  115,  113,  112,  110,  109,  107,  105,  104,  102,  100,   98,   96,   94,   92,
+    90,   88,   85,   83,   81,   78,   76,   73,   71,   68,   66,   63,   61,   58,   55,   53,
+    50,   47,   44,   41,   39,   36,   33,   30,   27,   24,   21,   18,   15,   12,    9,    6,
+     3,    0,   -3,   -6,   -9,  -12,  -15,  -18,  -21,  -24,  -27,  -30,  -33,  -36,  -39,  -41,
+   -44,  -47,  -50,  -53,  -55,  -58,  -61,  -63,  -66,  -68,  -71,  -73,  -76,  -78,  -81,  -83,
+   -85,  -88,  -90,  -92,  -94,  -96,  -98, -100, -102, -104, -105, -107, -109, -110, -112, -113,
+  -115, -116, -117, -118, -119, -120, -121, -122, -123, -124, -125, -125, -126, -126, -126, -127,
+  -127, -127, -127, -127, -126, -126, -126, -125, -125, -124, -123, -122, -121, -120, -119, -118,
+  -117, -116, -115, -113, -112, -110, -109, -107, -105, -104, -102, -100,  -98,  -96,  -94,  -92,
+   -90,  -88,  -85,  -83,  -81,  -78,  -76,  -73,  -71,  -68,  -66,  -63,  -61,  -58,  -55,  -53,
+   -50,  -47,  -44,  -41,  -39,  -36,  -33,  -30,  -27,  -24,  -21,  -18,  -15,  -12,   -9,   -6,
+    -3,    0,    3,    6,    9,   12,   15,   18,   21,   24,   27,   30,   33,   36,   39,   41,
+    44,   47,   50,   53,   55,   58,   61,   63,   66,   68,   71,   73,   76,   78,   81,   83,
+    85,   88,   90,   92,   94,   96,   98,  100,  102,  104,  105,  107,  109,  110,  112,  113,
+   115,  116,  117,  118,  119,  120,  121,  122,  123,  124,  125,  125,  126,  126,  126,  127
+};
+
+static inline int32_t nbz_vec2d_ashr32(int32_t v, uint32_t sh) {
+  if (sh == 0U) return v;
+  return (v >= 0) ? (int32_t)((uint32_t)v >> sh)
+                  : (int32_t)(~((~(uint32_t)v) >> sh));
+}
+
+static inline int32_t nbz_vec2d_clamp_i32(int32_t v, int32_t lo, int32_t hi) {
+  return (v < lo) ? lo : ((v > hi) ? hi : v);
+}
+
+static inline uint32_t nbz_vec2d_isqrt32(uint32_t n) {
+  uint32_t x = n, y = (x + 1U) >> 1U;
+  while (y < x) { x = y; y = (x + n / x) >> 1U; }
+  return x;
+}
+
+static inline uint8_t nbz_vec2d_zz_enc8(int8_t v) {
+  uint8_t u = (uint8_t)v;
+  return (uint8_t)((u << 1U) ^ ((v < 0) ? 0xFFU : 0x00U));
+}
+
+static inline int8_t nbz_vec2d_zz_dec8(uint8_t z) {
+  return (int8_t)((z >> 1U) ^ (uint8_t)(-(int8_t)(z & 1U)));
+}
+
+static inline int32_t nbz_vec2d_med3(int32_t a, int32_t b, int32_t c) {
+  int32_t mn = (a < b) ? a : b;
+  int32_t mx = (a > b) ? a : b;
+  if (c >= mx) return mn;
+  if (c <= mn) return mx;
+  return a + b - c;
+}
+
+static uint32_t nbz_vec2d_atan2_64(int32_t dy, int32_t dx) {
+  if (dx == 0 && dy == 0) return 0U;
+  int32_t ax = (dx < 0) ? -dx : dx;
+  int32_t ay = (dy < 0) ? -dy : dy;
+  uint32_t oct_pos = (ax >= ay) ? (uint32_t)((ay * 8) / (ax + 1)) : (uint32_t)(16 - (ax * 8) / (ay + 1));
+  if (dx >= 0 && dy >= 0) return oct_pos & 63U;
+  if (dx <  0 && dy >= 0) return (32U - oct_pos) & 63U;
+  if (dx <  0 && dy <  0) return (32U + oct_pos) & 63U;
+  return (64U - oct_pos) & 63U;
+}
+
+static void nbz_vec2d_warp16_coord64(uint32_t warp4, uint32_t gx, uint32_t gy,
+                                     uint32_t *u64_out, uint32_t *v64_out) {
+  int32_t x = (int32_t)gx, y = (int32_t)gy;
+  int32_t cx = x - 32, cy = y - 32;
+  int32_t u = x, v = y;
+  switch (warp4 & 15U) {
+    case 0U:  u = x; v = y; break;
+    case 1U: {
+      uint32_t r = nbz_vec2d_isqrt32((uint32_t)(cx * cx + cy * cy) * 2U);
+      u = (int32_t)(r > 63U ? 63U : r);
+      v = (int32_t)nbz_vec2d_atan2_64(cy, cx);
+      break;
+    }
+    case 2U:  u = (x + y) >> 1; v = (x + 63 - y) >> 1; break;
+    case 3U:  u = (x * 2 + y) / 3; v = (y * 2 + 63 - x) / 3; break;
+    case 4U:  u = (x * 2 + 63 - y) / 3; v = (x + y * 2) / 3; break;
+    case 5U: {
+      int32_t den = 32 + y;
+      u = 32 + (cx * 48) / den;
+      v = (y * y) >> 6;
+      break;
+    }
+    case 6U:
+      u = 32 + nbz_vec2d_ashr32(cx * cx - cy * cy, 5U);
+      v = 32 + nbz_vec2d_ashr32(2 * cx * cy, 5U);
+      break;
+    case 7U:
+      u = x;
+      v = (y + nbz_vec2d_ashr32(cx * cx, 5U)) & 63;
+      break;
+    case 8U:
+      u = (x + nbz_vec2d_ashr32(cy * cy, 5U)) & 63;
+      v = y;
+      break;
+    case 9U: {
+      uint32_t r2 = (uint32_t)(cx * cx + cy * cy + 1);
+      uint32_t lr = 0U, tmp = r2 << 6U;
+      while (tmp > 1U && lr < 63U) { tmp >>= 1U; lr += 4U; }
+      u = (int32_t)(lr > 63U ? 63U : lr);
+      v = (int32_t)nbz_vec2d_atan2_64(cy, cx);
+      break;
+    }
+    case 10U:
+      u = 32 + (cx * 44) / (32 + (cy < 0 ? -cy : cy));
+      v = 32 + (cy * 44) / (32 + (cx < 0 ? -cx : cx));
+      break;
+    case 11U:
+      u = x ^ (y >> 1);
+      v = y ^ (x >> 1);
+      break;
+    case 12U:
+      u = x + (k_nbz_v2d_icos256[(gy * 8U) & 255U] >> 4);
+      v = y + (k_nbz_v2d_icos256[(gx * 8U + 64U) & 255U] >> 4);
+      break;
+    case 13U: {
+      uint32_t r = nbz_vec2d_isqrt32((uint32_t)(cx * cx + cy * cy));
+      uint32_t th = (nbz_vec2d_atan2_64(cy, cx) + (r >> 1U)) & 63U;
+      u = (int32_t)(r > 63U ? 63U : r);
+      v = (int32_t)th;
+      break;
+    }
+    case 14U:
+      u = (x < 32) ? (63 - x * 2) : ((x - 32) * 2);
+      v = (y < 32) ? (63 - y * 2) : ((y - 32) * 2);
+      break;
+    default: {
+      int32_t r2 = (cx * cx + cy * cy) >> 5;
+      u = 32 + (cx * (32 + (r2 >> 1))) / 48;
+      v = 32 + (cy * (32 + (r2 >> 1))) / 48;
+      break;
+    }
+  }
+  *u64_out = (uint32_t)nbz_vec2d_clamp_i32(u, 0, 63);
+  *v64_out = (uint32_t)nbz_vec2d_clamp_i32(v, 0, 63);
+}
+
+static uint32_t nbz_vec2d_nonsep_bin64(uint32_t field16, uint32_t gx, uint32_t gy) {
+  int32_t X = (int32_t)(gx * 4U) - 126;
+  int32_t Y = (int32_t)(gy * 4U) - 126;
+  if ((field16 & 0x8000U) == 0U) {
+    uint32_t a256 = field16 & 255U;
+    uint32_t sc   = ((field16 >> 8U) & 7U) + 2U;
+    int32_t  sh   = ((int32_t)((field16 >> 11U) & 15U) - 8) * 3;
+    int32_t  nx   = k_nbz_v2d_icos256[a256];
+    int32_t  ny   = k_nbz_v2d_icos256[(a256 + 192U) & 255U];
+    int32_t  p    = nbz_vec2d_ashr32((nx * X + ny * Y) * (int32_t)sc, 10U) + 32 + sh;
+    return (uint32_t)nbz_vec2d_clamp_i32(p, 0, 63);
+  } else {
+    int32_t  cx  = ((int32_t)(field16 & 15U) - 8) * 14;
+    int32_t  cy  = ((int32_t)((field16 >> 4U) & 15U) - 8) * 14;
+    uint32_t rot = ((field16 >> 8U) & 15U) * 8U;
+    uint32_t asp = ((field16 >> 12U) & 3U) + 1U;
+    int      hyp = ((field16 >> 14U) & 1U) != 0U;
+    int32_t  nx  = k_nbz_v2d_icos256[rot & 255U];
+    int32_t  ny  = k_nbz_v2d_icos256[(rot + 192U) & 255U];
+    int32_t  u   = nbz_vec2d_ashr32(nx * (X - cx) + ny * (Y - cy), 7U);
+    int32_t  v   = nbz_vec2d_ashr32(-ny * (X - cx) + nx * (Y - cy), 7U);
+    int32_t  q   = hyp ? ((u * u * (int32_t)asp) / 2 - (v * v) + 8192)
+                       : ((u * u * (int32_t)asp) / 2 + (v * v));
+    if (q < 0) q = 0;
+    uint32_t d = nbz_vec2d_isqrt32((uint32_t)q) >> 1U;
+    return (d > 63U) ? 63U : d;
+  }
+}
+
+static uint32_t nbz_vec2d_win_weight_q8(uint8_t win_id, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+  if (win_id == 0U || w == 0U || h == 0U) return 256U;
+  uint32_t gx = (x * 64U) / w; if (gx > 63U) gx = 63U;
+  uint32_t gy = (y * 64U) / h; if (gy > 63U) gy = 63U;
+  int32_t ux = (int32_t)(gx * 4U + 2U);
+  int32_t uy = (int32_t)(gy * 4U + 2U);
+  switch (win_id) {
+    case 1U:  return (ux <= 96) ? 256U : ((ux >= 160) ? 0U : (uint32_t)((160 - ux) * 4));
+    case 2U:  return (ux <= 96) ? 0U : ((ux >= 160) ? 256U : (uint32_t)((ux - 96) * 4));
+    case 3U:  return (uy <= 96) ? 256U : ((uy >= 160) ? 0U : (uint32_t)((160 - uy) * 4));
+    case 4U: {
+      int32_t dx = ux - 128, dy = uy - 128;
+      int32_t r2 = (dx * dx + dy * dy) >> 6;
+      return (r2 >= 256) ? 0U : (uint32_t)(256 - r2);
+    }
+    case 5U: {
+      uint32_t wx = (ux <= 96) ? 256U : ((ux >= 160) ? 0U : (uint32_t)((160 - ux) * 4));
+      uint32_t wy = (uy <= 96) ? 256U : ((uy >= 160) ? 0U : (uint32_t)((160 - uy) * 4));
+      return (wx * wy) >> 8U;
+    }
+    case 6U: {
+      uint32_t wx = (ux <= 96) ? 0U : ((ux >= 160) ? 256U : (uint32_t)((ux - 96) * 4));
+      uint32_t wy = (uy <= 96) ? 256U : ((uy >= 160) ? 0U : (uint32_t)((160 - uy) * 4));
+      return (wx * wy) >> 8U;
+    }
+    case 7U: {
+      uint32_t wx = (ux <= 96) ? 256U : ((ux >= 160) ? 0U : (uint32_t)((160 - ux) * 4));
+      uint32_t wy = (uy <= 96) ? 0U : ((uy >= 160) ? 256U : (uint32_t)((uy - 96) * 4));
+      return (wx * wy) >> 8U;
+    }
+    case 8U: {
+      uint32_t wx = (ux <= 96) ? 0U : ((ux >= 160) ? 256U : (uint32_t)((ux - 96) * 4));
+      uint32_t wy = (uy <= 96) ? 0U : ((uy >= 160) ? 256U : (uint32_t)((uy - 96) * 4));
+      return (wx * wy) >> 8U;
+    }
+    case 9U:  return (uy <= 96) ? 0U : ((uy >= 160) ? 256U : (uint32_t)((uy - 96) * 4));
+    case 10U: { int32_t d = (ux > 128) ? (ux - 128) : (128 - ux); return (d >= 96) ? 0U : (uint32_t)(((96 - d) * 256) / 96); }
+    case 11U: { int32_t d = (uy > 128) ? (uy - 128) : (128 - uy); return (d >= 96) ? 0U : (uint32_t)(((96 - d) * 256) / 96); }
+    case 12U: {
+      int32_t dx = ux - 128, dy = uy - 128;
+      int32_t r2 = (dx * dx + dy * dy) >> 6;
+      return (r2 >= 256) ? 256U : (uint32_t)r2;
+    }
+    case 13U: { int32_t d = ux + uy; return (d <= 192) ? 256U : ((d >= 320) ? 0U : (uint32_t)((320 - d) * 2)); }
+    case 14U: { int32_t d = ux + uy; return (d <= 192) ? 0U : ((d >= 320) ? 256U : (uint32_t)((d - 192) * 2)); }
+    default:  { int32_t d = ux + (256 - uy); return (d <= 192) ? 256U : ((d >= 320) ? 0U : (uint32_t)((320 - d) * 2)); }
+  }
+}
+
+static int8_t       (*g_nbz_v2d_b1d)[64]  = NULL;
+static uint32_t      *g_nbz_v2d_n2s4      = NULL;
+static uint8_t        g_nbz_v2d_intv_a[2048];
+static uint8_t        g_nbz_v2d_intv_b[2048];
+static uint8_t        g_nbz_v2d_wk1[448];
+static uint8_t        g_nbz_v2d_wk2[448];
+static int8_t         g_nbz_v2d_wsgn[448];
+static volatile int   g_nbz_v2d_ready     = 0;
+
+static int nbz_v2d_atomic_cas(volatile int *ptr, int expected, int desired) {
+#if defined(_WIN32)
+  return InterlockedCompareExchange((volatile LONG *)ptr, (LONG)desired, (LONG)expected) == (LONG)expected;
+#else
+  return __atomic_compare_exchange_n(ptr, &expected, desired, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+#endif
+}
+
+static int nbz_vec2d_ensure_tables(void) {
+  if (g_nbz_v2d_ready == 2) return 1;
+  if (!nbz_v2d_atomic_cas(&g_nbz_v2d_ready, 0, 1)) {
+    while (g_nbz_v2d_ready == 1) { }
+    return (g_nbz_v2d_ready == 2) ? 1 : 0;
+  }
+  int8_t  (*b1d)[64] = (int8_t (*)[64])calloc(4096U, 64U);
+  uint32_t *n2s4     = (uint32_t *)malloc(4096U * sizeof(uint32_t));
+  if (!b1d || !n2s4) {
+    free(b1d); free(n2s4);
+    g_nbz_v2d_ready = -1;
+    return 0;
+  }
+
+  uint32_t idx = 0U;
+  for (uint32_t a = 0U; a < 64U && idx < 2048U; ++a) {
+    for (uint32_t b = a + 1U; b < 64U && idx < 2048U; ++b) {
+      if (a == 0U && b == 63U) continue;
+      g_nbz_v2d_intv_a[idx] = (uint8_t)a;
+      g_nbz_v2d_intv_b[idx] = (uint8_t)b;
+      for (uint32_t u = a; u <= b; ++u) b1d[idx][u] = 120;
+      idx++;
+    }
+  }
+  while (idx < 2048U) {
+    uint32_t p = idx - 2015U;
+    uint32_t a = (p * 2U) & 63U, b = a + 8U;
+    if (b > 63U) b = 63U;
+    g_nbz_v2d_intv_a[idx] = (uint8_t)a;
+    g_nbz_v2d_intv_b[idx] = (uint8_t)b;
+    for (uint32_t u = a; u <= b; ++u) b1d[idx][u] = 120;
+    idx++;
+  }
+
+  for (uint32_t k = 0U; k < 1024U; ++k) {
+    uint32_t id = 2048U + k;
+    uint32_t c  = k & 63U;
+    uint32_t hw = (((k >> 6U) & 7U) + 1U) * 4U;
+    int      rm = ((k >> 9U) & 1U) != 0U;
+    for (uint32_t u = 0U; u < 64U; ++u) {
+      int32_t d = (int32_t)u - (int32_t)c;
+      int32_t v;
+      if (!rm) {
+        int32_t ad = (d < 0) ? -d : d;
+        v = (ad >= (int32_t)hw) ? 0 : (((int32_t)hw - ad) * 124) / (int32_t)hw;
+      } else {
+        if (d <= -(int32_t)hw) v = -124;
+        else if (d >= (int32_t)hw) v = 124;
+        else v = (d * 124) / (int32_t)hw;
+      }
+      b1d[id][u] = (int8_t)nbz_vec2d_clamp_i32(v, -127, 127);
+    }
+  }
+
+  for (uint32_t k = 0U; k < 64U; ++k) {
+    uint32_t id = 3072U + k;
+    for (uint32_t u = 0U; u < 64U; ++u) {
+      uint32_t m = u & k, pc = 0U;
+      while (m) { pc ^= (m & 1U); m >>= 1U; }
+      b1d[id][u] = pc ? -112 : 112;
+    }
+  }
+  uint32_t wp = 0U;
+  for (uint32_t k1 = 1U; k1 < 32U && wp < 448U; ++k1) {
+    for (uint32_t k2 = k1 + 1U; k2 < 64U && wp < 448U; ++k2) {
+      for (int s = 0; s < 2 && wp < 448U; ++s) {
+        uint32_t id = 3072U + 64U + wp;
+        int8_t sg = (s == 0) ? 1 : -1;
+        g_nbz_v2d_wk1[wp]  = (uint8_t)k1;
+        g_nbz_v2d_wk2[wp]  = (uint8_t)k2;
+        g_nbz_v2d_wsgn[wp] = sg;
+        for (uint32_t u = 0U; u < 64U; ++u) {
+          int32_t v = ((int32_t)b1d[3072U + k1][u] + (int32_t)sg * (int32_t)b1d[3072U + k2][u]) / 2;
+          b1d[id][u] = (int8_t)nbz_vec2d_clamp_i32(v, -127, 127);
+        }
+        wp++;
+      }
+    }
+  }
+
+  for (uint32_t m = 0U; m < 512U; ++m) {
+    uint32_t id = 3584U + m;
+    if (m < 256U) {
+      uint32_t fq_q = (m >> 1U) + 1U;
+      uint32_t ph   = (m & 1U) ? 192U : 0U;
+      for (uint32_t u = 0U; u < 64U; ++u) {
+        uint32_t ang = ((u * fq_q) + ph) & 255U;
+        b1d[id][u] = (int8_t)k_nbz_v2d_icos256[ang];
+      }
+    } else if (m < 320U) {
+      uint32_t sub = m - 256U;
+      uint32_t deg = (sub & 7U) + 1U;
+      int32_t  sh  = ((int32_t)((sub >> 3U) & 7U) - 4) * 12;
+      for (uint32_t u = 0U; u < 64U; ++u) {
+        int32_t x = nbz_vec2d_clamp_i32((int32_t)(u * 4U) - 126 - sh, -127, 127);
+        int32_t t0 = 127, t1 = x;
+        for (uint32_t d = 2U; d <= deg; ++d) {
+          int32_t tn = nbz_vec2d_clamp_i32(nbz_vec2d_ashr32(2 * x * t1, 7U) - t0, -127, 127);
+          t0 = t1; t1 = tn;
+        }
+        b1d[id][u] = (int8_t)((deg == 1U) ? t1 : t1);
+      }
+    } else if (m < 448U) {
+      uint32_t sub = m - 320U;
+      int32_t  cen = (int32_t)((sub & 7U) * 8U + 4U);
+      uint32_t fq  = (((sub >> 3U) & 3U) + 1U) * 8U;
+      uint32_t wid = (((sub >> 5U) & 3U) + 1U) * 10U;
+      for (uint32_t u = 0U; u < 64U; ++u) {
+        int32_t d = (int32_t)u - cen;
+        int32_t ad = (d < 0) ? -d : d;
+        int32_t env = (ad >= (int32_t)wid) ? 0 : (((int32_t)wid - ad) * 127) / (int32_t)wid;
+        int32_t cs  = k_nbz_v2d_icos256[(u * fq) & 255U];
+        b1d[id][u] = (int8_t)nbz_vec2d_ashr32(env * cs, 7U);
+      }
+    } else {
+      uint32_t sub = m - 448U;
+      uint32_t cr  = (sub & 15U) + 1U;
+      uint32_t ph  = ((sub >> 4U) & 3U) * 64U;
+      for (uint32_t u = 0U; u < 64U; ++u) {
+        uint32_t ang = (((u * u * cr) >> 3U) + ph) & 255U;
+        b1d[id][u] = (int8_t)k_nbz_v2d_icos256[ang];
+      }
+    }
+  }
+
+  for (uint32_t id = 0U; id < 4096U; ++id) {
+    uint64_t n2 = 0ULL;
+    for (uint32_t u = 0U; u < 64U; ++u) {
+      int32_t v = b1d[id][u];
+      n2 += (uint64_t)(v * v);
+    }
+    n2s4[id] = (uint32_t)((n2 >> 4U) + 4096ULL);
+  }
+
+  g_nbz_v2d_b1d  = b1d;
+  g_nbz_v2d_n2s4 = n2s4;
+  g_nbz_v2d_ready = 2;
+  return 1;
+}
+
+static int16_t nbz_vec2d_eval_eq_q7(uint32_t eq_id, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+  if (!nbz_vec2d_ensure_tables()) return 0;
+  eq_id &= 0x1FFFFFFFU;
+  uint32_t gx = (w > 0U) ? ((x * 64U) / w) : 0U;
+  uint32_t gy = (h > 0U) ? ((y * 64U) / h) : 0U;
+  if (gx > 63U) gx = 63U;
+  if (gy > 63U) gy = 63U;
+
+  if ((eq_id & 0x08000000U) == 0U) {
+    uint32_t warp4 = (((eq_id >> 28U) & 1U) << 3U) | ((eq_id >> 24U) & 7U);
+    uint32_t fx12  = (eq_id >> 12U) & 0x0FFFU;
+    uint32_t fy12  = eq_id & 0x0FFFU;
+    uint32_t u64 = 0U, v64 = 0U;
+    nbz_vec2d_warp16_coord64(warp4, gx, gy, &u64, &v64);
+    int32_t bx = g_nbz_v2d_b1d[fx12][u64];
+    int32_t by = g_nbz_v2d_b1d[fy12][v64];
+    return (int16_t)nbz_vec2d_clamp_i32(nbz_vec2d_ashr32(bx * by, 7U), -127, 127);
+  }
+  uint32_t field16 = (((eq_id >> 28U) & 1U) << 15U) | ((eq_id >> 12U) & 0x7FFFU);
+  uint32_t prof12  = eq_id & 0x0FFFU;
+  uint32_t bin64   = nbz_vec2d_nonsep_bin64(field16, gx, gy);
+  return (int16_t)g_nbz_v2d_b1d[prof12][bin64];
+}
+
+static inline void nbz_v2d_fwht64(int32_t f[64]) {
+  for (uint32_t len = 1U; len < 64U; len <<= 1U) {
+    for (uint32_t i = 0U; i < 64U; i += (len << 1U)) {
+      for (uint32_t j = 0U; j < len; ++j) {
+        int32_t u = f[i + j], v = f[i + j + len];
+        f[i + j] = u + v;
+        f[i + j + len] = u - v;
+      }
+    }
+  }
+}
+
+static inline int64_t nbz_v2d_dot64(const int8_t *b64, const int32_t *v64) {
+  int64_t s = 0;
+  for (uint32_t k = 0U; k < 64U; ++k) s += (int64_t)b64[k] * (int64_t)v64[k];
+  return s;
+}
+
+static inline void nbz_v2d_top_insert(uint64_t sc, uint32_t eq, uint8_t wid,
+                                      uint64_t *top_sc, uint32_t *top_eq, uint8_t *top_win, int top_k) {
+  if (sc <= top_sc[top_k - 1]) return;
+  for (int i = 0; i < top_k; ++i) {
+    if (top_win[i] == wid && (top_eq[i] == eq ||
+        (((eq & 0x08000000U) == 0U) && ((top_eq[i] ^ eq) & 0x1FFFFFC0U) == 0U))) {
+      if (sc > top_sc[i]) {
+        top_sc[i] = sc;
+        top_eq[i] = eq;
+        while (i > 0 && top_sc[i] > top_sc[i - 1]) {
+          uint64_t ts = top_sc[i]; top_sc[i] = top_sc[i - 1]; top_sc[i - 1] = ts;
+          uint32_t te = top_eq[i]; top_eq[i] = top_eq[i - 1]; top_eq[i - 1] = te;
+          uint8_t  tw = top_win[i]; top_win[i] = top_win[i - 1]; top_win[i - 1] = tw;
+          i--;
+        }
+      }
+      return;
+    }
+  }
+  int p = top_k - 1;
+  while (p > 0 && sc > top_sc[p - 1]) {
+    top_sc[p] = top_sc[p - 1]; top_eq[p] = top_eq[p - 1]; top_win[p] = top_win[p - 1];
+    p--;
+  }
+  top_sc[p] = sc; top_eq[p] = eq; top_win[p] = wid;
+}
+
+static uint32_t nbz_v2d_best_1d_4k(const int32_t h64[64], uint64_t min_req_sc,
+                                   uint64_t h_l2_ub, uint64_t *best_sc_out) {
+  int64_t py[65];
+  py[0] = 0;
+  for (uint32_t v = 0U; v < 64U; ++v) py[v + 1U] = py[v] + (int64_t)h64[v];
+
+  uint64_t best_sc = min_req_sc;
+  uint32_t best_id = 0U;
+  int      found   = 0;
+  for (uint32_t j = 0U; j < 2048U; ++j) {
+    int64_t d = (py[(uint32_t)g_nbz_v2d_intv_b[j] + 1U] - py[g_nbz_v2d_intv_a[j]]) * 120LL;
+    uint64_t ad4 = (uint64_t)((d < 0) ? -d : d) >> 4U;
+    uint64_t sc = (ad4 * ad4) / g_nbz_v2d_n2s4[j];
+    if (sc > best_sc) { best_sc = sc; best_id = j; found = 1; }
+  }
+  int32_t fw[64];
+  memcpy(fw, h64, sizeof(fw));
+  nbz_v2d_fwht64(fw);
+  for (uint32_t k = 0U; k < 64U; ++k) {
+    uint32_t j = 3072U + k;
+    int64_t d = (int64_t)fw[k] * 112LL;
+    uint64_t ad4 = (uint64_t)((d < 0) ? -d : d) >> 4U;
+    uint64_t sc = (ad4 * ad4) / g_nbz_v2d_n2s4[j];
+    if (sc > best_sc) { best_sc = sc; best_id = j; found = 1; }
+  }
+  for (uint32_t p = 0U; p < 448U; ++p) {
+    uint32_t j = 3072U + 64U + p;
+    int64_t d = ((int64_t)fw[g_nbz_v2d_wk1[p]] + (int64_t)g_nbz_v2d_wsgn[p] * (int64_t)fw[g_nbz_v2d_wk2[p]]) * 56LL;
+    uint64_t ad4 = (uint64_t)((d < 0) ? -d : d) >> 4U;
+    uint64_t sc = (ad4 * ad4) / g_nbz_v2d_n2s4[j];
+    if (sc > best_sc) { best_sc = sc; best_id = j; found = 1; }
+  }
+  if (found && h_l2_ub > 0ULL && best_sc * 11ULL >= h_l2_ub * 10ULL) {
+    *best_sc_out = best_sc;
+    return best_id;
+  }
+  for (uint32_t j = 2048U; j < 3072U; j += 2U) {
+    int64_t d = nbz_v2d_dot64(g_nbz_v2d_b1d[j], h64);
+    uint64_t ad4 = (uint64_t)((d < 0) ? -d : d) >> 4U;
+    uint64_t sc = (ad4 * ad4) / g_nbz_v2d_n2s4[j];
+    if (sc > best_sc) { best_sc = sc; best_id = j; found = 1; }
+  }
+  for (uint32_t j = 3584U; j < 4096U; ++j) {
+    int64_t d = nbz_v2d_dot64(g_nbz_v2d_b1d[j], h64);
+    uint64_t ad4 = (uint64_t)((d < 0) ? -d : d) >> 4U;
+    uint64_t sc = (ad4 * ad4) / g_nbz_v2d_n2s4[j];
+    if (sc > best_sc) { best_sc = sc; best_id = j; found = 1; }
+  }
+  *best_sc_out = found ? best_sc : 0ULL;
+  return best_id;
+}
+
+typedef struct {
+  int32_t  r64[4096];
+  int32_t  w64[4096];
+  uint16_t cnt64[4096];
+  int32_t  px[64][65];
+  int32_t  wx[64][64];
+} nbz_v2d_scratch_t;
+
+typedef struct {
+  uint8_t  win_id;
+  uint32_t eq_id;
+  int16_t  amp_q7;
+} nbz_v2d_layer_t;
+
+typedef struct {
+  uint8_t         dc_base;
+  uint8_t         n_layers;
+  nbz_v2d_layer_t layers[NBZ_VEC2D_MAX_LAYERS];
+} nbz_v2d_field_t;
+
+static void nbz_v2d_sweep_warp16m(const int32_t r64_q7[4096], int32_t mean_r_px,
+                                  uint32_t warp4, uint8_t wid,
+                                  nbz_v2d_scratch_t *sc_buf,
+                                  uint64_t *top_sc, uint32_t *top_eq, uint8_t *top_win, int top_k,
+                                  uint64_t *eval_cnt_io) {
+  memset(sc_buf->w64, 0, sizeof(sc_buf->w64));
+  memset(sc_buf->cnt64, 0, sizeof(sc_buf->cnt64));
+  for (uint32_t gy = 0U; gy < 64U; ++gy) {
+    for (uint32_t gx = 0U; gx < 64U; ++gx) {
+      int32_t rv = nbz_vec2d_ashr32(r64_q7[gy * 64U + gx], 7U) - mean_r_px;
+      if (wid != 0U) {
+        uint32_t fw = nbz_vec2d_win_weight_q8(wid, gx, gy, 64U, 64U);
+        rv = nbz_vec2d_ashr32(rv * (int32_t)fw, 8U);
+      }
+      uint32_t u64 = 0U, v64 = 0U;
+      nbz_vec2d_warp16_coord64(warp4, gx, gy, &u64, &v64);
+      uint32_t idx = v64 * 64U + u64;
+      sc_buf->w64[idx] += rv;
+      sc_buf->cnt64[idx]++;
+    }
+  }
+  if (warp4 != 0U) {
+    for (uint32_t i = 0U; i < 4096U; ++i) {
+      if (sc_buf->cnt64[i] > 1U) sc_buf->w64[i] /= (int32_t)sc_buf->cnt64[i];
+    }
+  }
+  uint64_t tot_w2 = 0ULL;
+  for (uint32_t v = 0U; v < 64U; ++v) {
+    const int32_t *row = sc_buf->w64 + v * 64U;
+    sc_buf->px[v][0] = 0;
+    for (uint32_t u = 0U; u < 64U; ++u) {
+      int32_t rv = row[u];
+      tot_w2 += (uint64_t)(rv * rv);
+      sc_buf->px[v][u + 1U] = sc_buf->px[v][u] + rv;
+      sc_buf->wx[v][u]      = rv;
+    }
+    nbz_v2d_fwht64(sc_buf->wx[v]);
+  }
+  uint64_t energy_floor = (tot_w2 / 20ULL) + 2048ULL;
+  if (tot_w2 < 24576ULL) {
+    if (eval_cnt_io) *eval_cnt_io += 16777216ULL;
+    return;
+  }
+
+  uint32_t warp_hi = ((warp4 >> 3U) & 1U) << 28U;
+  uint32_t warp_lo = (warp4 & 7U) << 24U;
+  int32_t hcol[64];
+  static const uint16_t k_warm_fx[16] = {
+    3072U, 3073U, 3074U, 3075U, 3584U, 3586U, 3588U, 3590U,
+    3592U, 3594U, 3598U, 3602U, 62U,   510U,  726U,  2048U
+  };
+  for (uint32_t pass = 0U; pass < 2U; ++pass) {
+    uint32_t limit = (pass == 0U) ? 16U : 4096U;
+    for (uint32_t it = 0U; it < limit; ++it) {
+      if (pass == 1U && it >= 2048U && it < 3072U && (it & 3U) != 0U) continue;
+      uint32_t fx = (pass == 0U) ? (uint32_t)k_warm_fx[it] : it;
+      uint64_t h_l2_shr4 = 0ULL;
+      if (fx < 2048U) {
+        uint32_t a = g_nbz_v2d_intv_a[fx], b1 = (uint32_t)g_nbz_v2d_intv_b[fx] + 1U;
+        for (uint32_t v = 0U; v < 64U; ++v) {
+          int32_t hv = (sc_buf->px[v][b1] - sc_buf->px[v][a]) * 120;
+          hcol[v] = hv;
+          int64_t ah = (hv < 0) ? -(int64_t)hv : (int64_t)hv;
+          h_l2_shr4 += (uint64_t)((ah * ah) >> 4U);
+        }
+      } else if (fx >= 3072U && fx < 3584U) {
+        uint32_t sub = fx - 3072U;
+        if (sub < 64U) {
+          for (uint32_t v = 0U; v < 64U; ++v) {
+            int32_t hv = sc_buf->wx[v][sub] * 112;
+            hcol[v] = hv;
+            int64_t ah = (hv < 0) ? -(int64_t)hv : (int64_t)hv;
+            h_l2_shr4 += (uint64_t)((ah * ah) >> 4U);
+          }
+        } else {
+          uint32_t p = sub - 64U;
+          for (uint32_t v = 0U; v < 64U; ++v) {
+            int32_t hv = (sc_buf->wx[v][g_nbz_v2d_wk1[p]] + (int32_t)g_nbz_v2d_wsgn[p] * sc_buf->wx[v][g_nbz_v2d_wk2[p]]) * 56;
+            hcol[v] = hv;
+            int64_t ah = (hv < 0) ? -(int64_t)hv : (int64_t)hv;
+            h_l2_shr4 += (uint64_t)((ah * ah) >> 4U);
+          }
+        }
+      } else {
+        const int8_t *bx = g_nbz_v2d_b1d[fx];
+        for (uint32_t v = 0U; v < 64U; ++v) {
+          int32_t hv = (int32_t)nbz_v2d_dot64(bx, sc_buf->w64 + v * 64U);
+          hcol[v] = hv;
+          int64_t ah = (hv < 0) ? -(int64_t)hv : (int64_t)hv;
+          h_l2_shr4 += (uint64_t)((ah * ah) >> 4U);
+        }
+      }
+      uint64_t min_sc = (top_sc[top_k - 1] > energy_floor) ? top_sc[top_k - 1] : energy_floor;
+      uint64_t cs_ub  = (h_l2_shr4 + 16ULL) / g_nbz_v2d_n2s4[fx];
+      if (cs_ub <= min_sc) continue;
+
+      uint64_t best_vy_sc = 0ULL;
+      uint32_t best_fy = nbz_v2d_best_1d_4k(hcol, min_sc * g_nbz_v2d_n2s4[fx], h_l2_shr4, &best_vy_sc);
+      uint64_t pair_sc = best_vy_sc / g_nbz_v2d_n2s4[fx];
+      if (pair_sc > min_sc) {
+        uint32_t eq_id = warp_hi | warp_lo | (fx << 12U) | (best_fy & 0x0FFFU);
+        nbz_v2d_top_insert(pair_sc, eq_id, wid, top_sc, top_eq, top_win, top_k);
+      }
+    }
+  }
+  if (eval_cnt_io) *eval_cnt_io += 16777216ULL;
+}
+
+static void nbz_v2d_rasterize_field(const nbz_v2d_field_t *f, uint32_t w, uint32_t h, uint8_t *v0_out) {
+  size_t np = (size_t)w * (size_t)h;
+  int32_t *acc = (int32_t *)malloc(np * sizeof(int32_t));
+  if (!acc) { memset(v0_out, f->dc_base, np); return; }
+  int32_t base_q7 = (int32_t)f->dc_base * 128;
+  for (size_t i = 0U; i < np; ++i) acc[i] = base_q7;
+
+  for (uint8_t l = 0U; l < f->n_layers; ++l) {
+    uint32_t eq  = f->layers[l].eq_id;
+    uint8_t  wid = f->layers[l].win_id;
+    int32_t  amp = (int32_t)f->layers[l].amp_q7;
+    for (uint32_t y = 0U; y < h; ++y) {
+      int32_t *arow = acc + (size_t)y * w;
+      for (uint32_t x = 0U; x < w; ++x) {
+        int32_t bv = nbz_vec2d_eval_eq_q7(eq, x, y, w, h);
+        if (wid == 0U) arow[x] += bv * amp;
+        else arow[x] += nbz_vec2d_ashr32(bv * amp * (int32_t)nbz_vec2d_win_weight_q8(wid, x, y, w, h), 8U);
+      }
+    }
+  }
+  for (size_t i = 0U; i < np; ++i) {
+    v0_out[i] = (uint8_t)nbz_vec2d_clamp_i32(nbz_vec2d_ashr32(acc[i] + 64, 7U), 0, 255);
+  }
+  free(acc);
+}
+
+static void nbz_v2d_observe_plane(const uint8_t *plane, uint32_t w, uint32_t h, int level,
+                                  nbz_v2d_scratch_t *sc_buf, nbz_v2d_field_t *out_f,
+                                  uint8_t *v0_out, uint64_t *eval_cnt_io) {
+  memset(out_f, 0, sizeof(*out_f));
+  int64_t mean_acc = 0;
+  for (uint32_t gy = 0U; gy < 64U; ++gy) {
+    uint32_t y = (gy * h + (h >> 1U)) / 64U; if (y >= h) y = h - 1U;
+    for (uint32_t gx = 0U; gx < 64U; ++gx) {
+      uint32_t x = (gx * w + (w >> 1U)) / 64U; if (x >= w) x = w - 1U;
+      mean_acc += plane[(size_t)y * w + x];
+    }
+  }
+  out_f->dc_base = (uint8_t)nbz_vec2d_clamp_i32((int32_t)((mean_acc + 2048) >> 12U), 0, 255);
+
+  int64_t cur_l1_q7 = 0;
+  for (uint32_t gy = 0U; gy < 64U; ++gy) {
+    uint32_t y = (gy * h + (h >> 1U)) / 64U; if (y >= h) y = h - 1U;
+    for (uint32_t gx = 0U; gx < 64U; ++gx) {
+      uint32_t x = (gx * w + (w >> 1U)) / 64U; if (x >= w) x = w - 1U;
+      int32_t d = ((int32_t)plane[(size_t)y * w + x] - (int32_t)out_f->dc_base) * 128;
+      sc_buf->r64[gy * 64U + gx] = d;
+      cur_l1_q7 += (d < 0) ? -d : d;
+    }
+  }
+  if (cur_l1_q7 < (int64_t)(4096 * 3 * 128)) {
+    memset(v0_out, out_f->dc_base, (size_t)w * (size_t)h);
+    return;
+  }
+
+  uint32_t max_layers = (level >= 7) ? 9U : ((level >= 5) ? 6U : 4U);
+  enum { K_PW = 2, K_TENS = 16, K_REG = 4, K_RAD = 4, TOP_K = 24 };
+  uint64_t top_sc[TOP_K];
+  uint32_t top_eq[TOP_K];
+  uint8_t  top_win[TOP_K];
+
+  for (uint32_t round = 0U; round < max_layers; ++round) {
+    for (int k = 0; k < TOP_K; ++k) { top_sc[k] = 0ULL; top_eq[k] = 0U; top_win[k] = 0U; }
+    int64_t sum_r = 0;
+    for (uint32_t i = 0U; i < 4096U; ++i) sum_r += sc_buf->r64[i];
+    int32_t mean_r_px = nbz_vec2d_ashr32((int32_t)(sum_r >> 12), 7U);
+
+    static const uint8_t k_warps[8] = { 0U, 1U, 2U, 3U, 4U, 5U, 6U, 13U };
+    uint32_t nw = (round == 0U) ? ((level >= 7) ? 8U : 4U) : ((round < 6U) ? 4U : 2U);
+    for (uint32_t wi = 0U; wi < nw; ++wi) {
+      uint32_t off = wi * K_PW;
+      nbz_v2d_sweep_warp16m(sc_buf->r64, mean_r_px, k_warps[wi], 0U, sc_buf,
+                            top_sc + off, top_eq + off, top_win + off, K_PW, eval_cnt_io);
+    }
+
+    uint8_t hot_w = 4U;
+    int64_t hot_e = -1;
+    for (uint8_t wid = 1U; wid < NBZ_MANIFOLD_WINDOW_COUNT; ++wid) {
+      int64_t we = 0;
+      for (uint32_t gy = 2U; gy < 64U; gy += 8U) {
+        for (uint32_t gx = 2U; gx < 64U; gx += 8U) {
+          uint32_t fw = nbz_vec2d_win_weight_q8(wid, gx, gy, 64U, 64U);
+          int32_t rv = nbz_vec2d_ashr32(sc_buf->r64[gy * 64U + gx], 7U) - mean_r_px;
+          if (rv < 0) rv = -rv;
+          we += (int64_t)rv * (int64_t)fw;
+        }
+      }
+      if (we > hot_e) { hot_e = we; hot_w = wid; }
+    }
+    nbz_v2d_sweep_warp16m(sc_buf->r64, mean_r_px, 0U, hot_w, sc_buf,
+                          top_sc + K_TENS, top_eq + K_TENS, top_win + K_TENS, 2, eval_cnt_io);
+    if (hot_w != 4U && round < 5U) {
+      nbz_v2d_sweep_warp16m(sc_buf->r64, mean_r_px, 0U, 4U, sc_buf,
+                            top_sc + K_TENS + 2, top_eq + K_TENS + 2, top_win + K_TENS + 2, 2, eval_cnt_io);
+    }
+
+    uint64_t *rad_sc  = top_sc  + K_TENS + K_REG;
+    uint32_t *rad_eq  = top_eq  + K_TENS + K_REG;
+    uint8_t  *rad_win = top_win + K_TENS + K_REG;
+    int32_t hbin[64];
+    for (uint32_t fi = 0U; fi < 64U; ++fi) {
+      uint32_t field16 = (fi * 513U) & 0x7FFFU;
+      if (fi == 1U) field16 = 0x0020U;
+      if (fi == 2U) field16 = 0x0050U;
+      memset(hbin, 0, sizeof(hbin));
+      for (uint32_t gy = 0U; gy < 64U; ++gy) {
+        for (uint32_t gx = 0U; gx < 64U; ++gx) {
+          hbin[nbz_vec2d_nonsep_bin64(field16, gx, gy)] += nbz_vec2d_ashr32(sc_buf->r64[gy * 64U + gx], 7U) - mean_r_px;
+        }
+      }
+      hbin[0] = 0; hbin[63] = 0;
+      uint64_t rsc = 0ULL;
+      uint32_t pid = nbz_v2d_best_1d_4k(hbin, rad_sc[K_RAD - 1] << 2U, 0ULL, &rsc);
+      uint64_t sc2d = rsc >> 2U;
+      if (sc2d > rad_sc[K_RAD - 1]) {
+        uint32_t eq_id = 0x08000000U | (field16 << 12U) | (pid & 0x0FFFU);
+        nbz_v2d_top_insert(sc2d, eq_id, 0U, rad_sc, rad_eq, rad_win, K_RAD);
+      }
+    }
+    if (eval_cnt_io) *eval_cnt_io += 64ULL * 4096ULL;
+
+    int64_t  best_l1  = cur_l1_q7;
+    uint32_t win_eq   = 0U;
+    uint8_t  win_wid  = 0U;
+    int16_t  win_amp  = 0;
+    int32_t  win_ddc  = 0;
+
+    for (int k = 0; k < TOP_K; ++k) {
+      if (top_sc[k] == 0ULL) continue;
+      uint32_t eq  = top_eq[k];
+      uint8_t  wid = top_win[k];
+      int64_t sum_b = 0, sum_b2 = 0, sum_rb = 0;
+      for (uint32_t gy = 0U; gy < 64U; ++gy) {
+        for (uint32_t gx = 0U; gx < 64U; ++gx) {
+          int32_t bv = nbz_vec2d_eval_eq_q7(eq, gx, gy, 64U, 64U);
+          if (wid != 0U) bv = nbz_vec2d_ashr32(bv * (int32_t)nbz_vec2d_win_weight_q8(wid, gx, gy, 64U, 64U), 8U);
+          sum_b  += bv;
+          sum_b2 += (int64_t)bv * (int64_t)bv;
+          sum_rb += (int64_t)sc_buf->r64[gy * 64U + gx] * (int64_t)bv;
+        }
+      }
+      int64_t den = sum_b2 - ((sum_b * sum_b) >> 12);
+      int64_t num = sum_rb - ((sum_r * sum_b) >> 12);
+      if (den <= 512) continue;
+      int32_t amp = (int32_t)((num >= 0) ? ((num + (den >> 1)) / den) : -((-num + (den >> 1)) / den));
+      amp = nbz_vec2d_clamp_i32(amp, -256, 256);
+      if (amp == 0) continue;
+
+      int32_t ddc = (int32_t)(((sum_r - (int64_t)amp * sum_b) + (2048LL * 128LL)) >> 19);
+      ddc = nbz_vec2d_clamp_i32((int32_t)out_f->dc_base + ddc, 0, 255) - (int32_t)out_f->dc_base;
+
+      for (int pass_dc = 0; pass_dc < (ddc != 0 ? 2 : 1); ++pass_dc) {
+        int32_t tdc = (pass_dc == 0) ? ddc : 0;
+        int64_t cl1 = 0;
+        for (uint32_t gy = 0U; gy < 64U; ++gy) {
+          for (uint32_t gx = 0U; gx < 64U; ++gx) {
+            int32_t bv = nbz_vec2d_eval_eq_q7(eq, gx, gy, 64U, 64U);
+            if (wid != 0U) bv = nbz_vec2d_ashr32(bv * (int32_t)nbz_vec2d_win_weight_q8(wid, gx, gy, 64U, 64U), 8U);
+            int32_t rem = sc_buf->r64[gy * 64U + gx] - tdc * 128 - bv * amp;
+            cl1 += (rem < 0) ? -rem : rem;
+          }
+        }
+        if (cl1 < best_l1) {
+          best_l1 = cl1; win_eq = eq; win_wid = wid; win_amp = (int16_t)amp; win_ddc = tdc;
+        }
+      }
+    }
+
+    int32_t aabs = (win_amp < 0) ? -(int32_t)win_amp : (int32_t)win_amp;
+    if (aabs < 5 || (cur_l1_q7 - best_l1) < (int64_t)(4096 * 20)) break;
+
+    if (win_ddc != 0) out_f->dc_base = (uint8_t)((int32_t)out_f->dc_base + win_ddc);
+    for (uint32_t gy = 0U; gy < 64U; ++gy) {
+      for (uint32_t gx = 0U; gx < 64U; ++gx) {
+        int32_t bv = nbz_vec2d_eval_eq_q7(win_eq, gx, gy, 64U, 64U);
+        if (win_wid != 0U) bv = nbz_vec2d_ashr32(bv * (int32_t)nbz_vec2d_win_weight_q8(win_wid, gx, gy, 64U, 64U), 8U);
+        sc_buf->r64[gy * 64U + gx] -= win_ddc * 128 + bv * (int32_t)win_amp;
+      }
+    }
+    out_f->layers[out_f->n_layers].win_id = win_wid;
+    out_f->layers[out_f->n_layers].eq_id  = win_eq;
+    out_f->layers[out_f->n_layers].amp_q7 = win_amp;
+    out_f->n_layers++;
+    cur_l1_q7 = best_l1;
+
+    /* 1-pass gauss-seidel omp amplitude back-polish across active layers */
+    if (out_f->n_layers >= 2U) {
+      for (uint8_t pl = 0U; pl + 1U < out_f->n_layers; ++pl) {
+        uint32_t peq  = out_f->layers[pl].eq_id;
+        uint8_t  pwid = out_f->layers[pl].win_id;
+        int64_t pnum = 0, pden = 0;
+        for (uint32_t gy = 0U; gy < 64U; ++gy) {
+          for (uint32_t gx = 0U; gx < 64U; ++gx) {
+            int32_t bv = nbz_vec2d_eval_eq_q7(peq, gx, gy, 64U, 64U);
+            if (pwid != 0U) bv = nbz_vec2d_ashr32(bv * (int32_t)nbz_vec2d_win_weight_q8(pwid, gx, gy, 64U, 64U), 8U);
+            pnum += (int64_t)sc_buf->r64[gy * 64U + gx] * (int64_t)bv;
+            pden += (int64_t)bv * (int64_t)bv;
+          }
+        }
+        if (pden <= 256) continue;
+        int32_t damp = (int32_t)((pnum >= 0) ? ((pnum + (pden >> 1)) / pden) : -((-pnum + (pden >> 1)) / pden));
+        int32_t namp = nbz_vec2d_clamp_i32((int32_t)out_f->layers[pl].amp_q7 + damp, -256, 256);
+        damp = namp - (int32_t)out_f->layers[pl].amp_q7;
+        if (damp == 0) continue;
+        int64_t nl1 = 0;
+        for (uint32_t gy = 0U; gy < 64U; ++gy) {
+          for (uint32_t gx = 0U; gx < 64U; ++gx) {
+            int32_t bv = nbz_vec2d_eval_eq_q7(peq, gx, gy, 64U, 64U);
+            if (pwid != 0U) bv = nbz_vec2d_ashr32(bv * (int32_t)nbz_vec2d_win_weight_q8(pwid, gx, gy, 64U, 64U), 8U);
+            int32_t rem = sc_buf->r64[gy * 64U + gx] - bv * damp;
+            nl1 += (rem < 0) ? -rem : rem;
+          }
+        }
+        if (nl1 < cur_l1_q7) {
+          for (uint32_t gy = 0U; gy < 64U; ++gy) {
+            for (uint32_t gx = 0U; gx < 64U; ++gx) {
+              int32_t bv = nbz_vec2d_eval_eq_q7(peq, gx, gy, 64U, 64U);
+              if (pwid != 0U) bv = nbz_vec2d_ashr32(bv * (int32_t)nbz_vec2d_win_weight_q8(pwid, gx, gy, 64U, 64U), 8U);
+              sc_buf->r64[gy * 64U + gx] -= bv * damp;
+            }
+          }
+          out_f->layers[pl].amp_q7 = (int16_t)namp;
+          cur_l1_q7 = nl1;
+        }
+      }
+    }
+    if (cur_l1_q7 < (int64_t)(64 * 128)) break;
+  }
+
+  nbz_v2d_rasterize_field(out_f, w, h, v0_out);
+}
+
+/* auto-detects natural 2d visual (channels c in 1..4, width w, height h) folding of an arbitrary 1d binary buffer */
+static void nbz_v2d_choose_canvas(const uint8_t *in_buf, size_t in_len,
+                                  uint32_t *c_out, uint32_t *w_out, uint32_t *h_out) {
+  static const uint32_t k_widths[] = {
+    32U, 48U, 64U, 80U, 96U, 128U, 160U, 192U, 256U, 320U, 384U, 512U, 640U, 768U, 1024U
+  };
+  uint32_t best_c = 1U;
+  uint32_t best_w = nbz_vec2d_isqrt32((uint32_t)(in_len > 0xFFFFFFFFULL ? 0xFFFFFFFFULL : in_len));
+  if (best_w < 16U) best_w = 16U;
+  if (best_w > 1024U) best_w = 1024U;
+  uint32_t best_h = (uint32_t)(in_len / best_w);
+  uint64_t best_grad_q8 = UINT64_MAX;
+
+  for (uint32_t c = 1U; c <= 4U; ++c) {
+    size_t n_pix = in_len / c;
+    if (n_pix < 256U) continue;
+    uint32_t sq = nbz_vec2d_isqrt32((uint32_t)(n_pix > 0xFFFFFFFFULL ? 0xFFFFFFFFULL : n_pix));
+    for (uint32_t wi = 0U; wi <= sizeof(k_widths) / sizeof(k_widths[0]); ++wi) {
+      uint32_t w = (wi < sizeof(k_widths) / sizeof(k_widths[0])) ? k_widths[wi] : sq;
+      if (w < 16U || w > 2048U) continue;
+      uint32_t h = (uint32_t)(n_pix / w);
+      if (h < 16U) continue;
+      size_t covered = (size_t)c * (size_t)w * (size_t)h;
+      if (covered * 8U < in_len * 7U) continue;
+
+      uint64_t grad_sum = 0ULL;
+      uint32_t samples = 0U;
+      uint32_t sy = (h > 33U) ? (h / 32U) : 1U;
+      uint32_t sx = (w > 33U) ? (w / 32U) : 1U;
+      for (uint32_t y = 1U; y < h; y += sy) {
+        for (uint32_t x = 1U; x < w; x += sx) {
+          size_t p  = ((size_t)y * w + x) * c;
+          size_t pn = (((size_t)y - 1U) * w + x) * c;
+          size_t pw = ((size_t)y * w + (x - 1U)) * c;
+          for (uint32_t ch = 0U; ch < c; ++ch) {
+            int32_t dv = (int32_t)in_buf[p + ch] - (int32_t)in_buf[pn + ch];
+            int32_t dh = (int32_t)in_buf[p + ch] - (int32_t)in_buf[pw + ch];
+            if (dv < 0) dv = -dv;
+            if (dh < 0) dh = -dh;
+            grad_sum += (uint64_t)(dv * 2 + dh);
+            samples++;
+          }
+        }
+      }
+      if (samples == 0U) continue;
+      /* slight penalty on uncovered tail bytes so exact dividers naturally win ties */
+      uint64_t tail_pen = (uint64_t)(in_len - covered) * 8ULL / (uint64_t)w;
+      uint64_t score = ((grad_sum << 8U) / samples) + tail_pen;
+      if (score < best_grad_q8) {
+        best_grad_q8 = score;
+        best_c = c;
+        best_w = w;
+        best_h = h;
+      }
+    }
+  }
+  *c_out = best_c;
+  *w_out = best_w;
+  *h_out = best_h;
+}
+
+/* stage-b 16x16 local vector tile delta primitives:
+ * op 0: keep v0 (0 bytes)
+ * op 1: solid delta dc (1 byte)
+ * op 2: affine gradient delta dc, gx, gy (3 bytes) */
+static void nbz_v2d_apply_tile_op(uint8_t op, const uint8_t *prm,
+                                  uint8_t *v_canvas, uint32_t stride,
+                                  uint32_t tx, uint32_t ty, uint32_t tw, uint32_t th) {
+  if (op == 0U) return;
+  if (op == 1U) {
+    int32_t dc = (int32_t)(int8_t)prm[0];
+    for (uint32_t v = 0U; v < th; ++v) {
+      uint8_t *row = v_canvas + (size_t)(ty + v) * stride + tx;
+      for (uint32_t u = 0U; u < tw; ++u) {
+        row[u] = (uint8_t)nbz_vec2d_clamp_i32((int32_t)row[u] + dc, 0, 255);
+      }
+    }
+  } else if (op == 2U) {
+    int32_t dc = (int32_t)(int8_t)prm[0];
+    int32_t gx = (int32_t)(int8_t)prm[1];
+    int32_t gy = (int32_t)(int8_t)prm[2];
+    int32_t hx = (int32_t)(tw >> 1U), hy = (int32_t)(th >> 1U);
+    for (uint32_t v = 0U; v < th; ++v) {
+      uint8_t *row = v_canvas + (size_t)(ty + v) * stride + tx;
+      int32_t dy = (int32_t)v - hy;
+      for (uint32_t u = 0U; u < tw; ++u) {
+        int32_t dx = (int32_t)u - hx;
+        int32_t d  = dc + nbz_vec2d_ashr32(gx * dx + gy * dy, 3U);
+        row[u] = (uint8_t)nbz_vec2d_clamp_i32((int32_t)row[u] + d, 0, 255);
+      }
+    }
+  }
+}
+
+static size_t nbz_v2d_pack_substream(const uint8_t *src, size_t src_len, int level,
+                                     uint8_t *dst, size_t dst_cap, uint8_t *mode_out) {
+  if (src_len == 0U) { *mode_out = 0U; return 0U; }
+  if (dst_cap < src_len + 64U) return 0U;
+  size_t best_l = src_len;
+  uint8_t best_m = 0U; /* 0 = raw, 1 = ctx_lzp, 2 = order1_rans, 3 = bighash_lz */
+
+  uint8_t *t1 = (uint8_t *)malloc(src_len + 512U);
+  if (t1) {
+    size_t l1 = nbz_bighash_ctx_lzp_encode(src, src_len, level > 7 ? 7 : level, t1, src_len + 512U);
+    if (l1 > 0U && l1 < best_l) {
+      memcpy(dst, t1, l1);
+      best_l = l1;
+      best_m = 1U;
+    }
+    size_t l2 = nbz_order1_rans_encode(src, src_len, t1, src_len + 512U);
+    if (l2 > 0U && l2 < best_l) {
+      memcpy(dst, t1, l2);
+      best_l = l2;
+      best_m = 2U;
+    }
+    size_t l3 = nbz_bighash_lz_encode_raw(src, src_len, level > 7 ? 7 : level, t1, src_len + 512U);
+    if (l3 > 0U && l3 < best_l) {
+      memcpy(dst, t1, l3);
+      best_l = l3;
+      best_m = 3U;
+    }
+    free(t1);
+  }
+  if (best_m == 0U) memcpy(dst, src, src_len);
+  *mode_out = best_m;
+  return best_l;
+}
+
+static int nbz_v2d_unpack_substream(uint8_t mode, const uint8_t *src, size_t comp_len,
+                                    uint8_t *dst, size_t raw_len) {
+  if (raw_len == 0U) return (comp_len == 0U) ? 1 : 0;
+  if (mode == 0U) {
+    if (comp_len != raw_len) return 0;
+    memcpy(dst, src, raw_len);
+    return 1;
+  }
+  if (mode == 1U) return nbz_bighash_ctx_lzp_decode_safe(src, comp_len, dst, raw_len);
+  if (mode == 2U) return nbz_order1_rans_decode_safe(src, comp_len, dst, raw_len);
+  if (mode == 3U) return nbz_bighash_lz_decode_raw_safe(src, comp_len, dst, raw_len);
+  return 0;
+}
+
+static size_t nbz_vec2d_encode(const uint8_t *in_buf, size_t in_len, int level,
+                               uint8_t *out_buf, size_t out_cap,
+                               uint64_t *patterns_eval_out, uint32_t *layers_out) {
+  if (patterns_eval_out) *patterns_eval_out = 0ULL;
+  if (layers_out) *layers_out = 0U;
+  if (!in_buf || in_len < 256U || in_len > (4U << 20U) || out_cap < 64U) return 0U;
+  if (!nbz_vec2d_ensure_tables()) return 0U;
+
+  uint32_t C = 1U, W = 16U, H = 16U;
+  nbz_v2d_choose_canvas(in_buf, in_len, &C, &W, &H);
+  size_t np = (size_t)W * (size_t)H;
+  size_t covered = (size_t)C * np;
+  if (covered == 0U || covered > in_len) return 0U;
+  size_t tail_len = in_len - covered;
+
+  nbz_v2d_scratch_t *sc_buf = (nbz_v2d_scratch_t *)malloc(sizeof(*sc_buf));
+  uint8_t *plane_src = (uint8_t *)malloc(np);
+  uint8_t *plane_v   = (uint8_t *)malloc(np);
+  uint8_t *res0      = (uint8_t *)malloc(np);
+  uint8_t *res1      = (uint8_t *)malloc(np);
+  int8_t  *err_grid  = (int8_t *)malloc(np);
+  size_t max_tiles   = (size_t)C * (((size_t)W + 15U) / 16U) * (((size_t)H + 15U) / 16U);
+  uint8_t *tile_buf  = (uint8_t *)malloc(max_tiles * 4U + 64U);
+  uint8_t *res_all   = (uint8_t *)malloc(in_len + 64U);
+  if (!sc_buf || !plane_src || !plane_v || !res0 || !res1 || !err_grid || !tile_buf || !res_all) {
+    free(sc_buf); free(plane_src); free(plane_v); free(res0); free(res1);
+    free(err_grid); free(tile_buf); free(res_all);
+    return 0U;
+  }
+
+  nbz_v2d_field_t fields[4];
+  uint8_t pred_modes[4];
+  memset(fields, 0, sizeof(fields));
+  memset(pred_modes, 0, sizeof(pred_modes));
+
+  size_t tile_pos = 0U;
+  size_t res_pos  = 0U;
+  uint64_t total_eval = 0ULL;
+  uint32_t total_lay  = 0U;
+
+  for (uint32_t ch = 0U; ch < C; ++ch) {
+    for (size_t i = 0U; i < np; ++i) plane_src[i] = in_buf[i * C + ch];
+
+    nbz_v2d_observe_plane(plane_src, W, H, level, sc_buf, &fields[ch], plane_v, &total_eval);
+    total_lay += fields[ch].n_layers;
+
+    /* stage-b 16x16 vector tile refinement */
+    for (uint32_t ty = 0U; ty < H; ty += 16U) {
+      uint32_t th = (ty + 16U <= H) ? 16U : (H - ty);
+      for (uint32_t tx = 0U; tx < W; tx += 16U) {
+        uint32_t tw = (tx + 16U <= W) ? 16U : (W - tx);
+        uint32_t tnp = tw * th;
+
+        int32_t sum_d = 0, sum_dx = 0, sum_dy = 0;
+        uint32_t l1_0 = 0U;
+        int32_t hx = (int32_t)(tw >> 1U), hy = (int32_t)(th >> 1U);
+        for (uint32_t v = 0U; v < th; ++v) {
+          for (uint32_t u = 0U; u < tw; ++u) {
+            int32_t d = (int32_t)plane_src[(size_t)(ty + v) * W + (tx + u)] -
+                        (int32_t)plane_v[(size_t)(ty + v) * W + (tx + u)];
+            l1_0   += (uint32_t)((d < 0) ? -d : d);
+            sum_d  += d;
+            sum_dx += d * ((int32_t)u - hx);
+            sum_dy += d * ((int32_t)v - hy);
+          }
+        }
+        uint8_t best_op = 0U;
+        uint8_t best_prm[3] = { 0U, 0U, 0U };
+        uint32_t best_cost = l1_0;
+
+        int32_t dc1 = nbz_vec2d_clamp_i32((sum_d >= 0) ? ((sum_d + (int32_t)(tnp >> 1U)) / (int32_t)tnp)
+                                                       : -((-sum_d + (int32_t)(tnp >> 1U)) / (int32_t)tnp), -127, 127);
+        if (dc1 != 0) {
+          uint32_t l1_1 = 0U;
+          for (uint32_t v = 0U; v < th; ++v) {
+            for (uint32_t u = 0U; u < tw; ++u) {
+              int32_t pr = nbz_vec2d_clamp_i32((int32_t)plane_v[(size_t)(ty + v) * W + (tx + u)] + dc1, 0, 255);
+              int32_t e  = (int32_t)plane_src[(size_t)(ty + v) * W + (tx + u)] - pr;
+              l1_1 += (uint32_t)((e < 0) ? -e : e);
+            }
+          }
+          if (l1_1 + 12U < best_cost) {
+            best_cost = l1_1 + 12U;
+            best_op = 1U;
+            best_prm[0] = (uint8_t)(int8_t)dc1;
+          }
+        }
+
+        if (tw >= 8U && th >= 8U && l1_0 > tnp * 2U) {
+          int32_t den_x = (int32_t)(tnp * tw * tw) / 12 + 1;
+          int32_t den_y = (int32_t)(tnp * th * th) / 12 + 1;
+          int32_t gx2 = nbz_vec2d_clamp_i32((sum_dx * 8) / den_x, -127, 127);
+          int32_t gy2 = nbz_vec2d_clamp_i32((sum_dy * 8) / den_y, -127, 127);
+          if (gx2 != 0 || gy2 != 0) {
+            uint32_t l1_2 = 0U;
+            for (uint32_t v = 0U; v < th; ++v) {
+              int32_t dy = (int32_t)v - hy;
+              for (uint32_t u = 0U; u < tw; ++u) {
+                int32_t dx = (int32_t)u - hx;
+                int32_t d  = dc1 + nbz_vec2d_ashr32(gx2 * dx + gy2 * dy, 3U);
+                int32_t pr = nbz_vec2d_clamp_i32((int32_t)plane_v[(size_t)(ty + v) * W + (tx + u)] + d, 0, 255);
+                int32_t e  = (int32_t)plane_src[(size_t)(ty + v) * W + (tx + u)] - pr;
+                l1_2 += (uint32_t)((e < 0) ? -e : e);
+              }
+            }
+            if (l1_2 + 32U < best_cost) {
+              best_cost = l1_2 + 32U;
+              best_op = 2U;
+              best_prm[0] = (uint8_t)(int8_t)dc1;
+              best_prm[1] = (uint8_t)(int8_t)gx2;
+              best_prm[2] = (uint8_t)(int8_t)gy2;
+            }
+          }
+        }
+
+        tile_buf[tile_pos++] = best_op;
+        if (best_op == 1U) {
+          tile_buf[tile_pos++] = best_prm[0];
+        } else if (best_op == 2U) {
+          tile_buf[tile_pos++] = best_prm[0];
+          tile_buf[tile_pos++] = best_prm[1];
+          tile_buf[tile_pos++] = best_prm[2];
+        }
+        nbz_v2d_apply_tile_op(best_op, best_prm, plane_v, W, tx, ty, tw, th);
+      }
+    }
+
+    /* stage-c 2d visual spatial residual predictor screening (direct vs 2d vector-guided med) */
+    uint64_t cost0 = 0ULL, cost1 = 0ULL;
+    for (uint32_t y = 0U; y < H; ++y) {
+      for (uint32_t x = 0U; x < W; ++x) {
+        size_t idx = (size_t)y * W + x;
+        int8_t e = (int8_t)(uint8_t)(plane_src[idx] - plane_v[idx]);
+        err_grid[idx] = e;
+        uint8_t z0 = nbz_vec2d_zz_enc8(e);
+        res0[idx] = z0;
+        cost0 += z0;
+
+        int32_t ew  = (x > 0U) ? (int32_t)err_grid[idx - 1U] : 0;
+        int32_t en  = (y > 0U) ? (int32_t)err_grid[idx - W]  : 0;
+        int32_t enw = (x > 0U && y > 0U) ? (int32_t)err_grid[idx - W - 1U] : 0;
+        int32_t pe  = nbz_vec2d_med3(ew, en, enw);
+        uint8_t z1  = nbz_vec2d_zz_enc8((int8_t)(uint8_t)((uint8_t)e - (uint8_t)(int8_t)pe));
+        res1[idx] = z1;
+        cost1 += z1;
+      }
+    }
+    if (cost1 * 100ULL < cost0 * 97ULL) {
+      pred_modes[ch] = 1U;
+      memcpy(res_all + res_pos, res1, np);
+    } else {
+      pred_modes[ch] = 0U;
+      memcpy(res_all + res_pos, res0, np);
+    }
+    res_pos += np;
+  }
+
+  if (tail_len > 0U) {
+    memcpy(res_all + res_pos, in_buf + covered, tail_len);
+    res_pos += tail_len;
+  }
+
+  uint8_t *comp_tile = (uint8_t *)malloc(tile_pos + 128U);
+  uint8_t *comp_res  = (uint8_t *)malloc(res_pos + 128U);
+  if (!comp_tile || !comp_res) {
+    free(comp_tile); free(comp_res);
+    free(sc_buf); free(plane_src); free(plane_v); free(res0); free(res1);
+    free(err_grid); free(tile_buf); free(res_all);
+    return 0U;
+  }
+
+  uint8_t tile_ec = 0U, res_ec = 0U;
+  size_t c_tile_len = nbz_v2d_pack_substream(tile_buf, tile_pos, level, comp_tile, tile_pos + 128U, &tile_ec);
+  size_t c_res_len  = nbz_v2d_pack_substream(res_all,  res_pos,  level, comp_res,  res_pos  + 128U, &res_ec);
+
+  size_t need_hdr = 64U + (size_t)C * (16U + NBZ_VEC2D_MAX_LAYERS * 7U) + c_tile_len + c_res_len;
+  size_t op = 0U;
+  if ((tile_pos == 0U || c_tile_len > 0U) && c_res_len > 0U && need_hdr < out_cap) {
+    out_buf[op++] = 0x56U; /* 'v' visual-vec2d wire magic */
+    out_buf[op++] = (uint8_t)((C & 7U) | ((tile_ec & 3U) << 3U) | ((res_ec & 3U) << 5U));
+    op += put_uvarint(out_buf + op, (uint64_t)W);
+    op += put_uvarint(out_buf + op, (uint64_t)H);
+    op += put_uvarint(out_buf + op, (uint64_t)tail_len);
+    for (uint32_t ch = 0U; ch < C; ++ch) {
+      out_buf[op++] = fields[ch].dc_base;
+      out_buf[op++] = pred_modes[ch];
+      out_buf[op++] = fields[ch].n_layers;
+      for (uint8_t l = 0U; l < fields[ch].n_layers; ++l) {
+        out_buf[op++] = fields[ch].layers[l].win_id;
+        write_be32(out_buf + op, fields[ch].layers[l].eq_id & 0x1FFFFFFFU);
+        op += 4U;
+        write_be16(out_buf + op, (uint16_t)fields[ch].layers[l].amp_q7);
+        op += 2U;
+      }
+    }
+    op += put_uvarint(out_buf + op, (uint64_t)tile_pos);
+    op += put_uvarint(out_buf + op, (uint64_t)c_tile_len);
+    if (c_tile_len > 0U) {
+      memcpy(out_buf + op, comp_tile, c_tile_len);
+      op += c_tile_len;
+    }
+    op += put_uvarint(out_buf + op, (uint64_t)c_res_len);
+    memcpy(out_buf + op, comp_res, c_res_len);
+    op += c_res_len;
+  }
+
+  g_nbz_vec2d_last_patterns_evaluated = total_eval;
+  g_nbz_vec2d_last_layers             = total_lay;
+  if (patterns_eval_out) *patterns_eval_out = total_eval;
+  if (layers_out) *layers_out = total_lay;
+
+  free(comp_tile); free(comp_res);
+  free(sc_buf); free(plane_src); free(plane_v); free(res0); free(res1);
+  free(err_grid); free(tile_buf); free(res_all);
+  return op;
+}
+
+static int nbz_vec2d_decode_safe(const uint8_t *in_buf, size_t in_len,
+                                 uint8_t *out_buf, size_t expected_orig_len) {
+  if (!in_buf || in_len < 8U || !out_buf || expected_orig_len == 0U) return 0;
+  if (in_buf[0] != 0x56U) return 0;
+  if (!nbz_vec2d_ensure_tables()) return 0;
+
+  uint8_t flags   = in_buf[1];
+  uint32_t C      = flags & 7U;
+  uint8_t tile_ec = (flags >> 3U) & 3U;
+  uint8_t res_ec  = (flags >> 5U) & 3U;
+  if (C < 1U || C > 4U || (flags & 0x80U) != 0U) return 0;
+
+  size_t ip = 2U;
+  uint64_t w64 = 0ULL, h64 = 0ULL, tail64 = 0ULL;
+  if (!get_uvarint(in_buf, in_len, &ip, &w64) ||
+      !get_uvarint(in_buf, in_len, &ip, &h64) ||
+      !get_uvarint(in_buf, in_len, &ip, &tail64)) return 0;
+  if (w64 < 16ULL || w64 > 16384ULL || h64 < 16ULL || h64 > 16384ULL) return 0;
+  uint64_t np64 = w64 * h64;
+  if (np64 > expected_orig_len || np64 * (uint64_t)C > expected_orig_len) return 0;
+  if (np64 * (uint64_t)C + tail64 != (uint64_t)expected_orig_len) return 0;
+
+  uint32_t W = (uint32_t)w64, H = (uint32_t)h64;
+  size_t np = (size_t)np64;
+  size_t covered = (size_t)C * np;
+  size_t tail_len = (size_t)tail64;
+
+  nbz_v2d_field_t fields[4];
+  uint8_t pred_modes[4];
+  memset(fields, 0, sizeof(fields));
+  memset(pred_modes, 0, sizeof(pred_modes));
+
+  for (uint32_t ch = 0U; ch < C; ++ch) {
+    if (ip + 3U > in_len) return 0;
+    fields[ch].dc_base  = in_buf[ip++];
+    pred_modes[ch]      = in_buf[ip++];
+    fields[ch].n_layers = in_buf[ip++];
+    if (pred_modes[ch] > 1U || fields[ch].n_layers > NBZ_VEC2D_MAX_LAYERS) return 0;
+    if (ip + (size_t)fields[ch].n_layers * 7U > in_len) return 0;
+    for (uint8_t l = 0U; l < fields[ch].n_layers; ++l) {
+      uint8_t wid = in_buf[ip++];
+      uint32_t eq = read_be32(in_buf + ip); ip += 4U;
+      int16_t amp = (int16_t)read_be16(in_buf + ip); ip += 2U;
+      if (wid >= NBZ_MANIFOLD_WINDOW_COUNT || (eq & 0xE0000000U) != 0U || amp < -256 || amp > 256) return 0;
+      fields[ch].layers[l].win_id = wid;
+      fields[ch].layers[l].eq_id  = eq;
+      fields[ch].layers[l].amp_q7 = amp;
+    }
+  }
+
+  uint64_t tile_raw64 = 0ULL, tile_cmp64 = 0ULL;
+  if (!get_uvarint(in_buf, in_len, &ip, &tile_raw64) ||
+      !get_uvarint(in_buf, in_len, &ip, &tile_cmp64)) return 0;
+  size_t max_tile_raw = (size_t)C * (((size_t)W + 15U) / 16U) * (((size_t)H + 15U) / 16U) * 4U;
+  if (tile_raw64 > max_tile_raw || tile_cmp64 > in_len - ip) return 0;
+
+  uint8_t *tile_buf = (uint8_t *)malloc((size_t)tile_raw64 + 8U);
+  if (!tile_buf) return 0;
+  if (!nbz_v2d_unpack_substream(tile_ec, in_buf + ip, (size_t)tile_cmp64, tile_buf, (size_t)tile_raw64)) {
+    free(tile_buf);
+    return 0;
+  }
+  ip += (size_t)tile_cmp64;
+
+  uint64_t res_cmp64 = 0ULL;
+  if (!get_uvarint(in_buf, in_len, &ip, &res_cmp64) || ip + res_cmp64 != in_len) {
+    free(tile_buf);
+    return 0;
+  }
+
+  uint8_t *res_all  = (uint8_t *)malloc(expected_orig_len + 8U);
+  uint8_t *plane_v  = (uint8_t *)malloc(np);
+  int8_t  *err_grid = (int8_t *)malloc(np);
+  if (!res_all || !plane_v || !err_grid) {
+    free(tile_buf); free(res_all); free(plane_v); free(err_grid);
+    return 0;
+  }
+  if (!nbz_v2d_unpack_substream(res_ec, in_buf + ip, (size_t)res_cmp64, res_all, expected_orig_len)) {
+    free(tile_buf); free(res_all); free(plane_v); free(err_grid);
+    return 0;
+  }
+
+  size_t tp = 0U;
+  size_t rp = 0U;
+  for (uint32_t ch = 0U; ch < C; ++ch) {
+    nbz_v2d_rasterize_field(&fields[ch], W, H, plane_v);
+
+    for (uint32_t ty = 0U; ty < H; ty += 16U) {
+      uint32_t th = (ty + 16U <= H) ? 16U : (H - ty);
+      for (uint32_t tx = 0U; tx < W; tx += 16U) {
+        uint32_t tw = (tx + 16U <= W) ? 16U : (W - tx);
+        if (tp >= (size_t)tile_raw64) {
+          free(tile_buf); free(res_all); free(plane_v); free(err_grid);
+          return 0;
+        }
+        uint8_t op = tile_buf[tp++];
+        uint8_t prm[3] = { 0U, 0U, 0U };
+        if (op == 1U) {
+          if (tp + 1U > (size_t)tile_raw64) { free(tile_buf); free(res_all); free(plane_v); free(err_grid); return 0; }
+          prm[0] = tile_buf[tp++];
+        } else if (op == 2U) {
+          if (tp + 3U > (size_t)tile_raw64) { free(tile_buf); free(res_all); free(plane_v); free(err_grid); return 0; }
+          prm[0] = tile_buf[tp++]; prm[1] = tile_buf[tp++]; prm[2] = tile_buf[tp++];
+        } else if (op != 0U) {
+          free(tile_buf); free(res_all); free(plane_v); free(err_grid);
+          return 0;
+        }
+        nbz_v2d_apply_tile_op(op, prm, plane_v, W, tx, ty, tw, th);
+      }
+    }
+
+    const uint8_t *rplane = res_all + rp;
+    rp += np;
+    if (pred_modes[ch] == 0U) {
+      for (size_t i = 0U; i < np; ++i) {
+        int8_t e = nbz_vec2d_zz_dec8(rplane[i]);
+        out_buf[i * C + ch] = (uint8_t)(plane_v[i] + (uint8_t)e);
+      }
+    } else {
+      for (uint32_t y = 0U; y < H; ++y) {
+        for (uint32_t x = 0U; x < W; ++x) {
+          size_t idx = (size_t)y * W + x;
+          int32_t ew  = (x > 0U) ? (int32_t)err_grid[idx - 1U] : 0;
+          int32_t en  = (y > 0U) ? (int32_t)err_grid[idx - W]  : 0;
+          int32_t enw = (x > 0U && y > 0U) ? (int32_t)err_grid[idx - W - 1U] : 0;
+          int32_t pe  = nbz_vec2d_med3(ew, en, enw);
+          int8_t de   = nbz_vec2d_zz_dec8(rplane[idx]);
+          int8_t e    = (int8_t)(uint8_t)((uint8_t)(int8_t)pe + (uint8_t)de);
+          err_grid[idx] = e;
+          out_buf[idx * C + ch] = (uint8_t)(plane_v[idx] + (uint8_t)e);
+        }
+      }
+    }
+  }
+
+  if (tp != (size_t)tile_raw64) {
+    free(tile_buf); free(res_all); free(plane_v); free(err_grid);
+    return 0;
+  }
+  if (tail_len > 0U) memcpy(out_buf + covered, res_all + rp, tail_len);
+
+  free(tile_buf); free(res_all); free(plane_v); free(err_grid);
+  return 1;
+}
+
+/* reversible bit-exact byte-aligned ustar + zero-run stream encoder (filt_id = 18 under nbz_codec_bighash_lz) */
 static size_t nbz_ustar512_encode(const uint8_t *in_buf, size_t in_len, uint8_t *out_buf, size_t out_cap) {
   if (in_len < 512U || out_cap < 32U) return 0U;
 
@@ -20981,7 +22414,7 @@ static size_t nbz_ustar512_encode(const uint8_t *in_buf, size_t in_len, uint8_t 
       if (!nm) { free(meta); free(strs); free(rawb); return 0U; }
       meta = nm; mcap = nc;
     }
-    /* 1. Check for zero run >= 32 bytes */
+    /* 1. check for zero run >= 32 bytes */
     if (pos + 32U <= in_len && in_buf[pos] == 0U && read_be32(in_buf + pos) == 0U) {
       size_t ze = pos;
       while (ze < in_len && in_buf[ze] == 0U) ze++;
@@ -20997,7 +22430,7 @@ static size_t nbz_ustar512_encode(const uint8_t *in_buf, size_t in_len, uint8_t 
         continue;
       }
     }
-    /* 2. Check for canonical 512B USTAR header at `pos` */
+    /* 2. check for canonical 512b ustar header at `pos` */
     if (pos + 512U <= in_len && in_buf[pos + 257U] == 'u' &&
         nbz_try_parse_canonical_ustar512(in_buf + pos, tn, &tnl, &tmode, &tuid, &tgid, &tsz, &tmt, &ttf, tl, &tll)) {
       if (raw_pend > 0U) {
@@ -21319,9 +22752,9 @@ static int nbz_is_512b_window_compressible(const uint8_t *w, size_t len) {
   return 0;
 }
 
-/* Fast O(1) multi-window statistical + Order-1 conditional + 4-byte repeat detector for true white noise
- * (e.g. already-compressed .xz/.mp4/encrypted streams). Rejects any 0-order bias, any Order-1 bit correlation
- * (such as self-test [11/14]'s H0=8.0 disguised parity stream!), any sequence-filter gain, or any 4B repeats. */
+/* fast o(1) multi-window statistical + order-1 conditional + 4-byte repeat detector for true white noise
+ * (e.g. already-compressed .xz/.mp4/encrypted streams). rejects any 0-order bias, any order-1 bit correlation
+ * (such as self-test [11/14]'s h0=8.0 disguised parity stream!), any sequence-filter gain, or any 4b repeats. */
 static int nbz_is_true_white_noise(const uint8_t *buf, size_t len,
                                    uint64_t best_seq_cost, uint64_t id_seq_cost) {
   if (len < 16384U) return 0;
@@ -21360,7 +22793,7 @@ static int nbz_is_true_white_noise(const uint8_t *buf, size_t len,
         else ht4[h] = v;
       }
     }
-    /* A 4 KiB window with < 248 unique byte values or >= 16 4-byte hash hits is a local header/duplicate
+    /* a 4 kib window with < 248 unique byte values or >= 16 4-byte hash hits is a local header/duplicate
      * chunk; allow at most 1 outlier window out of 16 so blocks with > 6% compressible content never qualify */
     uint32_t min_u = (w_len >= 3500U) ? 248U : 210U;
     if (w_len >= 1024U && (w_ucnt < min_u || w_rep4 >= 16U)) continue;
@@ -21409,9 +22842,9 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
                                             uint8_t *win_codec_out,
                                             size_t *out_len);
 
-/* Dynamic spare-core token pool: whenever active block count drops below `batch_workers`
- * (batch tail stragglers or < N-block inputs), freed cores join heavy blocks for parallel
- * BWT + Context Mixer overlap and parallel 3-Regime / 64K-256K Subblock-Split encoding! */
+/* dynamic spare-core token pool: whenever active block count drops below `batch_workers`
+ * (batch tail stragglers or < n-block inputs), freed cores join heavy blocks for parallel
+ * bwt + context mixer overlap and parallel 3-regime / 64k-256k subblock-split encoding! */
 static volatile int g_spare_core_tokens = 0;
 
 static uint32_t nbz_claim_spare_cores(uint32_t want) {
@@ -21511,7 +22944,7 @@ static uint8_t *nbz_encode_subblocks_parallel(const uint8_t *in_buf, size_t in_l
     return NULL;
   }
   for (size_t i = 0U; i < n_subs; ++i) ord[i] = (uint32_t)i;
-  /* LPT sub-block dispatch: start largest compressible sub-blocks first! */
+  /* lpt sub-block dispatch: start largest compressible sub-blocks first! */
   if (n_subs <= 64U) {
     for (size_t i = 1U; i < n_subs; ++i) {
       uint32_t v = ord[i];
@@ -21601,15 +23034,15 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
   uint8_t best_codec = 0xFFU;
   uint8_t *best_pkt = NULL;
 
-  /* Rank lookahead sequences ONCE per block/sub-block (saves 3x redundant probing!) */
+  /* rank lookahead sequences once per block/sub-block (saves 3x redundant probing!) */
   uint8_t  ranked_seqs[5];
   uint64_t ranked_costs[5];
   uint64_t ranked_id_cost = UINT64_MAX;
   size_t   n_rank_try = (level <= 2) ? 3U : ((level <= 6) ? 3U : 4U);
   nbz_rank_sequences_lookahead(in_buf, in_len, ranked_seqs, ranked_costs, n_rank_try, &ranked_id_cost);
 
-  /* Precompute ONLY the 1..7 actually-needed ranked sequence planes in ONE single coarse GPU dispatch
-   * (mode == 17, saving 52 MiB of RAM per worker vs 16-plane allocation and cutting 13 submits down to 1!). */
+  /* precompute only the 1..7 actually-needed ranked sequence planes in one single coarse gpu dispatch
+   * (mode == 17, saving 52 mib of ram per worker vs 16-plane allocation and cutting 13 submits down to 1!). */
   uint8_t *gpu_plane_slab = NULL;
   const uint8_t *pre_planes[16];
   memset(pre_planes, 0, sizeof(pre_planes));
@@ -21620,10 +23053,10 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
     if (ranked_costs[ri] < best_seq_cost) best_seq_cost = ranked_costs[ri];
   }
 
-  /* 1. Always run fast Whole-Block 64-Bit Big-Hash LZ + USTAR512 + EXE/ARM64 + Clustered Context/LZP
-   *    FIRST on <= 4 MiB blocks! Never jump to 512B subblock-split before whole-block LZ77/Context,
-   *    because dense machine code, binary records, and UTF-8 have > 210..256 unique bytes per 512B
-   *    window and get stored 90+% RAW if whole-block LZ77/Context is skipped! */
+  /* 1. always run fast whole-block 64-bit big-hash lz + ustar512 + exe/arm64 + clustered context/lzp
+   *    first on <= 4 mib blocks! never jump to 512b subblock-split before whole-block lz77/context,
+   *    because dense machine code, binary records, and utf-8 have > 210..256 unique bytes per 512b
+   *    window and get stored 90+% raw if whole-block lz77/context is skipped! */
   if (!allow_subblock_split || in_len <= (4U * 1024U * 1024U)) {
     uint8_t exe_filt = 0U;
     size_t lb0_raw = 0U;
@@ -21659,8 +23092,8 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
       size_t cap = in_len + 512U;
       uint8_t *cand = (uint8_t *)malloc(cap);
       if (cand) {
-        /* Whole-Block 64-Bit + 32-Bit Big-Hash LZ (use fast level-1 probe on verified white-noise /
-         * heavy-mixed-noise blocks so > 4 KiB duplicate chunks are caught in ~12 ms instead of ~700 ms!) */
+        /* whole-block 64-bit + 32-bit big-hash lz (use fast level-1 probe on verified white-noise /
+         * heavy-mixed-noise blocks so > 4 kib duplicate chunks are caught in ~12 ms instead of ~700 ms!) */
         cand[0] = (uint8_t)NBZ_CODEC_BIGHASH_LZ;
         cand[1] = 0U;
         size_t lb0 = nbz_bighash_lz_encode_raw(in_buf, in_len, (is_wn_fast || is_heavy_mixed_wn) ? 1 : level, cand + 2U, cap - 2U);
@@ -21687,8 +23120,8 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
           }
         }
 
-        /* Short-circuit heavy filters/Context/Rainbow/CM on verified uniform or >= 62% mixed white noise AFTER
-         * whole-block LZ77 + USTAR512 confirms < 1..12% whole-block gain (e.g. raw .xz/.mp4 or PDF+Flate)! */
+        /* short-circuit heavy filters/context/rainbow/cm on verified uniform or >= 62% mixed white noise after
+         * whole-block lz77 + ustar512 confirms < 1..12% whole-block gain (e.g. raw .xz/.mp4 or pdf+flate)! */
         uint64_t wn_pct_thr = is_wn_fast ? ((ultra_mode || level >= 9) ? 99ULL : 98ULL) : 88ULL;
         if ((is_wn_fast || is_heavy_mixed_wn) &&
             (lb0_raw == 0U || (uint64_t)best_len * 100ULL >= (uint64_t)in_len * wn_pct_thr)) {
@@ -21717,8 +23150,8 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
               if ((hi & 0xFCU) == 0x94U || (hi & 0x9FU) == 0x90U) { has_arm_bl = 1; break; }
             }
           } else {
-            /* On > 128 KiB blocks at levels 5..7, require real x86 sign-extended E8/E9 rel32 calls or
-             * ARM64 +/-16 MiB BL/ADRP density in a 64 KiB sample so random/UTF-8 data doesn't run 2 extra 4M LZ passes! */
+            /* on > 128 kib blocks at levels 5..7, require real x86 sign-extended e8/e9 rel32 calls or
+             * arm64 +/-16 mib bl/adrp density in a 64 kib sample so random/utf-8 data doesn't run 2 extra 4m lz passes! */
             size_t chk_n = 65536U;
             uint32_t e89_se = 0U, arm_op = 0U;
             for (size_t i = 0U; i + 5U <= chk_n; ++i) {
@@ -21767,10 +23200,10 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
           }
         }
 
-        /* If whole-block 4 MiB BIGHASH_LZ already ran and got < 12% compression (>= 88% ratio) on a large
+        /* if whole-block 4 mib bighash_lz already ran and got < 12% compression (>= 88% ratio) on a large
          * non-ultra block whose majority/substantial windows are verified white noise (e.g. interleaved
-         * PDF headers + FlateDecode streams), jump straight to Adaptive Sub-Block Split so BIGHASH_CTX
-         * runs ONLY on the isolated compressible sub-stream rather than over megabytes of white noise! */
+         * pdf headers + flatedecode streams), jump straight to adaptive sub-block split so bighash_ctx
+         * runs only on the isolated compressible sub-stream rather than over megabytes of white noise! */
         if (!ultra_mode && level < 8 && !g_opt_sha_bf && allow_subblock_split && in_len >= 262144U &&
             (lb0_raw == 0U || (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 88ULL)) {
           size_t nw_q = 64U;
@@ -21789,7 +23222,7 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
           }
         }
 
-        /* Clustered Order-1 / Big-Hash Order-2 Context rANS + 64-bit Order-8 LZP */
+        /* clustered order-1 / big-hash order-2 context rans + 64-bit order-8 lzp */
         if (in_len >= 256U && (ultra_mode || level >= 4)) {
           int skip_ctx_fast = 0;
           if (!ultra_mode && !g_opt_round_robin && level <= 6 && in_len >= 524288U) {
@@ -21810,18 +23243,18 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
           }
         }
 
-        /* 4 MiB BWT + MTF + Bijective RUNA/RUNB + Big-Hash Context rANS:
-         * run unconditionally in Ultra / -8..-9, AND at default -6..-7 whenever LZ/Context proved the
+        /* 4 mib bwt + mtf + bijective runa/runb + big-hash context rans:
+         * run unconditionally in ultra / -8..-9, and at default -6..-7 whenever lz/context proved the
          * block is compressible text/source/structured data (< 55% ratio), yielding 12..20% smaller
-         * output on unpacked .tar.gz / Sources.gz / source packages with 0 ms cost on media/noise! */
+         * output on unpacked .tar.gz / sources.gz / source packages with 0 ms cost on media/noise! */
         int want_bwt = (in_len >= 32768U &&
                         (ultra_mode || level >= 8 ||
                          (level == 7 && (uint64_t)best_len * 100ULL < (uint64_t)in_len * 55ULL) ||
                          (level == 6 && (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 18ULL &&
                           (uint64_t)best_len * 100ULL < (uint64_t)in_len * 44ULL))) ? 1 : 0;
 
-        /* If spare CPU cores are available and both BWT and Context Mixer will run on this block/sub-block,
-         * launch Context Mixer concurrently on a spare core while this thread executes BWT + Rainbow! */
+        /* if spare cpu cores are available and both bwt and context mixer will run on this block/sub-block,
+         * launch context mixer concurrently on a spare core while this thread executes bwt + rainbow! */
         if (want_bwt && in_len >= 65536U &&
             (ultra_mode || level >= 8 || g_opt_hash_bits >= 16U)) {
           int pre_skip_cm = 0;
@@ -21862,17 +23295,17 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
       }
     }
 
-    /* Skip 16b/20b/24b float Rainbow table builds on blocks already compressed below 32%
+    /* skip 16b/20b/24b float rainbow table builds on blocks already compressed below 32%
      * (< 2.56 bits/byte, below the mathematical word-dictionary floor) unless --sha-bf is forced
-     * or it is a small (< 256 KiB) top-level block (preserving all built-in self-test vectors) */
+     * or it is a small (< 256 kib) top-level block (preserving all built-in self-test vectors) */
     int is_small_top = (allow_subblock_split && in_len < 262144U) ? 1 : 0;
     int try_rainbow_codecs = (g_opt_sha_bf || g_opt_round_robin ||
                               ((ultra_mode || level >= 8)
                                  ? (is_small_top || (uint64_t)best_len * 100ULL > (uint64_t)in_len * 32ULL)
                                  : ((uint64_t)best_len * 10ULL > (uint64_t)in_len * 4ULL))) ? 1 : 0;
-    /* Mixed compressible + compressed-payload fast-path (e.g. HTML/TAR headers + PDF/GZ/XZ/media body):
-     * Whenever >= 25% of the block is verified incompressible white-noise windows, whole-block Rainbow over
-     * the mixed stream is strictly inferior to Adaptive Sub-Block Split (which isolates and compresses ONLY
+    /* mixed compressible + compressed-payload fast-path (e.g. html/tar headers + pdf/gz/xz/media body):
+     * whenever >= 25% of the block is verified incompressible white-noise windows, whole-block rainbow over
+     * the mixed stream is strictly inferior to adaptive sub-block split (which isolates and compresses only
      * the compressible windows while copying the white-noise spans raw in milliseconds)! */
     if (try_rainbow_codecs && !g_opt_sha_bf && !g_opt_round_robin && allow_subblock_split &&
         ((!ultra_mode && level <= 8 && in_len >= 131072U) || in_len >= 262144U)) {
@@ -21948,8 +23381,8 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
       size_t rnk_wlen  = (in_len > 8192U) ? 2048U : in_len;
       size_t rnk_nwins = (in_len > 16384U) ? 4U : 1U;
       uint64_t rnk_raw_bits = (uint64_t)(rnk_wlen * rnk_nwins) * 8ULL;
-      /* At levels < 8 (non-ultra) on large (> 256 KiB) blocks, run 16b/20b Rainbow passes only if a
-       * sequence transform reduced entropy by >= 3% AND est_rainbow_bytes * 0.92 can plausibly beat best_len */
+      /* at levels < 8 (non-ultra) on large (> 256 kib) blocks, run 16b/20b rainbow passes only if a
+       * sequence transform reduced entropy by >= 3% and est_rainbow_bytes * 0.92 can plausibly beat best_len */
       int seq_has_gain = (g_opt_round_robin || g_opt_sha_bf || ultra_mode || (level >= 9 && allow_subblock_split) || in_len <= 131072U ||
                           (ranked_id_cost > 0ULL && best_seq_cost < UINT64_MAX &&
                            best_seq_cost * 100ULL < ranked_id_cost * 97ULL &&
@@ -21975,8 +23408,8 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
         int run_r24 = (((g_opt_round_robin || (allow_subblock_split && (ultra_mode || level >= 9))) &&
                         g_opt_hash_bits == 0U) || g_opt_hash_bits >= 24U) ? 1 : 0;
         if (!run_r24 && in_len >= 1024U && (in_len & 1U) == 0U) {
-          /* Fast O(1) 512-word BF16/FP8 exponent concentration check at levels 4..7:
-           * triggers 24-bit SHAKE-256 float codec on real BF16/FP8 tensors while skipping it on Deflate/JPEG/PGP */
+          /* fast o(1) 512-word bf16/fp8 exponent concentration check at levels 4..7:
+           * triggers 24-bit shake-256 float codec on real bf16/fp8 tensors while skipping it on deflate/jpeg/pgp */
           uint16_t ec16[256], ec8[16];
           memset(ec16, 0, sizeof(ec16));
           memset(ec8,  0, sizeof(ec8));
@@ -21993,8 +23426,8 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
             ec8[(b0 >> 3U) & 0x0FU]++;
             ec8[(b1 >> 3U) & 0x0FU]++;
           }
-          /* Exclude zero-padding exponent 0 and require binary float density so ASCII + TAR 0-padding
-           * never falsely triggers a 256 MiB 24-bit SHAKE-256 table build at levels 4..7! */
+          /* exclude zero-padding exponent 0 and require binary float density so ascii + tar 0-padding
+           * never falsely triggers a 256 mib 24-bit shake-256 table build at levels 4..7! */
           ec16[0] = 0U;
           ec8[0]  = 0U;
           if (non_ascii >= 256U) {
@@ -22045,9 +23478,9 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
       }
     }
 
-    /* Stride-2 / Stride-4 / Delta-16 / Delta-32 structured binary & float32/PCM16 tournament passes (-6..ultra):
-     * Fast O(1) 4 KiB byte-correlation pre-filter skips allocations on plain text/PDF/white-noise at -6..-9,
-     * and full 16 KiB CTX probe gates byte-transpose + BIGHASH_LZ and 1-segment SUBBLOCK_SPLIT(pre_seq)->BIGHASH_CTX */
+    /* stride-2 / stride-4 / delta-16 / delta-32 structured binary & float32/pcm16 tournament passes (-6..ultra):
+     * fast o(1) 4 kib byte-correlation pre-filter skips allocations on plain text/pdf/white-noise at -6..-9,
+     * and full 16 kib ctx probe gates byte-transpose + bighash_lz and 1-segment subblock_split(pre_seq)->bighash_ctx */
     if ((ultra_mode || level >= 6) && in_len >= 4096U &&
         (ultra_mode || (uint64_t)best_len * 100ULL > (uint64_t)in_len * 28ULL)) {
       static const uint8_t shuf_seqs[4] = { 9U, 10U, 11U, 12U };
@@ -22104,7 +23537,7 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
             size_t l_slz = nbz_bighash_lz_encode_raw(sh_src, in_len, level, scnd + 2U, s_cap - 2U);
             nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, scnd, 2U + l_slz, l_slz);
 
-            /* Also feed transformed plane to Order-2 Context rANS + LZP via wire-standard 1-subblock pre_seq! */
+            /* also feed transformed plane to order-2 context rans + lzp via wire-standard 1-subblock pre_seq! */
             size_t l_sctx = nbz_bighash_ctx_lzp_encode(sh_src, in_len, ultra_mode ? 9 : level, scnd + 32U, s_cap - 32U);
             if (l_sctx > 0U && l_sctx + 16U < best_len) {
               uint8_t hdr_sp[24];
@@ -22129,15 +23562,15 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
       }
     }
 
-    /* High-compression CM / Ultra tournament passes (BWT already ran above) */
+    /* high-compression cm / ultra tournament passes (bwt already ran above) */
     if (ultra_mode || level >= 8 || g_opt_hash_bits >= 16U) {
       size_t cap = in_len + 512U;
       uint8_t *cand = (uint8_t *)malloc(cap);
       if (cand) {
 
-        /* 11-Model Big-Hash Context Mixer + Match Model:
-         * Enabled at -8, -9, --ultra, and --hash-bits >= 16, with cm_bits sized proportionally to `in_len`
-         * (fixing the -8 dead-code gate AND preserving 22..25-bit tables in Round >= 2 & 0x80 Subblock-Split!) */
+        /* 11-model big-hash context mixer + match model:
+         * enabled at -8, -9, --ultra, and --hash-bits >= 16, with cm_bits sized proportionally to `in_len`
+         * (fixing the -8 dead-code gate and preserving 22..25-bit tables in round >= 2 & 0x80 subblock-split!) */
         if (cm_async_spawned) {
           (void)pthread_join(cm_async_tid, NULL);
           nbz_release_spare_cores(1U);
@@ -22229,8 +23662,25 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
       }
     }
 
-    /* Explicit `--sha-bf` and `--round-robin` tournament evaluation (run at EVERY level 1..9/ultra after
-     * fast LZ/CTX/BWT/CM have bounded `best_len`, skipping redundant 64-way recursive sub-block splits
+    /* visual 2d vector-image 536.87m-pattern tournament evaluation (nbz_codec_vec2d = 16):
+     * runs unconditionally when --visual-vec or --round-robin is requested, and automatically at
+     * ultra / level >= 7 on <= 512 kib blocks that stayed > 25% uncompressed under 1d codecs! */
+    if (in_len >= 256U && in_len <= 524288U && best_len > 32U &&
+        (g_opt_visual_vec || g_opt_round_robin ||
+         ((ultra_mode || level >= 7) && allow_subblock_split &&
+          (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 25ULL))) {
+      size_t vc_cap = in_len + 1024U;
+      uint8_t *vc_pkt = (uint8_t *)malloc(vc_cap);
+      if (vc_pkt) {
+        vc_pkt[0] = (uint8_t)NBZ_CODEC_VEC2D;
+        size_t vc_l = nbz_vec2d_encode(in_buf, in_len, level, vc_pkt + 1U, vc_cap - 1U, NULL, NULL);
+        nbz_keep_smaller_pkt(&best_pkt, &best_cap, &best_len, &best_codec, vc_pkt, 1U + vc_l, vc_l);
+        free(vc_pkt);
+      }
+    }
+
+    /* explicit `--sha-bf` and `--round-robin` tournament evaluation (run at every level 1..9/ultra after
+     * fast lz/ctx/bwt/cm have bounded `best_len`, skipping redundant 64-way recursive sub-block splits
      * unless `--round-robin` is enabled or the sub-block stayed > 40% uncompressed): */
     if ((g_opt_sha_bf || g_opt_round_robin) && in_len >= 32U && best_len > 8U &&
         (allow_subblock_split || g_opt_round_robin ||
@@ -22246,7 +23696,7 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
       }
     }
   } else {
-    /* Huge block (> 4 MiB .. 64 MiB): always attempt whole-block 64-bit Big-Hash LZ first! */
+    /* huge block (> 4 mib .. 64 mib): always attempt whole-block 64-bit big-hash lz first! */
     size_t cap = in_len + 512U;
     uint8_t *cand = (uint8_t *)malloc(cap);
     if (cand) {
@@ -22259,14 +23709,14 @@ static uint8_t *nbz_single_round_encode_any(const uint8_t *in_buf, size_t in_len
   }
 
 try_subblock_split:
-  /* Adaptive Sub-Block Split:
-   * 1) Fast 512B window classifier isolates compressible TAR headers/capsules/trailers from raw incompressible
-   *    payloads and concatenates all compressible spans into ONE shared-LZ77 meta-block (0x80 flag).
-   * 2) Falls back to coarse heterogeneous sub-block split when the whole block is compressible (e.g. text+struct). */
+  /* adaptive sub-block split:
+   * 1) fast 512b window classifier isolates compressible tar headers/capsules/trailers from raw incompressible
+   *    payloads and concatenates all compressible spans into one shared-lz77 meta-block (0x80 flag).
+   * 2) falls back to coarse heterogeneous sub-block split when the whole block is compressible (e.g. text+struct). */
   if (allow_subblock_split && in_len >= 1024U &&
       (ultra_mode || g_opt_round_robin || level >= 7 ||
        (uint64_t)best_len * 100ULL >= (uint64_t)in_len * 12ULL)) {
-    /* Align 512B windows to any embedded USTAR header phase (handles non-512B Gear-cut multi-block slices!) */
+    /* align 512b windows to any embedded ustar header phase (handles non-512b gear-cut multi-block slices!) */
     size_t phase = 0U;
     for (size_t p = 257U; p + 255U <= in_len; ++p) {
       if (in_buf[p] == 'u' && memcmp(in_buf + p, "ustar\00000", 8U) == 0) {
@@ -22282,7 +23732,7 @@ try_subblock_split:
         size_t wend = (w == 0U && phase > 0U) ? phase : ((woff + 512U < in_len) ? (woff + 512U) : in_len);
         wflags[w] = (uint8_t)nbz_is_512b_window_compressible(in_buf + woff, wend - woff);
       }
-      /* Bridge 1..2 incompressible 512B windows sandwiched between compressible headers (e.g. 400B small inner files) */
+      /* bridge 1..2 incompressible 512b windows sandwiched between compressible headers (e.g. 400b small inner files) */
       for (size_t w = 1U; w + 1U < n_win; ++w) {
         if (!wflags[w] && wflags[w - 1U] && wflags[w + 1U]) wflags[w] = 1U;
       }
@@ -22317,7 +23767,7 @@ try_subblock_split:
             seg_cf[si]   = f;
             si++;
           }
-          /* Trim trailing random bytes out of the leading edge of a cf=1 zero-padding transition window */
+          /* trim trailing random bytes out of the leading edge of a cf=1 zero-padding transition window */
           for (size_t s = 1U; s < n_segs; ++s) {
             if (!seg_cf[s - 1U] && seg_cf[s] && seg_lens[s] >= 512U) {
               size_t so = seg_offs[s];
@@ -22397,9 +23847,9 @@ try_subblock_split:
         free(seg_offs); free(seg_lens); free(seg_cf);
       }
 
-      /* 3-Regime Macro-Segment Heterogeneous Tournament (snapped to verified USTAR member boundaries!):
-       * Runs EVEN WHEN `n_segs > 1` so mixed C/C++ + Float32/PCM16 WAV/OpenEXR/PNG blocks isolate contiguous
-       * text/code spans (compressed with full CM/BWT) from structured binary/float spans (Stride/Delta->CTX/LZ)
+      /* 3-regime macro-segment heterogeneous tournament (snapped to verified ustar member boundaries!):
+       * runs even when `n_segs > 1` so mixed c/c++ + float32/pcm16 wav/openexr/png blocks isolate contiguous
+       * text/code spans (compressed with full cm/bwt) from structured binary/float spans (stride/delta->ctx/lz)
        * and incompressible media spans (0-copy raw)! */
       if ((ultra_mode || level >= 7) && in_len >= 65536U &&
           (uint64_t)best_len * 100ULL > (uint64_t)in_len * 22ULL) {
@@ -22431,12 +23881,12 @@ try_subblock_split:
                                    (bin_b * 100U >= ml * 18U || eq4 > eq1 + (uint32_t)(ml >> 5U) ||
                                     eq2 > eq1 + (uint32_t)(ml >> 5U))) ? 1 : 0;
             if (nw_sub > 0U && cw_sub * 100U >= nw_sub * 78U && !is_periodic_bin) {
-              mreg[m] = 0U; /* Pure ASCII/UTF-8 text / source / TAR */
+              mreg[m] = 0U; /* pure ascii/utf-8 text / source / tar */
             } else if ((nw_sub > 0U && cw_sub * 100U >= nw_sub * 12U) ||
                        (ml >= 1024U && (eq4 > eq1 * 2U + (uint32_t)(ml >> 5U) || eq2 > eq1 * 2U + (uint32_t)(ml >> 5U)))) {
-              mreg[m] = 1U; /* Structured binary / IEEE-754 float32 / PCM16 / dense records */
+              mreg[m] = 1U; /* structured binary / ieee-754 float32 / pcm16 / dense records */
             } else {
-              mreg[m] = 2U; /* Incompressible compressed/media white noise */
+              mreg[m] = 2U; /* incompressible compressed/media white noise */
             }
           }
           for (size_t m = 1U; m + 1U < nm; ++m) {
@@ -22486,7 +23936,7 @@ try_subblock_split:
               free(sp_buf);
             }
           } else if ((ultra_mode || level >= 9) && n_segs == 1U && wflags[0] != 0U && in_len >= 8192U) {
-            /* Uniform 64 KiB / 256 KiB fallback when the entire block is a single homogeneous compressible regime */
+            /* uniform 64 kib / 256 kib fallback when the entire block is a single homogeneous compressible regime */
             const size_t sub_sz = (in_len > (4U * 1024U * 1024U)) ? 262144U : ((in_len >= 131072U) ? 65536U : 8192U);
             size_t n_subs = (in_len + sub_sz - 1U) / sub_sz;
             if (n_subs >= 2U && n_subs <= 2048U) {
@@ -22670,6 +24120,8 @@ static int nbz_single_round_decode_safe(const uint8_t *in_buf, size_t in_len,
       return nbz_bighash_cm_decode_safe(in_buf + 1U, in_len - 1U, out_buf, expected_orig_len);
     case NBZ_CODEC_SHA256_DYADIC_BF:
       return nbz_sha256_dyadic_bf_decode_safe(in_buf + 1U, in_len - 1U, out_buf, expected_orig_len);
+    case NBZ_CODEC_VEC2D:
+      return nbz_vec2d_decode_safe(in_buf + 1U, in_len - 1U, out_buf, expected_orig_len);
     default:
       return 0;
   }
@@ -22749,9 +24201,9 @@ static uint8_t *nbz_compress_block_multiround(const uint8_t *raw_buf, size_t raw
     cur_len = framed_len;
     if (rounds == 0U) first_codec = step_codec;
     rounds++;
-    /* Arithmetic-coded CM, rANS-coded 24b Rainbow, and (at non-ultra <= 7) rANS/BWT/SubBlock or > 256 KiB
-     * Order-1-rANS BigHash-LZ packets already have ~8.0 bits/byte output, whereas compact <= 256 KiB LZ /
-     * USTAR / Rainbow bitpacks shrink further in Round 2 in < 15 ms! */
+    /* arithmetic-coded cm, rans-coded 24b rainbow, and (at non-ultra <= 7) rans/bwt/subblock or > 256 kib
+     * order-1-rans bighash-lz packets already have ~8.0 bits/byte output, whereas compact <= 256 kib lz /
+     * ustar / rainbow bitpacks shrink further in round 2 in < 15 ms! */
     uint8_t r_filt = (cur_len >= 6U && rounds == 1U) ? cur_buf[1] : ((cur_len >= 10U) ? cur_buf[5] : 0U);
     if (!g_opt_round_robin &&
         (step_codec == (uint8_t)NBZ_CODEC_BIGHASH_CM ||
@@ -22823,13 +24275,13 @@ static uint8_t *nbz_decompress_block_multiround_safe(const uint8_t *comp_buf, si
 }
 
 /* ============================================================================
- * 6. Bounded-Memory Streaming Gear-Hash + 256-Bit SHA-256 CDC Ring Deduplicator
+ * 6. bounded-memory streaming gear-hash + 256-bit sha-256 cdc ring deduplicator
  * ============================================================================ */
 
 #define CDC_MIN_CHUNK   2048U
-#define CDC_AVG_MASK    0x00001FFFULL /* ~8 KiB average chunk boundary (resyncs fast even on small blocks) */
+#define CDC_AVG_MASK    0x00001FFFULL /* ~8 kib average chunk boundary (resyncs fast even on small blocks) */
 #define CDC_MAX_CHUNK   32768U
-#define CDC_MAX_SLOTS   8192U         /* Power of two: up to 8,192 active chunks in ring */
+#define CDC_MAX_SLOTS   8192U         /* power of two: up to 8,192 active chunks in ring */
 #define CDC_BUCKET_CNT  4096U         /* 4-way set-associative index (zero tombstone overhead) */
 
 static uint64_t g_cdc_gear[256];
@@ -22860,7 +24312,7 @@ typedef struct {
   uint64_t        head_seq; /* 1-based oldest active chunk seq */
   uint64_t        tail_seq; /* 1-based next chunk seq to assign */
   nbz_cdc_slot_t *slots;
-  uint64_t       *buckets;  /* CDC_BUCKET_CNT * 4 ways of 1-based seq (0 = empty) */
+  uint64_t       *buckets;  /* cdc_bucket_cnt * 4 ways of 1-based seq (0 = empty) */
   int             need_hash_index;
 } nbz_cdc_ring_t;
 
@@ -22964,7 +24416,7 @@ static void nbz_cdc_ring_insert(nbz_cdc_ring_t *r, const uint8_t *chunk, size_t 
   }
 }
 
-/* Feed a contiguous literal span into the CDC ring using the deterministic Gear boundary splitter */
+/* feed a contiguous literal span into the cdc ring using the deterministic gear boundary splitter */
 static void nbz_cdc_ring_ingest_span(nbz_cdc_ring_t *r, const uint8_t *span, size_t span_len) {
   size_t pos = 0U;
   while (pos < span_len) {
@@ -22975,10 +24427,10 @@ static void nbz_cdc_ring_ingest_span(nbz_cdc_ring_t *r, const uint8_t *span, siz
 }
 
 /*
- * Deduplicate one raw block slice `in_buf[0..in_len]` against persistent `ring`:
- *   - Updates `ring` in place with all unique chunks.
- *   - If >= 1 duplicate chunk hit saves bytes, returns 1 and outputs `canon_out` + `recipe_pkt_out`.
- *   - Otherwise returns 0 (zero overhead; `in_buf` is compressed directly).
+ * deduplicate one raw block slice `in_buf[0..in_len]` against persistent `ring`:
+ *   - updates `ring` in place with all unique chunks.
+ *   - if >= 1 duplicate chunk hit saves bytes, returns 1 and outputs `canon_out` + `recipe_pkt_out`.
+ *   - otherwise returns 0 (zero overhead; `in_buf` is compressed directly).
  */
 static int nbz_cdc_dedup_slice(nbz_cdc_ring_t *ring, const uint8_t *in_buf, size_t in_len,
                                uint8_t **canon_out, size_t *canon_len_out,
@@ -23160,7 +24612,7 @@ static uint8_t *nbz_cdc_restore_slice_safe(nbz_cdc_ring_t *ring,
   return out;
 }
 
-/* ---------------- Whole-Archive 1024-Bit SHAKE-256 Disk-mmap Multi-Granularity CDC Index ---------------- */
+/* ---------------- whole-archive 1024-bit shake-256 disk-mmap multi-granularity cdc index ---------------- */
 
 #define CDC_V2_MIN_LOOKUP 512U
 #define CDC_V2_MAX_CHUNK  65536U
@@ -23201,8 +24653,8 @@ static inline size_t nbz_cdc_next_chunk_len_warm(const uint8_t *buf, size_t rem)
   return limit;
 }
 
-#define CDC_V2_MAX_DIGEST_BYTES 512U /* Supports up to 4096-bit FIPS 202 SHAKE-256 chunk digests! */
-#define CDC_V2_TAG_BYTES        128U /* Compact 1024-bit folded SHAKE-256 tag (3.74x smaller RAM, 2^-1024 collision-resistant!) */
+#define CDC_V2_MAX_DIGEST_BYTES 512U /* supports up to 4096-bit fips 202 shake-256 chunk digests! */
+#define CDC_V2_TAG_BYTES        128U /* compact 1024-bit folded shake-256 tag (3.74x smaller ram, 2^-1024 collision-resistant!) */
 
 static inline void nbz_cdc_fold_tag128(const uint8_t *shake_dig, size_t dbytes, uint8_t out_tag[CDC_V2_TAG_BYTES]) {
   if (dbytes >= CDC_V2_TAG_BYTES) {
@@ -23237,8 +24689,8 @@ static nbz_cdc_entry_t *nbz_cdc_alloc_table(size_t n_slots, int *is_mmap_out) {
   size_t bytes = n_slots * sizeof(nbz_cdc_entry_t);
 #ifdef MAP_ANONYMOUS
   if (bytes >= (4U << 20U)) {
-    /* Anonymous demand-paged mapping: zero ext4 temp files, zero WSL2 vmmemWSL page-cache retention,
-     * and munmap returns 100% of physical RAM immediately to the host OS! */
+    /* anonymous demand-paged mapping: zero ext4 temp files, zero wsl2 vmmemwsl page-cache retention,
+     * and munmap returns 100% of physical ram immediately to the host os! */
     void *mp = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (mp != MAP_FAILED) {
       *is_mmap_out = 1;
@@ -23259,7 +24711,7 @@ static int nbz_cdc_index_init(nbz_cdc_index_t *idx) {
   pthread_once(&g_cdc_gear_once, nbz_init_cdc_gear_once);
   memset(idx, 0, sizeof(*idx));
   idx->cap = 65536U;
-  /* Cap CDC table to <= 8% of available RAM (max 1,048,576 slots = 140 MiB) with LRU slot eviction when full */
+  /* cap cdc table to <= 8% of available ram (max 1,048,576 slots = 140 mib) with lru slot eviction when full */
   uint64_t avail = nbz_detect_avail_memory_bytes();
   uint64_t max_bytes = avail / 12ULL;
   size_t mcap = 65536U;
@@ -23384,7 +24836,7 @@ static void nbz_cdc_index_insert(nbz_cdc_index_t *idx, const uint8_t *shake_dig,
   ev->chunk_len = clen;
 }
 
-/* Index a canonical buffer span [0..span_len) belonging to `blk_idx` starting at `canon_base_off` */
+/* index a canonical buffer span [0..span_len) belonging to `blk_idx` starting at `canon_base_off` */
 static inline size_t nbz_cdc_bounded_next_len(const uint8_t *span, size_t span_len, size_t pos,
                                               const uint32_t *bounds, size_t n_bounds, size_t *b_cur_io) {
   size_t b_cur = *b_cur_io;
@@ -23645,7 +25097,7 @@ static int nbz_cdc_v2_dedup_slice_ex(nbz_cdc_index_t *idx,
   }
   free(raw_rcp);
 
-  /* Only commit V2 CDC if total canonical + 12B subheader + recipe bytes strictly shrinks the block! */
+  /* only commit v2 cdc if total canonical + 12b subheader + recipe bytes strictly shrinks the block! */
   if (!pkt || canon_len + 12U + pop >= in_len) {
     for (size_t k = 0U; k < n_pend; ++k) {
       nbz_cdc_index_insert(idx, pend[k].shake1024, cur_blk_idx, pend[k].raw_off, pend[k].clen);
@@ -23681,7 +25133,7 @@ static int nbz_cdc_v2_dedup_slice(nbz_cdc_index_t *idx,
 }
 
 /* ============================================================================
- * 7. Sequential Session File Registry, Safe TTY Hotkeys & Progress Reporting
+ * 7. sequential session file registry, safe tty hotkeys & progress reporting
  * ============================================================================ */
 
 typedef enum {
@@ -23693,7 +25145,7 @@ typedef enum {
 } nbz_sf_state_t;
 
 typedef struct {
-  uint32_t       seq_no;      /* Permanent 1-based sequential number for the entire session */
+  uint32_t       seq_no;      /* permanent 1-based sequential number for the entire session */
   char           fs_path[512];
   char           arc_path[512];
   uint64_t       size_bytes;
@@ -23736,9 +25188,9 @@ static struct termios g_orig_termios;
 #endif
 static char           g_temp_unlink_path[PATH_MAX + 64] = "";
 
-/* Sanitize any UTF-8 / control / tab path string into strict 1-byte == 1-column printable ASCII.
- * Eliminates multi-column CJK/emoji width mismatches, tab stops, and mid-codepoint UTF-8 slicing
- * so status overwrites NEVER wrap onto an extra terminal row. */
+/* sanitize any utf-8 / control / tab path string into strict 1-byte == 1-column printable ascii.
+ * eliminates multi-column cjk/emoji width mismatches, tab stops, and mid-codepoint utf-8 slicing
+ * so status overwrites never wrap onto an extra terminal row. */
 static void nbz_sanitize_single_col_ascii(const char *src, char *dst, size_t dst_cap) {
   if (!dst || dst_cap == 0U) return;
   if (!src) { dst[0] = '\0'; return; }
@@ -23755,7 +25207,7 @@ static void nbz_sanitize_single_col_ascii(const char *src, char *dst, size_t dst
       dst[oi++] = '_';
       i++;
     } else {
-      /* Advance over entire multi-byte UTF-8 sequence and emit a single 1-column '?' */
+      /* advance over entire multi-byte utf-8 sequence and emit a single 1-column '?' */
       size_t adv = 1U;
       if ((c & 0xE0U) == 0xC0U) adv = 2U;
       else if ((c & 0xF0U) == 0xE0U) adv = 3U;
@@ -23769,7 +25221,7 @@ static void nbz_sanitize_single_col_ascii(const char *src, char *dst, size_t dst
   dst[oi] = '\0';
 }
 
-/* Format a single slash-separated path uniformly truncating every directory & file > (k_keep + 2) to "<prefix>.." */
+/* format a single slash-separated path uniformly truncating every directory & file > (k_keep + 2) to "<prefix>.." */
 static size_t nbz_format_path_uniform_twodot(const char *clean_path, size_t k_keep, int collapse_mid,
                                              char *out, size_t out_cap) {
   if (!out || out_cap == 0U) return 0U;
@@ -23928,7 +25380,7 @@ static size_t nbz_try_render_prog_layers(const nbz_prog_layer_t *ly, int depth, 
   return pos;
 }
 
-/* Exact overflow-free floor((a * b) / d) for arbitrary 64-bit unsigned integers (portable to 32-bit & 64-bit) */
+/* exact overflow-free floor((a * b) / d) for arbitrary 64-bit unsigned integers (portable to 32-bit & 64-bit) */
 #if !defined(__SIZEOF_INT128__) || defined(NBZ_NO_MAIN)
 static inline uint64_t nbz_muldiv_u64_portable(uint64_t a, uint64_t b, uint64_t d) {
   if (d == 0ULL) return 0ULL;
@@ -23966,8 +25418,8 @@ static inline uint64_t nbz_muldiv_u64(uint64_t a, uint64_t b, uint64_t d) {
 #endif
 }
 
-/* Render active embedded-archive / file breadcrumb with uniform '..' truncation across every
- * directory/file AND '[XX%]' progress brackets on every layer, guaranteed <= max_vis columns. */
+/* render active embedded-archive / file breadcrumb with uniform '..' truncation across every
+ * directory/file and '[xx%]' progress brackets on every layer, guaranteed <= max_vis columns. */
 static void nbz_format_active_progress_rhs_ex(char *out, size_t out_cap, size_t max_vis,
                                               uint64_t sync_l0_done, uint64_t sync_l0_tot) {
   if (!out || out_cap == 0U) return;
@@ -23995,7 +25447,7 @@ static void nbz_format_active_progress_rhs_ex(char *out, size_t out_cap, size_t 
   }
   pthread_mutex_unlock(&g_session_mutex);
 
-  /* When compressing a single top-level file/ISO, keep layer 0's [Y%] synchronized with overall [XX.X%] */
+  /* when compressing a single top-level file/iso, keep layer 0's [y%] synchronized with overall [xx.x%] */
   if (depth > 0 && sync_l0_tot > 0ULL && sess_cnt <= 1U) {
     snap[0].done_bytes  = (sync_l0_done <= sync_l0_tot) ? sync_l0_done : sync_l0_tot;
     snap[0].total_bytes = sync_l0_tot;
@@ -24025,7 +25477,7 @@ static void nbz_format_active_progress_rhs_ex(char *out, size_t out_cap, size_t 
       if (k == 1U) break;
     }
   }
-  /* Ultra-narrow fallback (< 12 cols left): keep innermost '[XX%]' intact with '..' */
+  /* ultra-narrow fallback (< 12 cols left): keep innermost '[xx%]' intact with '..' */
   const nbz_prog_layer_t *last_ly = &snap[depth - 1];
   int pct = (last_ly->total_bytes > 0ULL)
               ? (int)((100ULL * (last_ly->done_bytes <= last_ly->total_bytes ? last_ly->done_bytes : last_ly->total_bytes)) / last_ly->total_bytes)
@@ -24089,8 +25541,8 @@ static int nbz_effective_term_mode(void) {
 }
 
 #if defined(_WIN32)
-/* Detect MSYS2 / Git Bash / Cygwin mintty PTY pipes (\Device\NamedPipe\{msys,cygwin}-*-pty*)
- * where MSVCRT _isatty() and GetConsoleMode() return 0 despite running in an interactive terminal. */
+/* detect msys2 / git bash / cygwin mintty pty pipes (\device\namedpipe\{msys,cygwin}-*-pty*)
+ * where msvcrt _isatty() and getconsolemode() return 0 despite running in an interactive terminal. */
 static int nbz_win32_is_mintty_pty(HANDLE h) {
   if (!h || h == INVALID_HANDLE_VALUE || GetFileType(h) != FILE_TYPE_PIPE) return 0;
   typedef BOOL (WINAPI *pfn_get_info_ex_t)(HANDLE, int, LPVOID, DWORD);
@@ -24107,7 +25559,7 @@ static int nbz_win32_is_mintty_pty(HANDLE h) {
     WCHAR FileName[MAX_PATH + 32];
   } info;
   memset(&info, 0, sizeof(info));
-  /* FileNameInfo == 2 */
+  /* filenameinfo == 2 */
   if (!fn(h, 2, &info, (DWORD)sizeof(info)) || info.FileNameLength == 0U) return 0;
   size_t wlen = (size_t)(info.FileNameLength / sizeof(WCHAR));
   if (wlen >= MAX_PATH + 31U) wlen = MAX_PATH + 31U;
@@ -24410,7 +25862,7 @@ static void nbz_setup_signals_and_tty(int enable_hotkeys) {
   if (enable_hotkeys && !g_opt_quiet && nbz_stderr_is_tty() && isatty(STDIN_FILENO)) {
     g_tty_fd = open("/dev/tty", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (g_tty_fd < 0) {
-      /* Fallback for detached PTYs / containers (docker/kubectl/tmux/setsid without TIOCSCTTY) */
+      /* fallback for detached ptys / containers (docker/kubectl/tmux/setsid without tiocsctty) */
       int dfd = dup(STDIN_FILENO);
       if (dfd >= 0) {
         (void)fcntl(dfd, F_SETFD, FD_CLOEXEC);
@@ -24536,7 +25988,7 @@ static void nbz_handle_hotkey_char(unsigned char ch) {
     g_global_fast_req = 1;
     fprintf(stderr, "%s[hotkey s] stopping after active blocks and saving valid archive...\n", clr);
   } else if (ch == 0x03U) {
-    /* Raw ETX Ctrl+C byte when ISIG is disabled on terminal */
+    /* raw etx ctrl+c byte when isig is disabled on terminal */
     if (g_ctrlc_count == 0) {
       g_ctrlc_count = 1;
       pthread_mutex_lock(&g_term_io_mtx);
@@ -24592,7 +26044,7 @@ static void nbz_print_stream_progress_ex(const char *phase, uint64_t done_bytes,
                                          uint32_t blocks_done, uint64_t ratio_in_bytes) {
   if (g_opt_quiet || !nbz_stderr_is_tty()) return;
   int cols = nbz_get_tty_cols_early();
-  /* Leave a 2-column right margin so deferred VT/conhost right-edge auto-wrap can never spill onto row 2 */
+  /* leave a 2-column right margin so deferred vt/conhost right-edge auto-wrap can never spill onto row 2 */
   int max_w = (cols > 2) ? (cols - 2) : ((cols > 1) ? (cols - 1) : 78);
   const char *ph = phase ? phase : "compressing";
   if (cols < 96) {
@@ -24653,7 +26105,7 @@ static void nbz_print_stream_progress(const char *phase, uint64_t done_bytes, ui
 }
 
 /* ============================================================================
- * 8. Streaming POSIX USTAR/PAX Tar Formatter, Sink Extractor & Index (NBZI)
+ * 8. streaming posix ustar/pax tar formatter, sink extractor & index (nbzi)
  * ============================================================================ */
 
 typedef struct {
@@ -24768,7 +26220,7 @@ static int nbz_sanitize_arc_path(const char *raw_path, char *clean_out, size_t c
     norm[i] = (conv_bs && raw_path[i] == '\\') ? '/' : raw_path[i];
   }
   const char *p = norm;
-  /* Strip Windows drive prefixes (e.g. C:/) and UNC share roots (//server/share/) */
+  /* strip windows drive prefixes (e.g. c:/) and unc share roots (//server/share/) */
   if (isalpha((unsigned char)p[0]) && p[1] == ':' && (p[2] == '/' || p[2] == '\0')) {
     p += 2;
   } else if (p[0] == '/' && p[1] == '/' && p[2] != '/' && p[2] != '\0') {
@@ -24782,7 +26234,7 @@ static int nbz_sanitize_arc_path(const char *raw_path, char *clean_out, size_t c
     if (*p == '/') p++;
     else p += 2;
   }
-  /* Collapse duplicate '//' and mid-path '/./' while strictly rejecting any '..' component */
+  /* collapse duplicate '//' and mid-path '/./' while strictly rejecting any '..' component */
   size_t out_pos = 0U;
   const char *seg = p;
   while (*seg) {
@@ -24849,7 +26301,7 @@ static size_t nbz_format_pax_kv(char *dst, size_t cap, const char *key, const ch
   return (n > 0 && (size_t)n < cap) ? (size_t)n : 0U;
 }
 
-/* Format PAX (if needed) + USTAR 512-byte header blocks into a bounded stack buffer (<= 3072 B) */
+/* format pax (if needed) + ustar 512-byte header blocks into a bounded stack buffer (<= 3072 b) */
 static size_t nbz_build_tar_member_headers(const nbz_tar_entry_meta_t *m, int no_meta,
                                            uint8_t out_hdrs[3072]) {
   size_t off = 0U;
@@ -24907,7 +26359,7 @@ static size_t nbz_build_tar_member_headers(const nbz_tar_entry_meta_t *m, int no
   nbz_write_octal((char *)(hdr + 108U), 8U, no_meta ? 0U : m->uid);
   nbz_write_octal((char *)(hdr + 116U), 8U, no_meta ? 0U : m->gid);
   nbz_write_octal((char *)(hdr + 124U), 12U, has_data ? (m->size & 077777777777ULL) : 0ULL);
-  /* Preserve mtime inside inner capsule files even if outer --no-metadata is passed so gzip/zip/7z mtimes match! */
+  /* preserve mtime inside inner capsule files even if outer --no-metadata is passed so gzip/zip/7z mtimes match! */
   nbz_write_octal((char *)(hdr + 136U), 12U, (no_meta && !keep_inner_mt) ? 0ULL : (uint64_t)m->mtime);
   hdr[156U] = (uint8_t)m->typeflag;
   if (is_link) {
@@ -25208,7 +26660,7 @@ static void nbz_apply_entry_times_and_mode(const char *dst_path, uint32_t mode, 
 }
 
 /* ============================================================================
- * 9. Push-Style Parallel Multi-Block Streaming NBZ3 Encoder & Decoder
+ * 9. push-style parallel multi-block streaming nbz3 encoder & decoder
  * ============================================================================ */
 
 typedef struct {
@@ -25222,15 +26674,15 @@ typedef struct {
 
 typedef struct {
   uint32_t       block_idx;
-  uint8_t       *raw_slice;      /* Raw slice <= block_size */
+  uint8_t       *raw_slice;      /* raw slice <= block_size */
   size_t         raw_slice_len;
-  uint32_t      *raw_bounds;     /* File boundaries inside raw_slice */
+  uint32_t      *raw_bounds;     /* file boundaries inside raw_slice */
   size_t         raw_bounds_cnt;
-  uint32_t      *pre_clens;      /* Parallel-scanned Gear CDC chunk lengths */
-  uint8_t       *pre_digs;       /* Parallel-computed 1024b SHAKE-256 digests */
+  uint32_t      *pre_clens;      /* parallel-scanned gear cdc chunk lengths */
+  uint8_t       *pre_digs;       /* parallel-computed 1024b shake-256 digests */
   uint32_t       pre_ncut;
-  uint32_t       pre_ndigs;      /* Number of chunks >= CDC_V2_MIN_LOOKUP */
-  uint8_t       *canon_buf;      /* Non-NULL if CDC dedup shrank this slice */
+  uint32_t       pre_ndigs;      /* number of chunks >= cdc_v2_min_lookup */
+  uint8_t       *canon_buf;      /* non-null if cdc dedup shrank this slice */
   size_t         canon_len;
   uint8_t       *cdc_rcp_pkt;
   size_t         cdc_rcp_len;
@@ -25356,7 +26808,7 @@ static void nbz_comp_batch_worker_run(nbz_comp_batch_pool_t *pool, int can_donat
       &g_global_fast_req, &blk->rounds, &blk->top_codec, &blk->comp_len);
     blk->ok = (blk->comp_buf != NULL) ? 1 : 0;
 
-    /* Immediately release uncompressed input slice inside the worker as soon as block finishes! */
+    /* immediately release uncompressed input slice inside the worker as soon as block finishes! */
     free(blk->raw_slice); blk->raw_slice = NULL;
     free(blk->canon_buf); blk->canon_buf = NULL;
     int cur_rem = nbz_atomic_load_int(&pool->remaining_blks);
@@ -25367,8 +26819,8 @@ static void nbz_comp_batch_worker_run(nbz_comp_batch_pool_t *pool, int can_donat
       pool->on_blk_done(pool->cb_ctx, orig_raw_len);
     }
   }
-  /* If this worker had an active block slot and other workers are still encoding straggler blocks,
-   * donate this thread's freed CPU core to `g_spare_core_tokens` for intra-block BWT/CM/sub-block teaming! */
+  /* if this worker had an active block slot and other workers are still encoding straggler blocks,
+   * donate this thread's freed cpu core to `g_spare_core_tokens` for intra-block bwt/cm/sub-block teaming! */
   if (can_donate_spare && pool->donate_spare && did_work &&
       nbz_atomic_load_int(&pool->remaining_blks) > 0) {
     nbz_release_spare_cores(1U);
@@ -25568,7 +27020,7 @@ static uint8_t *nbz_serialize_nbzi(const nbz_tar_entry_meta_t *entries, uint32_t
   size_t p6_len = (sop > 0U) ? nbz_pack_path6_stream(strs, sop, p6) : 0U;
   free(strs);
 
-  /* Tag 0x00 + sub-version 0x02 (V1 starts with seq_no >= 1, so raw[0] != 0x00) */
+  /* tag 0x00 + sub-version 0x02 (v1 starts with seq_no >= 1, so raw[0] != 0x00) */
   size_t raw_cap = 32U + mop + p6_len;
   uint8_t *raw = (uint8_t *)malloc(raw_cap);
   if (!raw) { free(meta); free(p6); return NULL; }
@@ -25610,7 +27062,7 @@ static int nbz_deserialize_nbzi_safe(const uint8_t *comp, size_t clen, size_t ra
 
   size_t ip = 0U;
   if (raw_len >= 2U && raw[0] == 0x00U && raw[1] == 0x02U) {
-    /* NBZI V2 split meta + 6-bit front-coded path stream */
+    /* nbzi v2 split meta + 6-bit front-coded path stream */
     ip = 2U;
     uint64_t mlen64 = 0ULL, slen64 = 0ULL, p6len64 = 0ULL;
     if (!get_uvarint(raw, raw_len, &ip, &mlen64) ||
@@ -25771,7 +27223,7 @@ static inline uint32_t nbz_dec_lru_slot_count(size_t block_size) {
   return (uint32_t)s;
 }
 
-/* Content-Addressed Whole-File & Archive-Capsule Deduplication Table (O(1) open addressing) */
+/* content-addressed whole-file & archive-capsule deduplication table (o(1) open addressing) */
 typedef struct {
   uint64_t size;
   uint8_t  sha256[32];
@@ -25886,7 +27338,7 @@ static uint8_t *nbz_serialize_nbzc(const nbz_arc_cat_entry_t *list, uint32_t cnt
   uint8_t *raw = (uint8_t *)malloc(cap);
   if (!raw) return NULL;
   size_t pos = 0U;
-  raw[pos++] = 1U; /* NBZC schema v1 */
+  raw[pos++] = 1U; /* nbzc schema v1 */
   for (uint32_t i = 0U; i < cnt; ++i) {
     const nbz_arc_cat_entry_t *e = &list[i];
     size_t plen = strlen(e->arc_path);
@@ -26010,7 +27462,7 @@ typedef struct {
   int                inflight_active;
   nbz_comp_batch_pool_t inflight_pool;
   int                failed;
-  /* Persistent multi-batch worker pool (0 per-batch pthread_create/join; prevents WSL2 libd3d12core TLS leaks!) */
+  /* persistent multi-batch worker pool (0 per-batch pthread_create/join; prevents wsl2 libd3d12core tls leaks!) */
   pthread_t         *p_workers;
   uint32_t           n_p_workers;
   int                p_sync_inited;
@@ -26093,7 +27545,7 @@ static void nbz_enc_run_pool_phase(nbz_stream_encoder_t *enc, void *(*fn)(void *
   pthread_cond_broadcast(&enc->w_cv_go);
   pthread_mutex_unlock(&enc->w_mtx);
 
-  /* Main thread executes as worker #0 alongside the persistent worker pool */
+  /* main thread executes as worker #0 alongside the persistent worker pool */
   (void)fn(arg);
 
   pthread_mutex_lock(&enc->w_mtx);
@@ -26173,17 +27625,17 @@ static int nbz_enc_init_ex(nbz_stream_encoder_t *enc, FILE *out_fp,
   if (!nbz_cdc_index_init(&enc->cdc_idx)) return 0;
   size_t cdc_idx_bytes = enc->cdc_idx.cap * sizeof(nbz_cdc_entry_t) + (20U << 20U);
 
-  /* Eagerly initialize GPU pool once on main thread before any worker threads or TTY progress lines start */
+  /* eagerly initialize gpu pool once on main thread before any worker threads or tty progress lines start */
   int gpu_on = nbz_gpu_is_enabled_for_op();
 
   enc->batch_workers = nbz_compute_batch_workers(block_size, requested_threads, 0, cdc_idx_bytes);
-  /* Queue 2x blocks per batch so dynamic work-stealing eliminates the 50% straggler idle tail! */
+  /* queue 2x blocks per batch so dynamic work-stealing eliminates the 50% straggler idle tail! */
   enc->batch_cap     = (block_size <= (4U << 20U)) ? (enc->batch_workers * 2U) : enc->batch_workers;
   if (enc->batch_cap > 32U && enc->batch_workers <= 16U) enc->batch_cap = 32U;
   if (gpu_on && block_size <= (8U << 20U)) {
     uint32_t min_gpu_batch = (nbz_gpu_has_hardware_dev() && block_size <= (4U << 20U)) ? 8U : 4U;
     if (enc->batch_cap < min_gpu_batch) {
-      /* Stage deeper multi-block GPU batches so GPU SMs/CUs stay saturated across waves */
+      /* stage deeper multi-block gpu batches so gpu sms/cus stay saturated across waves */
       enc->batch_cap = min_gpu_batch;
     }
   }
@@ -26221,7 +27673,7 @@ static int nbz_enc_init_ex(nbz_stream_encoder_t *enc, FILE *out_fp,
     }
   }
 
-  /* Write streaming NBZ3 header immediately (UINT64_MAX/0xFFFFFFFFU until finalized) */
+  /* write streaming nbz3 header immediately (uint64_max/0xffffffffu until finalized) */
   uint8_t ghdr[32];
   nbz_write_nbz3_hdr_buf(ghdr, enc->hdr_flags, level, UINT64_MAX, (uint32_t)block_size, 0xFFFFFFFFU);
   if (!enc->measure_only && out_fp && !fwrite_full(ghdr, 32U, out_fp)) {
@@ -26255,7 +27707,7 @@ static int nbz_enc_init_ex(nbz_stream_encoder_t *enc, FILE *out_fp,
     enc->bytes_written += 16ULL + mlen;
   }
 
-  /* Persistent worker threads are lazily spawned on the first multi-worker phase via
+  /* persistent worker threads are lazily spawned on the first multi-worker phase via
    * `nbz_enc_ensure_persistent_pool`, avoiding thread creation overhead on 1-block trials! */
   if (!enc->measure_only && enc->batch_workers > 1U) {
     nbz_enc_ensure_persistent_pool(enc, enc->batch_workers - 1U);
@@ -26306,8 +27758,8 @@ static void nbz_enc_calc_live_disp(nbz_stream_encoder_t *enc, uint64_t *out_done
   if (enc->orig_input_total > 0ULL) {
     uint64_t raw_done = (enc->orig_input_done <= disp_tot) ? enc->orig_input_done : disp_tot;
     if (tot_in > 0ULL) {
-      /* Weight staged-but-uncompressed batch bytes at 25% and compressed blocks at 100% so progress
-       * advances smoothly both during file ingestion AND as parallel worker blocks finish! */
+      /* weight staged-but-uncompressed batch bytes at 25% and compressed blocks at 100% so progress
+       * advances smoothly both during file ingestion and as parallel worker blocks finish! */
       double enc_frac = (0.75 * (double)done_enc + 0.25 * (double)tot_in) / (double)tot_in;
       disp_done = (uint64_t)((double)raw_done * enc_frac);
     } else {
@@ -26474,7 +27926,7 @@ static int nbz_enc_commit_compressed_blocks(nbz_stream_encoder_t *enc, nbz_comp_
 
 static int nbz_enc_wait_inflight(nbz_stream_encoder_t *enc) {
   if (!enc || !enc->inflight_active) return (enc && enc->failed) ? 0 : 1;
-  /* Main thread helps steal any unstarted blocks without double-donating a spare-core token */
+  /* main thread helps steal any unstarted blocks without double-donating a spare-core token */
   nbz_comp_batch_worker_run(&enc->inflight_pool, 0);
   if (enc->p_sync_inited && enc->n_p_workers > 0U) {
     pthread_mutex_lock(&enc->w_mtx);
@@ -26500,8 +27952,8 @@ static size_t nbz_blk_lpt_weight(const nbz_comp_blk_t *b) {
   const uint8_t *p = b->canon_buf ? b->canon_buf : b->raw_slice;
   size_t len = b->canon_buf ? b->canon_len : b->raw_slice_len;
   if (!p || len < 2048U) return len;
-  /* Sample 4 evenly-spaced 512B windows in O(1): compressible blocks take 10x..50x more CPU than raw noise,
-   * so weighting them ahead of white-noise blocks ensures hot P-cores pop heavy blocks first! */
+  /* sample 4 evenly-spaced 512b windows in o(1): compressible blocks take 10x..50x more cpu than raw noise,
+   * so weighting them ahead of white-noise blocks ensures hot p-cores pop heavy blocks first! */
   uint32_t c_hits = 1U;
   for (size_t k = 0U; k < 4U; ++k) {
     size_t off = (k * (len - 512U)) / 3U;
@@ -26534,7 +27986,7 @@ static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
 
   uint32_t nw = (enc->batch_workers < enc->batch_count) ? enc->batch_workers : enc->batch_count;
 
-  /* 1. Multi-Core Parallel Gear CDC Boundary Scan (+ Parallel 1024b SHAKE-256 when CPU path is active!) */
+  /* 1. multi-core parallel gear cdc boundary scan (+ parallel 1024b shake-256 when cpu path is active!) */
   int want_gpu_shake = (nbz_gpu_is_enabled_for_op() &&
                         (nbz_gpu_has_hardware_dev() || enc->batch_count <= 2U)) ? 1 : 0;
   {
@@ -26546,7 +27998,7 @@ static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
     }
   }
 
-  /* 2. Coalesced Multi-Block, Length-Sorted & 2-Slot Double-Buffered GPU SHAKE-256 Mega-Batch! */
+  /* 2. coalesced multi-block, length-sorted & 2-slot double-buffered gpu shake-256 mega-batch! */
   uint8_t *mega_digs = NULL;
   uint32_t *blk_dig_base = NULL;
   if (nbz_gpu_is_enabled_for_op()) {
@@ -26605,7 +28057,7 @@ static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
     }
   }
 
-  /* If GPU Op 2 did not produce mega_digs (e.g. < 1024 chunks), compute SHAKE-256 across all persistent CPU threads! */
+  /* if gpu op 2 did not produce mega_digs (e.g. < 1024 chunks), compute shake-256 across all persistent cpu threads! */
   if (want_gpu_shake && !mega_digs) {
     nbz_cdc_scan_pool_t dpool = { enc->batch, enc->batch_count, 0U, 1 };
     if (nw <= 1U || enc->batch_count <= 1U) {
@@ -26615,7 +28067,7 @@ static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
     }
   }
 
-  /* 3. Apply Exact Deterministic Whole-Archive V2 CDC Deduplication per Block */
+  /* 3. apply exact deterministic whole-archive v2 cdc deduplication per block */
   {
     size_t dbytes = (size_t)g_opt_digest_bytes;
     for (uint32_t i = 0U; i < enc->batch_count; ++i) {
@@ -26648,8 +28100,8 @@ static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
     free(blk_dig_base);
   }
 
-  /* Batch Op 3 SHA-256 ONLY when many small slices (>= 32 slices <= 64 KiB) saturate GPU waves;
-   * for multi-MiB blocks, persistent CPU workers hash their own block in parallel (< 1 ms, 0 main-thread stall!). */
+  /* batch op 3 sha-256 only when many small slices (>= 32 slices <= 64 kib) saturate gpu waves;
+   * for multi-mib blocks, persistent cpu workers hash their own block in parallel (< 1 ms, 0 main-thread stall!). */
   if (enc->batch_count >= 32U && enc->block_size <= 65536U && nbz_gpu_is_enabled_for_op()) {
     const uint8_t *ptrs[64];
     size_t         lens[64];
@@ -26672,10 +28124,10 @@ static int nbz_enc_flush_batch(nbz_stream_encoder_t *enc) {
   enc->pending_cdc_cached_blks = 0U;
   nbz_sort_batch_lpt(enc->batch, enc->batch_count, enc->inflight_order);
 
-  /* Asynchronous double-buffered background compression on real multi-batch runs:
-   * wakes persistent background workers + GPU on `inflight_batch` and immediately returns
-   * so the main thread overlaps disk I/O, ISO slice copying, TAR decomposition, and staging!
-   * (When `finishing` or < full batch_cap, run synchronously so the hot main P-core grabs `ord[0]`!) */
+  /* asynchronous double-buffered background compression on real multi-batch runs:
+   * wakes persistent background workers + gpu on `inflight_batch` and immediately returns
+   * so the main thread overlaps disk i/o, iso slice copying, tar decomposition, and staging!
+   * (when `finishing` or < full batch_cap, run synchronously so the hot main p-core grabs `ord[0]`!) */
   if (!enc->measure_only && enc->batch_workers > 1U && enc->inflight_batch &&
       enc->n_p_workers > 0U && enc->batch_count >= enc->batch_cap) {
     nbz_comp_blk_t *tmp_b = enc->batch;
@@ -26805,19 +28257,19 @@ static int nbz_enc_write(nbz_stream_encoder_t *enc, const void *data, size_t len
 
     if (enc->cur_slice_len == enc->block_size) {
       int at_exact_eof = (enc->expected_total > 0ULL && enc->total_in_bytes == enc->expected_total && off == len) ? 1 : 0;
-      /* Cut slice at the last natural Gear/TAR CDC boundary in the tail window so chunks never tear across blocks
-       * (scans only the final 128 KiB tail window instead of redundantly scanning all 4 MiB single-threaded!). */
+      /* cut slice at the last natural gear/tar cdc boundary in the tail window so chunks never tear across blocks
+       * (scans only the final 128 kib tail window instead of redundantly scanning all 4 mib single-threaded!). */
       size_t cut = 0U;
       if (!at_exact_eof && enc->cur_slice_len > (size_t)CDC_V2_MAX_CHUNK + 64U) {
         size_t win_lo = enc->cur_slice_len - (size_t)CDC_V2_MAX_CHUNK;
         if (win_lo < enc->block_size / 2U) win_lo = enc->block_size / 2U;
         size_t win_hi = enc->cur_slice_len - (size_t)CDC_V2_MIN_LOOKUP;
-        /* 1. Prefer any explicit TAR member boundary in the tail window */
+        /* 1. prefer any explicit tar member boundary in the tail window */
         for (size_t bi = 0U; bi < enc->cur_bounds_cnt; ++bi) {
           size_t bp = (size_t)enc->cur_bounds[bi];
           if (bp >= win_lo && bp <= win_hi) cut = bp;
         }
-        /* 2. Local 64-byte shift-invariant rolling Gear cut (phase-independent across multi-block files!) */
+        /* 2. local 64-byte shift-invariant rolling gear cut (phase-independent across multi-block files!) */
         if (cut == 0U && win_lo >= 64U && win_lo < win_hi) {
           pthread_once(&g_cdc_gear_once, nbz_init_cdc_gear_once);
           uint64_t fp = 0ULL;
@@ -26965,7 +28417,7 @@ static int nbz_enc_finish(nbz_stream_encoder_t *enc,
   if (!enc->measure_only && !fwrite_full(endf, 24U, enc->out_fp)) { nbz_enc_abort(enc); return 0; }
   enc->bytes_written += 24ULL;
 
-  /* Patch exact finalized orig_total_bytes & num_blocks into 32-byte NBZ3 header on seekable files */
+  /* patch exact finalized orig_total_bytes & num_blocks into 32-byte nbz3 header on seekable files */
   if (!enc->measure_only && enc->is_seekable) {
     if (fseeko(enc->out_fp, enc->hdr_file_pos, SEEK_SET) == 0) {
       uint8_t ghdr[32];
@@ -27000,7 +28452,7 @@ static int nbz_enc_finish(nbz_stream_encoder_t *enc,
   return 1;
 }
 
-/* ---------------- Parallel Bounded-Memory Streaming NBZ3 Decoder ---------------- */
+/* ---------------- parallel bounded-memory streaming nbz3 decoder ---------------- */
 
 typedef struct {
   uint32_t  block_idx;
@@ -27070,7 +28522,7 @@ typedef struct {
   uint32_t              tar_index_cnt;
   nbz_arc_cat_entry_t  *deferred_cat;
   uint32_t              deferred_cat_cnt;
-  nbz_dec_blk_t        *blk_meta_list; /* Populated only when decode_payload == 0 (-l -v) */
+  nbz_dec_blk_t        *blk_meta_list; /* populated only when decode_payload == 0 (-l -v) */
 } nbz_archive_info_t;
 
 static void nbz_free_archive_info(nbz_archive_info_t *info) {
@@ -27139,7 +28591,7 @@ static void nbz_dec_cdc_record_blk_off(nbz_dec_cdc_ctx_t *ctx, uint32_t bidx, of
   if (bidx + 1U > ctx->num_offs) ctx->num_offs = bidx + 1U;
 }
 
-/* Transfers ownership of `canon_buf` into the bounded LRU cache */
+/* transfers ownership of `canon_buf` into the bounded lru cache */
 static const uint8_t *nbz_dec_cdc_put_lru(nbz_dec_cdc_ctx_t *ctx, uint32_t bidx,
                                           uint8_t *canon_buf, uint32_t canon_len) {
   if (!ctx || !canon_buf) { free(canon_buf); return NULL; }
@@ -27478,7 +28930,7 @@ static int nbz_stream_decode_nbz3_ex(FILE *in_fp, const char *in_label,
 
   size_t cdc_cap = 0U;
   if (decode_payload && archive_has_cdc) {
-    /* Legacy V1 32 MiB ring + V2 bounded LRU & random-access seekable block cache */
+    /* legacy v1 32 mib ring + v2 bounded lru & random-access seekable block cache */
     cdc_cap = 32U * 1024U * 1024U;
     if (!nbz_cdc_ring_init(&cdc_ring, cdc_cap, 0)) return 0;
     nbz_dec_cdc_init(&v2_ctx, in_fp, in_is_seekable,
@@ -27793,9 +29245,9 @@ static int nbz_stream_decode_nbz3(FILE *in_fp, const char *in_label,
 }
 
 /* ============================================================================
- * 9B. Archive Extraction, Exhaustive Command & RAM-Emulation Finder, and
- *     Temp-Dir Recompressor (.zip, .7z, .xz, .gz, .bz2, .zst, .lzma, .lz4,
- *     .lz, .lzo, .br, .Z, .cpio, .deb/.ar, .rpm, .squashfs, .iso, .tar.*)
+ * 9b. archive extraction, exhaustive command & ram-emulation finder, and
+ *     temp-dir recompressor (.zip, .7z, .xz, .gz, .bz2, .zst, .lzma, .lz4,
+ *     .lz, .lzo, .br, .z, .cpio, .deb/.ar, .rpm, .squashfs, .iso, .tar.*)
  * ============================================================================ */
 
 typedef enum {
@@ -27807,27 +29259,27 @@ typedef enum {
   NBZ_ARC_LZMA     = 5,
   NBZ_ARC_LZ4      = 6,
   NBZ_ARC_ZIP      = 7,
-  NBZ_ARC_LZW      = 8,  /* Unix compress .Z / .tar.Z */
+  NBZ_ARC_LZW      = 8,  /* unix compress .z / .tar.z */
   NBZ_ARC_LZIP     = 9,  /* .lz / .tar.lz (lzip / plzip) */
   NBZ_ARC_LZOP     = 10, /* .lzo / .tzo (lzop) */
   NBZ_ARC_BROTLI   = 11, /* .br / .tar.br (brotli) */
   NBZ_ARC_7Z       = 12, /* .7z (7zz) */
-  NBZ_ARC_CPIO     = 13, /* .cpio / .af (SVR4 newc/crc, odc & binary) */
-  NBZ_ARC_DEB_AR   = 14, /* .deb / .udeb / .ipk / .a (Unix !<arch>) */
-  NBZ_ARC_RPM      = 15, /* .rpm (RedHat/Fedora RPM v3/v4) */
+  NBZ_ARC_CPIO     = 13, /* .cpio / .af (svr4 newc/crc, odc & binary) */
+  NBZ_ARC_DEB_AR   = 14, /* .deb / .udeb / .ipk / .a (unix !<arch>) */
+  NBZ_ARC_RPM      = 15, /* .rpm (redhat/fedora rpm v3/v4) */
   NBZ_ARC_SQUASHFS = 16, /* .squashfs / .sfs / .snap (mksquashfs/unsquashfs) */
-  NBZ_ARC_ISO      = 17, /* .iso / .udf (ISO9660 / Joliet / RockRidge / UDF) */
-  NBZ_ARC_TAR      = 18, /* .tar / .ustar / .pax / .gnutar (Pure-C decomposer) */
-  NBZ_ARC_RAR      = 19, /* .rar / .cbr (Pure-C RAR4/RAR5 NRR1 + unrar/bsdtar/rar) */
-  NBZ_ARC_CAB      = 20, /* .cab / .msu (Pure-C NCB1 Stored/MSZIP + cabextract/lcab) */
-  NBZ_ARC_XAR      = 21, /* .xar / .pkg (Pure-C NXR1 XML-TOC heap splicer + bsdtar) */
-  NBZ_ARC_WARC     = 22, /* .warc (Pure-C NWC1 ISO 28500 record splicer + bsdtar) */
-  NBZ_ARC_ZLIB     = 23, /* .zlib / .zz (Pure-C NZL1 RFC 1950 stream) */
-  NBZ_ARC_LRZIP    = 24, /* .lrz (lrzip Long Range ZIP) */
+  NBZ_ARC_ISO      = 17, /* .iso / .udf (iso9660 / joliet / rockridge / udf) */
+  NBZ_ARC_TAR      = 18, /* .tar / .ustar / .pax / .gnutar (pure-c decomposer) */
+  NBZ_ARC_RAR      = 19, /* .rar / .cbr (pure-c rar4/rar5 nrr1 + unrar/bsdtar/rar) */
+  NBZ_ARC_CAB      = 20, /* .cab / .msu (pure-c ncb1 stored/mszip + cabextract/lcab) */
+  NBZ_ARC_XAR      = 21, /* .xar / .pkg (pure-c nxr1 xml-toc heap splicer + bsdtar) */
+  NBZ_ARC_WARC     = 22, /* .warc (pure-c nwc1 iso 28500 record splicer + bsdtar) */
+  NBZ_ARC_ZLIB     = 23, /* .zlib / .zz (pure-c nzl1 rfc 1950 stream) */
+  NBZ_ARC_LRZIP    = 24, /* .lrz (lrzip long range zip) */
   NBZ_ARC_RZIP     = 25, /* .rz (rzip) */
   NBZ_ARC_ZPAQ     = 26, /* .zpaq (zpaq journaling deduplicating archive) */
-  NBZ_ARC_ARJ      = 27, /* .arj (Pure-C NAJ1 stored splicer + arj) */
-  NBZ_ARC_LHA      = 28, /* .lzh / .lha (Pure-C NLH1 stored splicer + lhasa) */
+  NBZ_ARC_ARJ      = 27, /* .arj (pure-c naj1 stored splicer + arj) */
+  NBZ_ARC_LHA      = 28, /* .lzh / .lha (pure-c nlh1 stored splicer + lhasa) */
   NBZ_ARC_WIM      = 29, /* .wim / .esd / .swm (wimlib-imagex) */
   NBZ_ARC_EROFS    = 30  /* .erofs (mkfs.erofs / fsck.erofs) */
 } nbz_arc_fmt_t;
@@ -27847,7 +29299,7 @@ typedef struct {
   uint8_t   orig_sha256[32];
   uint32_t  num_inner_entries;
 
-  /* Discovered RAM & Environment Emulation Parameters */
+  /* discovered ram & environment emulation parameters */
   uint64_t  emu_ram_bytes;
   uint64_t  memlimit_bytes;
   uint32_t  emu_cpus;
@@ -27858,18 +29310,18 @@ typedef struct {
   int64_t   input_mtime;
   char      work_rel_name[256];
 
-  /* Discovered Recompression Command & Env Vars */
+  /* discovered recompression command & env vars */
   uint16_t  argc;
   char     *argv[32];
   uint16_t  envc;
   char     *envp[16];
 
-  /* Optional compressed TAR skeleton or ZIP metadata */
+  /* optional compressed tar skeleton or zip metadata */
   uint8_t  *aux_buf;
   size_t    aux_len;
   size_t    aux_raw_len;
 
-  /* Optional compressed residual delta patch */
+  /* optional compressed residual delta patch */
   uint8_t  *patch_buf;
   size_t    patch_len;
   size_t    patch_raw_len;
@@ -27889,7 +29341,7 @@ typedef struct {
   uint32_t mtime_nsec;
   uint8_t  is_src_slice;
   uint8_t  is_iso_sha_tail;
-  char     typeflag; /* 'F', 'D', or 'S' */
+  char     typeflag; /* 'f', 'd', or 's' */
 } nbz_inner_item_t;
 
 typedef struct {
@@ -28094,7 +29546,7 @@ static int nbz_make_temp_recomp_dir(char out_dir[PATH_MAX], uint64_t min_free_by
   return 0;
 }
 
-/* Cached local tools/bin + PATH binary lookup (async-signal-safe execve target resolution) */
+/* cached local tools/bin + path binary lookup (async-signal-safe execve target resolution) */
 static pthread_mutex_t g_prog_cache_mtx = PTHREAD_MUTEX_INITIALIZER;
 typedef struct {
   char name[32];
@@ -28244,7 +29696,7 @@ static int nbz_resolve_prog(const char *prog, char out_path[PATH_MAX]) {
   const char *const exts[] = { "", NULL };
 #endif
 
-  /* 1. Prefer locally compiled native binaries in <exe_dir>/tools/bin! */
+  /* 1. prefer locally compiled native binaries in <exe_dir>/tools/bin! */
   char tbin[PATH_MAX];
   nbz_resolve_tools_bin_dir(tbin);
   if (tbin[0] != '\0') {
@@ -28255,7 +29707,7 @@ static int nbz_resolve_prog(const char *prog, char out_path[PATH_MAX]) {
     }
   }
 
-  /* 2. Fall back to standard PATH */
+  /* 2. fall back to standard path */
   const char *path_env = getenv("PATH");
 #if !defined(_WIN32)
   if (!path_env || !*path_env) path_env = "/usr/local/bin:/usr/bin:/bin";
@@ -28293,7 +29745,7 @@ static int nbz_resolve_prog(const char *prog, char out_path[PATH_MAX]) {
   return found;
 }
 
-/* ---------------- Runtime LD_PRELOAD RAM & CPU Topology Emulator ---------------- */
+/* ---------------- runtime ld_preload ram & cpu topology emulator ---------------- */
 
 static char           g_ram_emu_so_path[PATH_MAX + 64] = "";
 static int            g_ram_emu_so_ready               = 0;
@@ -28483,13 +29935,13 @@ static const char *nbz_get_ram_emu_so(void) {
   return g_ram_emu_so_ready ? g_ram_emu_so_path : NULL;
 }
 
-/* ---------------- Async-Signal-Safe Process Execution & Early-Abort Pipe Probe ---------------- */
+/* ---------------- async-signal-safe process execution & early-abort pipe probe ---------------- */
 
 typedef struct {
   char     bin_prog[64];
   char     args[30][260];
   uint16_t argc;
-  uint8_t  in_mode;        /* NBZ_INMODE_FILE_ARG, NBZ_INMODE_STDIN, NBZ_INMODE_OUTFILE */
+  uint8_t  in_mode;        /* nbz_inmode_file_arg, nbz_inmode_stdin, nbz_inmode_outfile */
   uint64_t emu_ram_bytes;
   uint64_t memlimit_bytes;
   uint32_t emu_cpus;
@@ -28878,14 +30330,14 @@ static int nbz_exec_cmd_to_file(const char *work_dir, char *const argv[], char *
 }
 
 /*
- * Streaming Pipe Candidate Probe with Instant Early-Abort on First Byte Mismatch!
- * Compares candidate compressor stdout via pread(orig_fd) in 32 KiB chunks; kills
+ * streaming pipe candidate probe with instant early-abort on first byte mismatch!
+ * compares candidate compressor stdout via pread(orig_fd) in 32 kib chunks; kills
  * non-matching candidates in ~1 ms without touching disk or waiting for slow -9e!
  */
 static int nbz_probe_cand_exact(const nbz_cand_spec_t *cand, const char *work_dir,
                                 const char *work_rel_name, int orig_fd, uint64_t orig_size,
                                 const uint8_t orig_sha256[32],
-                                const char *save_full_path /* non-NULL only on Candidate #0 */,
+                                const char *save_full_path /* non-null only on candidate #0 */,
                                 const volatile int *winner_idx_ptr, int my_idx) {
   char bin_path[PATH_MAX];
   if (!nbz_resolve_prog(cand->bin_prog, bin_path)) return 0;
@@ -29002,7 +30454,7 @@ static int nbz_probe_cand_exact(const nbz_cand_spec_t *cand, const char *work_di
   close(pfd[1]);
 
   FILE *save_fp = save_full_path ? fopen(save_full_path, "wb") : NULL;
-  uint8_t pbuf[8192], obuf[8192];
+  uint8_t pbuf[4096], obuf[4096];
   uint64_t cur_off = 0ULL;
   int matched = 1;
   int killed  = 0;
@@ -29148,7 +30600,7 @@ static int nbz_run_cand_pool_search(const nbz_cand_spec_t *items, size_t count, 
   return pool.winner_idx;
 }
 
-/* ---------------- Compact Exact LZ Byte-Delta Coder (Safety Net) ---------------- */
+/* ---------------- compact exact lz byte-delta coder (safety net) ---------------- */
 
 static uint8_t *nbz_delta_encode(const uint8_t *ref, size_t ref_len,
                                  const uint8_t *tgt, size_t tgt_len,
@@ -29197,12 +30649,12 @@ static uint8_t *nbz_delta_encode(const uint8_t *ref, size_t ref_len,
       size_t lit = tp - anchor;
       if (op + lit + 32U > cap) { free(ht8); free(ht4); free(out); return NULL; }
       if (lit > 0U) {
-        out[op++] = 0U; /* ADD */
+        out[op++] = 0U; /* add */
         op += put_uvarint(out + op, (uint64_t)lit);
         memcpy(out + op, tgt + anchor, lit);
         op += lit;
       }
-      out[op++] = 1U; /* COPY */
+      out[op++] = 1U; /* copy */
       op += put_uvarint(out + op, (uint64_t)best_p);
       op += put_uvarint(out + op, (uint64_t)best_l);
       tp += best_l;
@@ -29252,9 +30704,10 @@ static int nbz_delta_apply_safe(const uint8_t *ref, size_t ref_len,
   return (op == expected_tgt_len) ? 1 : 0;
 }
 
-/* ---------------- Inner TAR Stream Decomposer & Exact Skeleton Rebuilder ---------------- */
+/* ---------------- inner tar stream decomposer & exact skeleton rebuilder ---------------- */
 
 static int nbz_verify_any_tar_hdr(const uint8_t hdr[512]) {
+  if (!hdr) return 0;
   if (hdr[0] == '\0' && memcmp(hdr + 257U, "ustar", 5U) != 0) return 0;
   return nbz_tar_hdr_chksum_ok(hdr);
 }
@@ -29272,8 +30725,8 @@ static int nbz_push_inner_item(nbz_prepared_capsule_t *cap, const nbz_inner_item
 }
 
 /*
- * Checks if `tar_path` is a valid TAR archive containing >= 1 regular file.
- * Extracts regular files to `<files_dir>/f_<idx>_<basename>` (preserving extension for nested detection!)
+ * checks if `tar_path` is a valid tar archive containing >= 1 regular file.
+ * extracts regular files to `<files_dir>/f_<idx>_<basename>` (preserving extension for nested detection!)
  * and returns a raw skeleton buffer (`*skel_out`, `*skel_len_out`) that reconstructs `tar_path` byte-for-byte.
  */
 static int nbz_quick_slice_may_be_archive(const char *rel_path, const uint8_t *hdr, size_t got, uint64_t full_sz);
@@ -29294,17 +30747,17 @@ static int nbz_decompose_tar_file(const char *tar_path, const char *files_dir,
   if (fd < 0) return 0;
   uint8_t *tbuf = (uint8_t *)mmap(NULL, tsize, PROT_READ, MAP_PRIVATE, fd, 0);
   close(fd);
-  if (tbuf == MAP_FAILED) return 0;
+  if (tbuf == MAP_FAILED || !tbuf) return 0;
 
   if (!nbz_verify_any_tar_hdr(tbuf)) {
     (void)munmap(tbuf, tsize);
     return 0;
   }
 
-  /* Fast zero-copy RAM scan:
-   * - If > 32 plain files and ZERO nested sub-archives, keep contiguous .tar intact (`return 0`).
-   * - If > 256 plain files WITH >= 1 nested sub-archive (e.g. 0ad.orig.tar wrapping mozjs.tar.xz),
-   *   use `sparse_spans = 1` to carve out ONLY the sub-archives while bundling non-archive spans into
+  /* fast zero-copy ram scan:
+   * - if > 32 plain files and zero nested sub-archives, keep contiguous .tar intact (`return 0`).
+   * - if > 256 plain files with >= 1 nested sub-archive (e.g. 0ad.orig.tar wrapping mozjs.tar.xz),
+   *   use `sparse_spans = 1` to carve out only the sub-archives while bundling non-archive spans into
    *   <= 32 contiguous span files instead of creating thousands of tiny files on disk! */
   int sparse_spans = 0;
   {
@@ -29383,7 +30836,7 @@ static int nbz_decompose_tar_file(const char *tar_path, const char *files_dir,
       size_t pk = (sz < 64ULL) ? (size_t)sz : 64U;
       int is_sub_a = (sz >= 10ULL && nbz_quick_slice_may_be_archive(snm, tbuf + pos + 512U, pk, sz)) ? 1 : 0;
       if (!is_sub_a) {
-        /* Flush accumulated plain-TAR bytes into one 64 MiB contiguous span file so skel stays tiny! */
+        /* flush accumulated plain-tar bytes into one 64 mib contiguous span file so skel stays tiny! */
         if (pos - meta_anchor >= (64U << 20U)) {
           size_t sp_len = pos - meta_anchor;
           nbz_inner_item_t sit;
@@ -29418,7 +30871,7 @@ static int nbz_decompose_tar_file(const char *tar_path, const char *files_dir,
         }
         extract_this = 0;
       } else if (pos > meta_anchor) {
-        /* Flush preceding plain-TAR members before carving out the embedded sub-archive! */
+        /* flush preceding plain-tar members before carving out the embedded sub-archive! */
         size_t sp_len = pos - meta_anchor;
         nbz_inner_item_t sit;
         memset(&sit, 0, sizeof(sit));
@@ -29460,7 +30913,7 @@ static int nbz_decompose_tar_file(const char *tar_path, const char *files_dir,
         if (!ns) { free(skel); (void)munmap(tbuf, tsize); return 0; }
         skel = ns;
       }
-      skel[sop++] = 0U; /* OP_RAW */
+      skel[sop++] = 0U; /* op_raw */
       sop += put_uvarint(skel + sop, (uint64_t)raw_span);
       memcpy(skel + sop, tbuf + meta_anchor, raw_span);
       sop += raw_span;
@@ -29500,9 +30953,9 @@ static int nbz_decompose_tar_file(const char *tar_path, const char *files_dir,
         free(skel); (void)munmap(tbuf, tsize); return 0;
       }
       fclose(ofp);
-      /* CRITICAL FIX: preserve owner R/W (0600U) on temp disk file so mode 0007/0200 entries
-       * (e.g. afio afiotsmall.tgz -> afiot/special/rtt) NEVER fail fopen(it.fs_path, "rb")!
-       * The exact original TAR mode remains recorded in `it.mode` and verbatim in `skel`! */
+      /* critical fix: preserve owner r/w (0600u) on temp disk file so mode 0007/0200 entries
+       * (e.g. afio afiotsmall.tgz -> afiot/special/rtt) never fail fopen(it.fs_path, "rb")!
+       * the exact original tar mode remains recorded in `it.mode` and verbatim in `skel`! */
       nbz_apply_entry_times_and_mode(it.fs_path, it.mode | 0600U, it.mtime, 0);
 
       uint32_t fidx = cap->item_cnt;
@@ -29516,7 +30969,7 @@ static int nbz_decompose_tar_file(const char *tar_path, const char *files_dir,
         if (!ns) { free(skel); (void)munmap(tbuf, tsize); return 0; }
         skel = ns;
       }
-      skel[sop++] = 1U; /* OP_FILE */
+      skel[sop++] = 1U; /* op_file */
       sop += put_uvarint(skel + sop, (uint64_t)rlen);
       memcpy(skel + sop, it.rel_path, rlen);
       sop += rlen;
@@ -29636,11 +31089,11 @@ static int nbz_rebuild_tar_from_skel(const uint8_t *skel, size_t skel_len,
 }
 
 /* ============================================================================
- * 9B. Pure-C Zero-SDK Archive & Deflate/Container Recompression Engine
- *     (Replaces all Python helpers; 100% C across Linux, Windows & macOS)
+ * 9b. pure-c zero-sdk archive & deflate/container recompression engine
+ *     (replaces all python helpers; 100% c across linux, windows & macos)
  * ============================================================================ */
 
-/* --- IEEE 802.3 CRC-32 & RFC 1950 Adler-32 --- */
+/* --- ieee 802.3 crc-32 & rfc 1950 adler-32 --- */
 static uint32_t g_nbz_crc32_tab[256];
 static nbz_once_t g_nbz_crc32_once = NBZ_ONCE_INIT;
 
@@ -29683,7 +31136,7 @@ static uint32_t nbz_adler32_buf(const uint8_t *buf, size_t len) {
   return (s2 << 16U) | s1;
 }
 
-/* --- Dynamic Zero-SDK Runtime Codec Loaders (zlib, bz2, lzma, zstd) --- */
+/* --- dynamic zero-sdk runtime codec loaders (zlib, bz2, lzma, zstd) --- */
 typedef struct {
   const uint8_t *next_in;
   unsigned int   avail_in;
@@ -29828,7 +31281,7 @@ static void nbz_init_dyn_codecs_once(void) {
   }
 }
 
-/* --- Self-Contained Pure-C RFC 1951 Inflate & Deflate Fallback --- */
+/* --- self-contained pure-c rfc 1951 inflate & deflate fallback --- */
 typedef struct {
   const uint8_t *src;
   size_t         len;
@@ -29971,6 +31424,7 @@ static uint8_t *nbz_pure_inflate_raw(const uint8_t *src, size_t src_len, size_t 
         nbz_inf_huff_t chuf;
         if (!nbz_inf_build_huff(&chuf, clens, 19U)) { free(out); return NULL; }
         uint8_t lens[320];
+        memset(lens, 0, sizeof(lens));
         uint32_t idx = 0U, tot = hlit + hdist;
         while (idx < tot) {
           int sym = nbz_inf_decode_sym(&bs, &chuf);
@@ -30046,7 +31500,7 @@ static uint8_t *nbz_pure_inflate_raw(const uint8_t *src, size_t src_len, size_t 
   return out;
 }
 
-/* Pure-C Stored RFC 1951 Deflate fallback */
+/* pure-c stored rfc 1951 deflate fallback */
 #define NBZ_DEFLATE_LVL_PURE_LZ77   253
 #define NBZ_DEFLATE_LVL_PURE_STORED 254
 
@@ -30077,7 +31531,7 @@ static inline uint32_t nbz_rev_bits_u32(uint32_t v, unsigned int n) {
   return r;
 }
 
-/* Deterministic 100% pure-C RFC 1951 LZ77 + Fixed-Huffman encoder (identical across all 21 platforms) */
+/* deterministic 100% pure-c rfc 1951 lz77 + fixed-huffman encoder (identical across all 21 platforms) */
 static uint8_t *nbz_pure_deflate_lz77_fixed(const uint8_t *raw, size_t raw_len, size_t *out_len) {
   static const uint16_t k_lbase[29] = {
     3,4,5,6,7,8,9,10, 11,13,15,17, 19,23,27,31, 35,43,51,59, 67,83,99,115, 131,163,195,227, 258
@@ -30105,7 +31559,7 @@ static uint8_t *nbz_pure_deflate_lz77_fixed(const uint8_t *raw, size_t raw_len, 
   }
   for (size_t i = 0U; i < 4096U; ++i) head[i] = -1;
 
-  uint64_t bitbuf = 0x3ULL; /* BFINAL=1 (bit0), BTYPE=01 (bits 1..2) */
+  uint64_t bitbuf = 0x3ULL; /* bfinal=1 (bit0), btype=01 (bits 1..2) */
   unsigned int bitcnt = 3U;
   size_t op = 0U, ip = 0U;
 
@@ -30193,7 +31647,7 @@ static uint8_t *nbz_pure_deflate_lz77_fixed(const uint8_t *raw, size_t raw_len, 
     }
   }
 
-  NBZ_PF_PUTSYM(256U); /* EOB */
+  NBZ_PF_PUTSYM(256U); /* eob */
   if (bitcnt > 0U) {
     if (op >= cap) {
       uint8_t *no_ = (uint8_t *)realloc(out, cap + 16U);
@@ -30238,9 +31692,9 @@ static uint8_t *nbz_c_inflate_raw_buf(const uint8_t *comp, size_t comp_len, size
         zs.next_out  = out + produced;
         zs.avail_out = (unsigned int)((cap - produced > 0x40000000U) ? 0x40000000U : (cap - produced));
         unsigned int before = zs.avail_out;
-        rc = g_dyn_codecs.inflate(&zs, 0 /* Z_NO_FLUSH */);
+        rc = g_dyn_codecs.inflate(&zs, 0 /* z_no_flush */);
         produced += (size_t)(before - zs.avail_out);
-        if (rc == 1 /* Z_STREAM_END */) {
+        if (rc == 1 /* z_stream_end */) {
           g_dyn_codecs.inflateEnd(&zs);
           *out_len = produced;
           return out;
@@ -30263,7 +31717,7 @@ static uint8_t *nbz_c_deflate_raw_buf(const uint8_t *raw, size_t raw_len,
   if (g_dyn_codecs.ready_z) {
     nbz_z_stream_t zs;
     memset(&zs, 0, sizeof(zs));
-    if (g_dyn_codecs.deflateInit2_(&zs, level, 8 /* Z_DEFLATED */, -wbits, mem_level, strategy,
+    if (g_dyn_codecs.deflateInit2_(&zs, level, 8 /* z_deflated */, -wbits, mem_level, strategy,
                                    g_dyn_codecs.zlibVersion(), (int)sizeof(zs)) == 0) {
       size_t cap = raw_len + (raw_len >> 3U) + 256U;
       uint8_t *out = (uint8_t *)malloc(cap);
@@ -30285,7 +31739,7 @@ static uint8_t *nbz_c_deflate_raw_buf(const uint8_t *raw, size_t raw_len,
           zs.next_out  = out + produced;
           zs.avail_out = (unsigned int)(cap - produced);
           unsigned int before = zs.avail_out;
-          if (g_dyn_codecs.deflate(&zs, 0 /* Z_NO_FLUSH */) < 0) { ok = 0; break; }
+          if (g_dyn_codecs.deflate(&zs, 0 /* z_no_flush */) < 0) { ok = 0; break; }
           produced += (size_t)(before - zs.avail_out);
         }
         if (!ok) break;
@@ -30300,9 +31754,9 @@ static uint8_t *nbz_c_deflate_raw_buf(const uint8_t *raw, size_t raw_len,
         zs.next_out  = out + produced;
         zs.avail_out = (unsigned int)(cap - produced);
         unsigned int before = zs.avail_out;
-        int rc = g_dyn_codecs.deflate(&zs, 4 /* Z_FINISH */);
+        int rc = g_dyn_codecs.deflate(&zs, 4 /* z_finish */);
         produced += (size_t)(before - zs.avail_out);
-        if (rc == 1 /* Z_STREAM_END */) break;
+        if (rc == 1 /* z_stream_end */) break;
         if (rc != 0) { ok = 0; break; }
       }
       g_dyn_codecs.deflateEnd(&zs);
@@ -30313,7 +31767,7 @@ static uint8_t *nbz_c_deflate_raw_buf(const uint8_t *raw, size_t raw_len,
   return nbz_pure_deflate_lz77_fixed(raw, raw_len, out_len);
 }
 
-/* Streaming early-abort exact Deflate parameter comparison (zero heap allocations per trial!) */
+/* streaming early-abort exact deflate parameter comparison (zero heap allocations per trial!) */
 static int nbz_c_deflate_eq(const uint8_t *raw, size_t raw_len,
                             const uint8_t *target, size_t target_len,
                             int level, int wbits, int mem_level, int strategy) {
@@ -30352,7 +31806,7 @@ static int nbz_c_deflate_eq(const uint8_t *raw, size_t raw_len,
   for (;;) {
     zs.next_out  = obuf;
     zs.avail_out = sizeof(obuf);
-    int rc = g_dyn_codecs.deflate(&zs, 4 /* Z_FINISH */);
+    int rc = g_dyn_codecs.deflate(&zs, 4 /* z_finish */);
     size_t got = sizeof(obuf) - zs.avail_out;
     if (got > 0U) {
       if (pos + got > target_len || memcmp(target + pos, obuf, got) != 0) {
@@ -30361,7 +31815,7 @@ static int nbz_c_deflate_eq(const uint8_t *raw, size_t raw_len,
       }
       pos += got;
     }
-    if (rc == 1 /* Z_STREAM_END */) break;
+    if (rc == 1 /* z_stream_end */) break;
     if (rc != 0) { g_dyn_codecs.deflateEnd(&zs); return 0; }
   }
   g_dyn_codecs.deflateEnd(&zs);
@@ -30372,8 +31826,8 @@ static void nbz_c_find_deflate_params(const uint8_t *raw, size_t raw_len,
                                       const uint8_t *target, size_t target_len,
                                       uint8_t *lvl_out, uint8_t *wb_out,
                                       uint8_t *ml_out, uint8_t *st_out, int *exact_out) {
-  /* O(1) header/length precheck before running pure-C encoders:
-   * - nbz_pure_deflate_lz77_fixed always emits BFINAL=1, BTYPE=01 ((byte0 & 7) == 3)
+  /* o(1) header/length precheck before running pure-c encoders:
+   * - nbz_pure_deflate_lz77_fixed always emits bfinal=1, btype=01 ((byte0 & 7) == 3)
    * - nbz_pure_deflate_stored always has exact length raw_len + n_blks * 5 */
   if (target_len > 0U && (target[0] & 0x07U) == 0x03U) {
     size_t pl = 0U;
@@ -30405,7 +31859,7 @@ static void nbz_c_find_deflate_params(const uint8_t *raw, size_t raw_len,
       return;
     }
   }
-  /* Skip 180+ exotic wbits=9..14 / mem_level=1..9 combinations on multi-MiB or nested ISO streams */
+  /* skip 180+ exotic wbits=9..14 / mem_level=1..9 combinations on multi-mib or nested iso streams */
   if (raw_len <= (2U << 20U) && g_nested_probe_depth == 0) {
     static const int k_mls[9] = { 8, 9, 7, 6, 5, 4, 3, 2, 1 };
     for (int si = 2; si <= 3; ++si) {
@@ -30439,12 +31893,12 @@ static void nbz_c_find_deflate_params(const uint8_t *raw, size_t raw_len,
       }
     }
   }
-  /* Use deterministic pure-C LZ77+Fixed-Huffman reference whenever exact==0 so ready_z=0
-   * (stock Windows / static musl) and ready_z=1 (Linux / macOS) hosts rebuild identical bytes! */
+  /* use deterministic pure-c lz77+fixed-huffman reference whenever exact==0 so ready_z=0
+   * (stock windows / static musl) and ready_z=1 (linux / macos) hosts rebuild identical bytes! */
   *lvl_out = (uint8_t)NBZ_DEFLATE_LVL_PURE_LZ77; *wb_out = 15U; *ml_out = 8U; *st_out = 0U; *exact_out = 0;
 }
 
-/* --- Pure-C Unix LZW (.Z, 1F 9D) Decoder & Encoder --- */
+/* --- pure-c unix lzw (.z, 1f 9d) decoder & encoder --- */
 static uint8_t *nbz_c_lzw_decompress(const uint8_t *src, size_t src_len, size_t *out_len) {
   *out_len = 0U;
   if (src_len < 3U || src[0] != 0x1FU || src[1] != 0x9DU) return NULL;
@@ -30511,7 +31965,7 @@ static uint8_t *nbz_c_lzw_decompress(const uint8_t *src, size_t src_len, size_t 
       clear_flg = 1;
       free_ent = 256U;
       uint32_t c2;
-      /* Next code after CLEAR starts fresh */
+      /* next code after clear starts fresh */
       oldcode = -1;
       (void)c2;
       continue;
@@ -30550,7 +32004,7 @@ static uint8_t *nbz_c_lzw_decompress(const uint8_t *src, size_t src_len, size_t 
   return out;
 }
 
-/* --- Dynamic Byte Buffer Builder --- */
+/* --- dynamic byte buffer builder --- */
 typedef struct {
   uint8_t *data;
   size_t   len;
@@ -30626,7 +32080,7 @@ static void nbz_c_clean_rel_path(const char *in_p, char *out, size_t cap) {
     while (*p && *p != '/' && *p != '\\') p++;
     size_t sl = (size_t)(p - s);
     if (sl == 0U || (sl == 1U && s[0] == '.') || (sl == 2U && s[0] == '.' && s[1] == '.')) continue;
-    /* Strip Windows drive colon if present in first segment */
+    /* strip windows drive colon if present in first segment */
     if (op == 0U && sl == 2U && s[1] == ':') continue;
     if (op > 0U && op + 1U < cap) out[op++] = '/';
     for (size_t k = 0U; k < sl && op + 1U < cap; ++k) {
@@ -30657,7 +32111,7 @@ static int64_t nbz_c_dos_to_ts(uint16_t dt, uint16_t tm_v) {
   return (r > 0) ? (int64_t)r : 0;
 }
 
-/* Optional sidecar map `<temp_dir>/__nbz_orig_names.txt`: `rel_path\torig_path\n`
+/* optional sidecar map `<temp_dir>/__nbz_orig_names.txt`: `rel_path\torig_path\n`
  * so multi-level progress display shows real embedded paths instead of `c_12_...` or `a_1_...`! */
 static void nbz_c_record_orig_name_map(const char *ext_dir, const char *rel, const char *orig) {
   if (!ext_dir || !rel || !orig || !*orig) return;
@@ -30670,7 +32124,7 @@ static void nbz_c_record_orig_name_map(const char *ext_dir, const char *rel, con
   fclose(fp);
 }
 
-/* --- Info-ZIP CLI Deflate Probe Helper (for Info-ZIP specific deflate bitstreams) --- */
+/* --- info-zip cli deflate probe helper (for info-zip specific deflate bitstreams) --- */
 static uint8_t *nbz_c_infozip_deflate(const uint8_t *raw, size_t raw_len, int lvl, size_t *out_len) {
   *out_len = 0U;
   char zip_bin[PATH_MAX];
@@ -30703,7 +32157,7 @@ static uint8_t *nbz_c_infozip_deflate(const uint8_t *raw, size_t raw_len, int lv
   return ret;
 }
 
-/* --- BZip2 & LZMA-ZIP Raw Entry Helpers (in-process lib or CLI fallback) --- */
+/* --- bzip2 & lzma-zip raw entry helpers (in-process lib or cli fallback) --- */
 static uint8_t *nbz_c_bz2_compress_buf(const uint8_t *raw, size_t raw_len, int lvl, size_t *out_len) {
   *out_len = 0U;
   nbz_call_once(&g_dyn_codecs_once, nbz_init_dyn_codecs_once);
@@ -30770,7 +32224,7 @@ static uint8_t *nbz_c_bz2_decompress_buf(const uint8_t *comp, size_t comp_len, s
 static uint8_t *nbz_c_zip_lzma_decompress(const uint8_t *comp, size_t comp_len, uint64_t uncomp_sz, size_t *out_len) {
   *out_len = 0U;
   if (comp_len < 9U || read_le16_u(comp + 2U) != 5U) return NULL;
-  /* Synthesize standard 13-byte LZMA-alone header: 5B props + 8B le64 uncomp_sz + raw stream */
+  /* synthesize standard 13-byte lzma-alone header: 5b props + 8b le64 uncomp_sz + raw stream */
   size_t lma_len = 13U + (comp_len - 9U);
   uint8_t *lma = (uint8_t *)malloc(lma_len);
   if (!lma) return NULL;
@@ -30872,7 +32326,7 @@ static uint8_t *nbz_c_zip_comp_entry(const uint8_t *raw, size_t raw_len, uint8_t
 }
 
 /* ============================================================================
- * 1. Pure-C ZIP / ZIP64 Analyzer & Builder (NZM2 Wire-Compatible)
+ * 1. pure-c zip / zip64 analyzer & builder (nzm2 wire-compatible)
  * ============================================================================ */
 typedef struct {
   uint64_t hdr_off;
@@ -30900,7 +32354,7 @@ static NBZ_NOINLINE int nbz_c_zip_analyze(const char *zip_path, const char *ext_
   uint8_t *data = nbz_c_slurp_file(zip_path, &zlen);
   if (!data || zlen < 22U) { free(data); return 0; }
 
-  /* Locate End of Central Directory (EOCD) scanning backwards up to 65557 bytes */
+  /* locate end of central directory (eocd) scanning backwards up to 65557 bytes */
   size_t min_off = (zlen > 65557U) ? (zlen - 65557U) : 0U;
   size_t eocd_off = SIZE_MAX;
   for (size_t pos = zlen - 22U; ; --pos) {
@@ -30916,7 +32370,7 @@ static NBZ_NOINLINE int nbz_c_zip_analyze(const char *zip_path, const char *ext_
   uint64_t cd_sz  = read_le32_u(data + eocd_off + 12U);
   uint64_t cd_off = read_le32_u(data + eocd_off + 16U);
 
-  /* Check ZIP64 EOCD Locator (20 bytes before EOCD) */
+  /* check zip64 eocd locator (20 bytes before eocd) */
   if (eocd_off >= 20U && memcmp(data + eocd_off - 20U, "PK\x06\x07", 4U) == 0) {
     uint64_t z64_off = read_le64_u(data + eocd_off - 12U);
     if (z64_off + 56U <= zlen && memcmp(data + z64_off, "PK\x06\x06", 4U) == 0) {
@@ -30953,7 +32407,7 @@ static NBZ_NOINLINE int nbz_c_zip_analyze(const char *zip_path, const char *ext_
     memcpy(ze->name, data + cp + 46U, cpy_l);
     ze->name[cpy_l] = '\0';
 
-    /* Parse ZIP64 Extra Field (0x0001) if 32-bit fields are 0xFFFFFFFF */
+    /* parse zip64 extra field (0x0001) if 32-bit fields are 0xffffffff */
     const uint8_t *ex = data + cp + 46U + fn_l;
     size_t ep = 0U;
     while (ep + 4U <= ex_l) {
@@ -30988,7 +32442,7 @@ static NBZ_NOINLINE int nbz_c_zip_analyze(const char *zip_path, const char *ext_
 
   for (size_t idx = 0U; idx < n_ent; ++idx) {
     const nbz_c_zip_cd_t *zi = &ents[idx];
-    if (zi->flags & 0x01U) { ok = 0; break; } /* Encrypted ZIP -> skip capsule */
+    if (zi->flags & 0x01U) { ok = 0; break; } /* encrypted zip -> skip capsule */
     if (zi->hdr_off < prev_end || zi->hdr_off + 30U > zlen ||
         memcmp(data + zi->hdr_off, "PK\x03\x04", 4U) != 0) {
       ok = 0; break;
@@ -31251,7 +32705,7 @@ static int nbz_c_zip_build(const char *ext_dir, const char *meta_in, const char 
   return ok;
 }
 
-/* Pure-C custom Deflate (level, wbits, memLevel) ZIP fixture for standalone self-test */
+/* pure-c custom deflate (level, wbits, memlevel) zip fixture for standalone self-test */
 static int nbz_c_create_custom_zip_fixture(const char *raw_path, const char *zip_path,
                                            int level, int wbits, int mem_level) {
   size_t raw_len = 0U;
@@ -31270,7 +32724,7 @@ static int nbz_c_create_custom_zip_fixture(const char *raw_path, const char *zip
 
   nbz_dynbuf_t zb;
   nbz_db_init(&zb);
-  /* Local File Header (30 + 9 bytes) */
+  /* local file header (30 + 9 bytes) */
   nbz_db_append(&zb, "PK\x03\x04", 4U);
   nbz_db_le16(&zb, 20U);
   nbz_db_le16(&zb, 0U);
@@ -31287,7 +32741,7 @@ static int nbz_c_create_custom_zip_fixture(const char *raw_path, const char *zip
   free(cd);
 
   uint32_t cd_off = (uint32_t)zb.len;
-  /* Central Directory Header (46 + 9 bytes) */
+  /* central directory header (46 + 9 bytes) */
   nbz_db_append(&zb, "PK\x01\x02", 4U);
   nbz_db_le16(&zb, 20U);
   nbz_db_le16(&zb, 20U);
@@ -31308,7 +32762,7 @@ static int nbz_c_create_custom_zip_fixture(const char *raw_path, const char *zip
   nbz_db_append(&zb, fn, fn_l);
   uint32_t cd_sz = (uint32_t)zb.len - cd_off;
 
-  /* EOCD (22 bytes) */
+  /* eocd (22 bytes) */
   nbz_db_append(&zb, "PK\x05\x06", 4U);
   nbz_db_le16(&zb, 0U);
   nbz_db_le16(&zb, 0U);
@@ -31324,7 +32778,7 @@ static int nbz_c_create_custom_zip_fixture(const char *raw_path, const char *zip
 }
 
 /* ============================================================================
- * 2. Pure-C GZIP / ZLIB Analyzer & Builder (NGM1 & NZL1)
+ * 2. pure-c gzip / zlib analyzer & builder (ngm1 & nzl1)
  * ============================================================================ */
 static NBZ_NOINLINE int nbz_c_gz_analyze(const char *gz_path, const char *raw_path, const char *meta_out,
                             uint64_t *ram_out, uint8_t *lv_out, uint8_t *wb_out,
@@ -31412,7 +32866,7 @@ static int nbz_c_gz_build(const char *raw_path, const char *meta_in, const char 
   return ok;
 }
 
-/* Raw RFC 1950 ZLIB (.zz / .zlib) Analyzer & Builder */
+/* raw rfc 1950 zlib (.zz / .zlib) analyzer & builder */
 static int nbz_c_zlib_analyze(const char *zl_path, const char *raw_path, const char *meta_out,
                               uint64_t *ram_out, int *ex_out) {
   size_t zlen = 0U;
@@ -31466,7 +32920,7 @@ static int nbz_c_zlib_build(const char *raw_path, const char *meta_in, const cha
 }
 
 /* ============================================================================
- * 3. Pure-C CPIO Analyzer & Builder (NCM1 — SVR4 newc/crc, POSIX odc, Binary)
+ * 3. pure-c cpio analyzer & builder (ncm1 -- svr4 newc/crc, posix odc, binary)
  * ============================================================================ */
 static uint64_t nbz_c_parse_hex(const uint8_t *p, size_t n, int *ok) {
   uint64_t v = 0ULL;
@@ -31663,7 +33117,7 @@ static int nbz_c_cpio_build(const char *ext_dir, const char *meta_in, const char
 }
 
 /* ============================================================================
- * 4. Pure-C Unix AR / Debian .deb Analyzer & Builder (NAM1)
+ * 4. pure-c unix ar / debian .deb analyzer & builder (nam1)
  * ============================================================================ */
 static int nbz_c_ar_analyze(const char *ar_path, const char *ext_dir, const char *meta_out) {
   size_t n = 0U;
@@ -31690,7 +33144,7 @@ static int nbz_c_ar_analyze(const char *ar_path, const char *ext_dir, const char
     size_t de = ds + sz;
     size_t pad_l = ((sz & 1U) && de < n) ? 1U : 0U;
 
-    /* Extract member name (supporting BSD #1/<len> extended names) */
+    /* extract member name (supporting bsd #1/<len> extended names) */
     char raw_nm[256];
     size_t hdr_extra = 0U;
     memcpy(raw_nm, b + pos, 16U); raw_nm[16] = '\0';
@@ -31770,7 +33224,7 @@ static int nbz_c_ar_build(const char *ext_dir, const char *meta_in, const char *
 }
 
 /* ============================================================================
- * 5. Pure-C Red Hat / Fedora / SUSE RPM Analyzer & Builder (NRM1)
+ * 5. pure-c red hat / fedora / suse rpm analyzer & builder (nrm1)
  * ============================================================================ */
 static int nbz_c_rpm_analyze(const char *rpm_path, const char *ext_dir, const char *meta_out) {
   size_t n = 0U;
@@ -31848,9 +33302,9 @@ static int nbz_c_rpm_build(const char *ext_dir, const char *meta_in, const char 
 }
 
 /* ============================================================================
- * 6. Generic Extent Splicer Engine (NRR1 for RAR4/RAR5, NXR1 for XAR,
- *    NWC1 for WARC, NAJ1 for ARJ, NLH1 for LHA/LZH)
- *    Wire layout: <MAGIC 4B> <n_segs u32> [ <raw_len u32> <rel_len u16> <raw_bytes> <rel_str> ]*
+ * 6. generic extent splicer engine (nrr1 for rar4/rar5, nxr1 for xar,
+ *    nwc1 for warc, naj1 for arj, nlh1 for lha/lzh)
+ *    wire layout: <magic 4b> <n_segs u32> [ <raw_len u32> <rel_len u16> <raw_bytes> <rel_str> ]*
  * ============================================================================ */
 typedef struct {
   uint64_t off;
@@ -31969,7 +33423,7 @@ static int nbz_c_rebuild_extent_skeleton(const char magic4[4], const char *ext_d
   return ok;
 }
 
-/* --- Pure-C RAR4 ("Rar!\x1a\x07\x00") & RAR5 ("Rar!\x1a\x07\x01\x00") Stored-Extent Analyzer --- */
+/* --- pure-c rar4 ("rar!\x1a\x07\x00") & rar5 ("rar!\x1a\x07\x01\x00") stored-extent analyzer --- */
 static int nbz_c_read_rar5_vint(const uint8_t *buf, size_t len, size_t *pos, uint64_t *val) {
   uint64_t v = 0ULL;
   unsigned int shift = 0U;
@@ -31992,10 +33446,10 @@ static int nbz_c_rar_analyze(const char *rar_path, const char *ext_dir, const ch
   size_t cnt = 0U, cap = 0U;
 
   if (n >= 8U && memcmp(b, "Rar!\x1A\x07\x01\x00", 8U) == 0) {
-    /* RAR 5.0+ format */
+    /* rar 5.0+ format */
     size_t pos = 8U;
     while (pos + 7U <= n) {
-      size_t hp = pos + 4U; /* skip 4B CRC32 */
+      size_t hp = pos + 4U; /* skip 4b crc32 */
       uint64_t hdr_sz = 0ULL;
       if (!nbz_c_read_rar5_vint(b, n, &hp, &hdr_sz) || hdr_sz == 0ULL || hdr_sz > n - hp) break;
       size_t hdr_end = hp + (size_t)hdr_sz;
@@ -32006,7 +33460,7 @@ static int nbz_c_rar_analyze(const char *rar_path, const char *ext_dir, const ch
       if (hflags & 0x0002ULL) { if (!nbz_c_read_rar5_vint(b, hdr_end, &hp, &data_sz)) break; }
       if (data_sz > n - hdr_end) break;
 
-      if (htype == 2ULL && data_sz > 0ULL) { /* File header */
+      if (htype == 2ULL && data_sz > 0ULL) { /* file header */
         uint64_t fflags = 0ULL, unp_sz = 0ULL, attr = 0ULL, comp_info = 0ULL, host_os = 0ULL, nm_len = 0ULL;
         int fok = nbz_c_read_rar5_vint(b, hdr_end, &hp, &fflags) &&
                   nbz_c_read_rar5_vint(b, hdr_end, &hp, &unp_sz) &&
@@ -32034,11 +33488,11 @@ static int nbz_c_rar_analyze(const char *rar_path, const char *ext_dir, const ch
           cnt++;
         }
       }
-      if (htype == 5ULL) break; /* End of archive */
+      if (htype == 5ULL) break; /* end of archive */
       pos = hdr_end + (size_t)data_sz;
     }
   } else if (memcmp(b, "Rar!\x1A\x07\x00", 7U) == 0) {
-    /* RAR 1.5 - 4.x format */
+    /* rar 1.5 - 4.x format */
     size_t pos = 7U;
     while (pos + 7U <= n) {
       uint8_t  htype  = b[pos + 2U];
@@ -32101,7 +33555,7 @@ static int nbz_c_rar_build(const char *ext_dir, const char *meta_in, const char 
   return nbz_c_rebuild_extent_skeleton("NRR1", ext_dir, meta_in, rar_out);
 }
 
-/* --- Pure-C XAR / macOS .pkg ("xar!") Heap Extent Splicer (NXR1) --- */
+/* --- pure-c xar / macos .pkg ("xar!") heap extent splicer (nxr1) --- */
 static int nbz_c_xml_tag_u64(const char *s, const char *end, const char *open_t, const char *close_t, uint64_t *out) {
   const char *p = strstr(s, open_t);
   if (!p || p >= end) return 0;
@@ -32127,7 +33581,7 @@ static int nbz_c_xar_analyze(const char *xar_path, const char *ext_dir, const ch
   if (hdr_sz < 28U || hdr_sz > n || toc_clen < 6U || toc_clen > n - hdr_sz || toc_ulen > (64ULL << 20U)) {
     free(b); return 0;
   }
-  /* TOC is RFC 1950 zlib-compressed XML starting at b + hdr_sz */
+  /* toc is rfc 1950 zlib-compressed xml starting at b + hdr_sz */
   const uint8_t *ztoc = b + hdr_sz;
   if ((ztoc[0] & 0x0FU) != 8U) { free(b); return 0; }
   size_t xml_len = 0U;
@@ -32149,7 +33603,7 @@ static int nbz_c_xar_analyze(const char *xar_path, const char *ext_dir, const ch
     if (nbz_c_xml_tag_u64(cur, dend, "<offset>", "</offset>", &doff) &&
         nbz_c_xml_tag_u64(cur, dend, "<length>", "</length>", &dlen) &&
         dlen >= 16ULL && heap_base + doff + dlen <= n) {
-      /* Try to grab nearest preceding <name>...</name> */
+      /* try to grab nearest preceding <name>...</name> */
       char nm[256];
       snprintf(nm, sizeof(nm), "xar_item_%zu.bin", cnt);
       const char *scan = (cur - xml > 512) ? (cur - 512) : xml;
@@ -32190,7 +33644,7 @@ static int nbz_c_xar_build(const char *ext_dir, const char *meta_in, const char 
   return nbz_c_rebuild_extent_skeleton("NXR1", ext_dir, meta_in, xar_out);
 }
 
-/* --- Pure-C ISO 28500 WARC ("WARC/1.") Record Payload Splicer (NWC1) --- */
+/* --- pure-c iso 28500 warc ("warc/1.") record payload splicer (nwc1) --- */
 static int nbz_c_warc_analyze(const char *warc_path, const char *ext_dir, const char *meta_out) {
   size_t n = 0U;
   uint8_t *b = nbz_c_slurp_file(warc_path, &n);
@@ -32203,7 +33657,7 @@ static int nbz_c_warc_analyze(const char *warc_path, const char *ext_dir, const 
 
   while (pos + 16U < n) {
     if (memcmp(b + pos, "WARC/1.", 7U) != 0) break;
-    /* Find end of WARC header (\r\n\r\n or \n\n) */
+    /* find end of warc header (\r\n\r\n or \n\n) */
     size_t hend = 0U;
     for (size_t k = pos; k + 3U < n && k < pos + 65536U; ++k) {
       if (b[k] == '\r' && b[k + 1U] == '\n' && b[k + 2U] == '\r' && b[k + 3U] == '\n') { hend = k + 4U; break; }
@@ -32260,7 +33714,7 @@ static int nbz_c_warc_build(const char *ext_dir, const char *meta_in, const char
   return nbz_c_rebuild_extent_skeleton("NWC1", ext_dir, meta_in, warc_out);
 }
 
-/* --- Pure-C Microsoft Cabinet ("MSCF") Stored & MSZIP Analyzer & Builder (NCB1) --- */
+/* --- pure-c microsoft cabinet ("mscf") stored & mszip analyzer & builder (ncb1) --- */
 static uint32_t nbz_c_cab_csum(const uint8_t *p, size_t n, uint32_t seed) {
   uint32_t c = seed;
   size_t ul = n / 4U;
@@ -32305,7 +33759,7 @@ static int nbz_c_cab_analyze(const char *cab_path, const char *ext_dir, const ch
     free(b); return 0;
   }
 
-  /* Decode single folder (NONE or MSZIP) into contiguous uncompressed folder stream */
+  /* decode single folder (none or mszip) into contiguous uncompressed folder stream */
   nbz_dynbuf_t ustream;
   nbz_db_init(&ustream);
   nbz_dynbuf_t blk_meta;
@@ -32332,7 +33786,7 @@ static int nbz_c_cab_analyze(const char *cab_path, const char *ext_dir, const ch
       if (cbData != cbUncomp) { nbz_db_free(&ustream); nbz_db_free(&blk_meta); free(b); return 0; }
       nbz_db_append(&ustream, ab, cbData);
     } else {
-      /* MSZIP block starts with "CK" followed by raw RFC 1951 Deflate block (note: multi-block MSZIP may use dict,
+      /* mszip block starts with "ck" followed by raw rfc 1951 deflate block (note: multi-block mszip may use dict,
        * nbz_c_inflate_raw_buf succeeds when independent; if independent check passes, record exact params!) */
       if (cbData < 2U || ab[0] != 'C' || ab[1] != 'K') {
         nbz_db_free(&ustream); nbz_db_free(&blk_meta); free(b); return 0;
@@ -32360,7 +33814,7 @@ static int nbz_c_cab_analyze(const char *cab_path, const char *ext_dir, const ch
     nbz_db_free(&ustream); nbz_db_free(&blk_meta); free(b); return 0;
   }
 
-  /* Parse CFFILE entries starting at coffFiles and slice files out of ustream */
+  /* parse cffile entries starting at cofffiles and slice files out of ustream */
   (void)mkdir(ext_dir, 0755U);
   nbz_dynbuf_t fmeta;
   nbz_db_init(&fmeta);
@@ -32508,7 +33962,7 @@ static int nbz_c_cab_build(const char *ext_dir, const char *meta_in, const char 
   return ok;
 }
 
-/* --- Pure-C ARJ (0xEA60) Stored-Extent Analyzer & Builder (NAJ1) --- */
+/* --- pure-c arj (0xea60) stored-extent analyzer & builder (naj1) --- */
 static int nbz_c_arj_analyze(const char *arj_path, const char *ext_dir, const char *meta_out) {
   size_t n = 0U;
   uint8_t *b = nbz_c_slurp_file(arj_path, &n);
@@ -32521,7 +33975,7 @@ static int nbz_c_arj_analyze(const char *arj_path, const char *ext_dir, const ch
   while (pos + 4U <= n) {
     if (b[pos] != 0x60U || b[pos + 1U] != 0xEAU) break;
     uint16_t bsz = read_le16_u(b + pos + 2U);
-    if (bsz == 0U) break; /* EOF marker */
+    if (bsz == 0U) break; /* eof marker */
     if (pos + 4U + bsz + 4U > n) break;
     const uint8_t *bh = b + pos + 4U;
     size_t cur = pos + 4U + bsz + 4U;
@@ -32577,7 +34031,7 @@ static int nbz_c_arj_build(const char *ext_dir, const char *meta_in, const char 
   return nbz_c_rebuild_extent_skeleton("NAJ1", ext_dir, meta_in, arj_out);
 }
 
-/* --- Pure-C LHA / LZH (-lh0- / -lz4-) Stored-Extent Analyzer & Builder (NLH1) --- */
+/* --- pure-c lha / lzh (-lh0- / -lz4-) stored-extent analyzer & builder (nlh1) --- */
 static int nbz_c_lha_analyze(const char *lha_path, const char *ext_dir, const char *meta_out) {
   size_t n = 0U;
   uint8_t *b = nbz_c_slurp_file(lha_path, &n);
@@ -32659,7 +34113,7 @@ static int nbz_c_lha_build(const char *ext_dir, const char *meta_in, const char 
   return nbz_c_rebuild_extent_skeleton("NLH1", ext_dir, meta_in, lha_out);
 }
 
-/* --- Unified In-Process C Helper Dispatcher (handles @nbz-c and legacy __NBZ_HELPER__) --- */
+/* --- unified in-process c helper dispatcher (handles @nbz-c and legacy __nbz_helper__) --- */
 static int nbz_c_arc_dispatch_build(const char *bd_cmd, const char *in_abs,
                                     const char *meta_abs, const char *out_abs) {
   if (!bd_cmd || !in_abs || !meta_abs || !out_abs) return 0;
@@ -32687,7 +34141,7 @@ static int nbz_c_arc_dispatch_build(const char *bd_cmd, const char *in_abs,
 }
 
 
-/* ---------------- NBZR Wire Recipe Serializer & Safe Deserializer ---------------- */
+/* ---------------- nbzr wire recipe serializer & safe deserializer ---------------- */
 
 static uint8_t *nbz_serialize_recipe(const nbz_recomp_recipe_t *r, size_t *out_len) {
   *out_len = 0U;
@@ -32851,7 +34305,7 @@ static int nbz_deserialize_recipe_safe(const uint8_t *src, size_t len, nbz_recom
   return 1;
 }
 
-/* ---------------- Archive Format Detection & Binary Header Inspection ---------------- */
+/* ---------------- archive format detection & binary header inspection ---------------- */
 
 static int nbz_has_ext_ci(const char *path, const char *ext) {
   size_t pl = strlen(path), el = strlen(ext);
@@ -32869,119 +34323,119 @@ static uint8_t nbz_detect_archive_format(const char *fs_path) {
   ssize_t got = read(fd, hdr, sizeof(hdr));
   if (got < 4) { close(fd); return NBZ_ARC_NONE; }
 
-  /* Reject NBZ3 magic */
+  /* reject nbz3 magic */
   if (read_be32(hdr) == NBZ_MAGIC_HDR) { close(fd); return NBZ_ARC_NONE; }
 
-  /* 1. XZ: FD 37 7A 58 5A 00 */
+  /* 1. xz: fd 37 7a 58 5a 00 */
   if (got >= 6 && hdr[0] == 0xFDU && hdr[1] == '7' && hdr[2] == 'z' &&
       hdr[3] == 'X' && hdr[4] == 'Z' && hdr[5] == 0x00U) {
     close(fd); return NBZ_ARC_XZ;
   }
-  /* 2. GZIP: 1F 8B 08 */
+  /* 2. gzip: 1f 8b 08 */
   if (hdr[0] == 0x1FU && hdr[1] == 0x8BU && hdr[2] == 0x08U && got >= 10) {
     close(fd); return NBZ_ARC_GZ;
   }
-  /* 3. BZIP2: 'B' 'Z' 'h' '1'..'9' + pi/sqrt(pi) magic */
+  /* 3. bzip2: 'b' 'z' 'h' '1'..'9' + pi/sqrt(pi) magic */
   if (got >= 10 && hdr[0] == 'B' && hdr[1] == 'Z' && hdr[2] == 'h' &&
       hdr[3] >= '1' && hdr[3] <= '9' &&
       ((hdr[4] == 0x31U && hdr[5] == 0x41U && hdr[6] == 0x59U && hdr[7] == 0x26U) ||
        (hdr[4] == 0x17U && hdr[5] == 0x72U && hdr[6] == 0x45U && hdr[7] == 0x38U))) {
     close(fd); return NBZ_ARC_BZ2;
   }
-  /* 4. ZSTD: 28 B5 2F FD */
+  /* 4. zstd: 28 b5 2f fd */
   if (hdr[0] == 0x28U && hdr[1] == 0xB5U && hdr[2] == 0x2FU && hdr[3] == 0xFDU) {
     close(fd); return NBZ_ARC_ZST;
   }
-  /* 5. LZ4 Frame (04 22 4D 18) or Legacy LZ4 Frame (02 21 4C 18) */
+  /* 5. lz4 frame (04 22 4d 18) or legacy lz4 frame (02 21 4c 18) */
   if ((hdr[0] == 0x04U && hdr[1] == 0x22U && hdr[2] == 0x4DU && hdr[3] == 0x18U) ||
       (hdr[0] == 0x02U && hdr[1] == 0x21U && hdr[2] == 0x4CU && hdr[3] == 0x18U)) {
     close(fd); return NBZ_ARC_LZ4;
   }
-  /* 6. ZIP family: PK\x03\x04 or empty PK\x05\x06 */
+  /* 6. zip family: pk\x03\x04 or empty pk\x05\x06 */
   if (hdr[0] == 'P' && hdr[1] == 'K' &&
       ((hdr[2] == 0x03U && hdr[3] == 0x04U) || (hdr[2] == 0x05U && hdr[3] == 0x06U))) {
     close(fd); return NBZ_ARC_ZIP;
   }
-  /* 7. Lzip (.lz / .tar.lz): "LZIP\x01" */
+  /* 7. lzip (.lz / .tar.lz): "lzip\x01" */
   if (got >= 6 && memcmp(hdr, "LZIP\x01", 5U) == 0 &&
       (hdr[5] & 0x1FU) >= 12U && (hdr[5] & 0x1FU) <= 29U) {
     close(fd); return NBZ_ARC_LZIP;
   }
-  /* 8. Lzop (.lzo / .tzo / .tar.lzo): 89 4C 5A 4F 00 0D 0A 1A 0A */
+  /* 8. lzop (.lzo / .tzo / .tar.lzo): 89 4c 5a 4f 00 0d 0a 1a 0a */
   if (got >= 9 && memcmp(hdr, "\x89LZO\x00\r\n\x1a\n", 9U) == 0) {
     close(fd); return NBZ_ARC_LZOP;
   }
-  /* 9. 7-Zip (.7z): 37 7A BC AF 27 1C */
+  /* 9. 7-zip (.7z): 37 7a bc af 27 1c */
   if (got >= 6 && hdr[0] == 0x37U && hdr[1] == 0x7AU && hdr[2] == 0xBCU &&
       hdr[3] == 0xAFU && hdr[4] == 0x27U && hdr[5] == 0x1CU) {
     close(fd); return NBZ_ARC_7Z;
   }
-  /* 10. CPIO (newc 070701, crc 070702, odc 070707, binary 0x71C7) */
+  /* 10. cpio (newc 070701, crc 070702, odc 070707, binary 0x71c7) */
   if ((got >= 6 && (memcmp(hdr, "070701", 6U) == 0 ||
                     memcmp(hdr, "070702", 6U) == 0 ||
                     memcmp(hdr, "070707", 6U) == 0)) ||
       (got >= 26 && (read_le16_u(hdr) == 0x71C7U || read_be16(hdr) == 0x71C7U))) {
     close(fd); return NBZ_ARC_CPIO;
   }
-  /* 11. Debian .deb / .udeb / .ipk / Unix ar .a: "!<arch>\n" */
+  /* 11. debian .deb / .udeb / .ipk / unix ar .a: "!<arch>\n" */
   if (got >= 8 && memcmp(hdr, "!<arch>\n", 8U) == 0) {
     close(fd); return NBZ_ARC_DEB_AR;
   }
-  /* 12. Red Hat / Fedora RPM (.rpm): ED AB EE DB */
+  /* 12. red hat / fedora rpm (.rpm): ed ab ee db */
   if (got >= 10 && hdr[0] == 0xEDU && hdr[1] == 0xABU && hdr[2] == 0xEEU &&
       hdr[3] == 0xDBU && hdr[4] >= 3U && hdr[4] <= 4U) {
     close(fd); return NBZ_ARC_RPM;
   }
-  /* 13. SquashFS 4.0 (.squashfs / .sfs / .snap): "hsqs" */
+  /* 13. squashfs 4.0 (.squashfs / .sfs / .snap): "hsqs" */
   if (got >= 32 && memcmp(hdr, "hsqs", 4U) == 0 && read_le16_u(hdr + 28U) == 4U) {
     close(fd); return NBZ_ARC_SQUASHFS;
   }
-  /* 14. RAR v1.5..4.x ("Rar!\x1A\x07\x00") & RAR 5.0+ ("Rar!\x1A\x07\x01\x00") */
+  /* 14. rar v1.5..4.x ("rar!\x1a\x07\x00") & rar 5.0+ ("rar!\x1a\x07\x01\x00") */
   if ((got >= 7 && memcmp(hdr, "Rar!\x1A\x07\x00", 7U) == 0) ||
       (got >= 8 && memcmp(hdr, "Rar!\x1A\x07\x01\x00", 8U) == 0)) {
     close(fd); return NBZ_ARC_RAR;
   }
-  /* 15. Microsoft Cabinet (.cab / .msu / .diagcab): "MSCF\x00\x00\x00\x00" */
+  /* 15. microsoft cabinet (.cab / .msu / .diagcab): "mscf\x00\x00\x00\x00" */
   if (got >= 16 && memcmp(hdr, "MSCF\x00\x00\x00\x00", 8U) == 0) {
     close(fd); return NBZ_ARC_CAB;
   }
-  /* 16. macOS / BSD XAR (.xar / .pkg): "xar!" */
+  /* 16. macos / bsd xar (.xar / .pkg): "xar!" */
   if (got >= 28 && memcmp(hdr, "xar!", 4U) == 0 && read_be16(hdr + 4U) >= 28U) {
     close(fd); return NBZ_ARC_XAR;
   }
-  /* 17. ISO 28500 Web ARChive (.warc): "WARC/1.0" or "WARC/1.1" */
+  /* 17. iso 28500 web archive (.warc): "warc/1.0" or "warc/1.1" */
   if (got >= 10 && (memcmp(hdr, "WARC/1.0", 8U) == 0 || memcmp(hdr, "WARC/1.1", 8U) == 0)) {
     close(fd); return NBZ_ARC_WARC;
   }
-  /* 18. Long Range ZIP (.lrz): "LRZI" */
+  /* 18. long range zip (.lrz): "lrzi" */
   if (got >= 6 && memcmp(hdr, "LRZI", 4U) == 0) {
     close(fd); return NBZ_ARC_LRZIP;
   }
-  /* 19. Rzip (.rz): "RZIP" */
+  /* 19. rzip (.rz): "rzip" */
   if (got >= 6 && memcmp(hdr, "RZIP", 4U) == 0) {
     close(fd); return NBZ_ARC_RZIP;
   }
-  /* 20. ZPAQ (.zpaq): "7kSt" or "zPQ" */
+  /* 20. zpaq (.zpaq): "7kst" or "zpq" */
   if ((got >= 4 && memcmp(hdr, "7kSt", 4U) == 0) || (got >= 3 && memcmp(hdr, "zPQ", 3U) == 0)) {
     close(fd); return NBZ_ARC_ZPAQ;
   }
-  /* 21. ARJ (.arj): 0x60 0xEA with valid basic header size */
+  /* 21. arj (.arj): 0x60 0xea with valid basic header size */
   if (got >= 12 && hdr[0] == 0x60U && hdr[1] == 0xEAU &&
       read_le16_u(hdr + 2U) >= 30U && read_le16_u(hdr + 2U) <= 2600U &&
       (nbz_has_ext_ci(fs_path, ".arj") || (hdr[8] <= 16U && hdr[10] <= 4U))) {
     close(fd); return NBZ_ARC_ARJ;
   }
-  /* 22. LHA / LZH (.lzh / .lha): "-lh0-".."-lh7-", "-lzs-", "-lz4-", "-lz5-", "-pm0-".."-pm2-" */
+  /* 22. lha / lzh (.lzh / .lha): "-lh0-".."-lh7-", "-lzs-", "-lz4-", "-lz5-", "-pm0-".."-pm2-" */
   if (got >= 22 && hdr[2] == '-' && hdr[6] == '-' &&
       ((hdr[3] == 'l' && (hdr[4] == 'h' || hdr[4] == 'z')) || (hdr[3] == 'p' && hdr[4] == 'm')) &&
       hdr[20] <= 3U) {
     close(fd); return NBZ_ARC_LHA;
   }
-  /* 23. Windows Imaging Format (.wim / .esd / .swm): "MSWIM\x00\x00\x00" */
+  /* 23. windows imaging format (.wim / .esd / .swm): "mswim\x00\x00\x00" */
   if (got >= 16 && memcmp(hdr, "MSWIM\x00\x00\x00", 8U) == 0) {
     close(fd); return NBZ_ARC_WIM;
   }
-  /* 24. Standalone Uncompressed TAR (ustar / GNU tar / POSIX pax / V7 verified 512B header) */
+  /* 24. standalone uncompressed tar (ustar / gnu tar / posix pax / v7 verified 512b header) */
   {
     uint8_t thdr[512];
     if (pread(fd, thdr, 512U, 0) == 512 && nbz_verify_any_tar_hdr(thdr)) {
@@ -32989,7 +34443,7 @@ static uint8_t nbz_detect_archive_format(const char *fs_path) {
       return NBZ_ARC_TAR;
     }
   }
-  /* 25. Linux EROFS image (.erofs): superblock magic 0xE0F5E1E2 at byte offset 1024 */
+  /* 25. linux erofs image (.erofs): superblock magic 0xe0f5e1e2 at byte offset 1024 */
   {
     uint8_t esb[4];
     if (pread(fd, esb, 4U, 1024) == 4 && read_le32_u(esb) == 0xE0F5E1E2U) {
@@ -32997,7 +34451,7 @@ static uint8_t nbz_detect_archive_format(const char *fs_path) {
       return NBZ_ARC_EROFS;
     }
   }
-  /* 26. ISO 9660 / El Torito / UDF optical image (.iso): scan Volume Descriptors at 0x8000..0xB800 */
+  /* 26. iso 9660 / el torito / udf optical image (.iso): scan volume descriptors at 0x8000..0xb800 */
   {
     struct stat st_iso;
     if (fstat(fd, &st_iso) == 0 && st_iso.st_size >= 0x8800) {
@@ -33021,7 +34475,7 @@ static uint8_t nbz_detect_archive_format(const char *fs_path) {
   }
   close(fd);
 
-  /* 27. LZMA-alone (.lzma / .tlz) */
+  /* 27. lzma-alone (.lzma / .tlz) */
   if (got >= 13 && (nbz_has_ext_ci(fs_path, ".lzma") || nbz_has_ext_ci(fs_path, ".tlz"))) {
     uint32_t dsz = read_le32_u(hdr + 1U);
     uint64_t usz = read_le64_u(hdr + 5U);
@@ -33030,19 +34484,19 @@ static uint8_t nbz_detect_archive_format(const char *fs_path) {
       return NBZ_ARC_LZMA;
     }
   }
-  /* 28. Unix compress .Z / .taz: 1F 9D */
+  /* 28. unix compress .z / .taz: 1f 9d */
   if (hdr[0] == 0x1FU && hdr[1] == 0x9DU &&
       (hdr[2] & 0x1FU) >= 9U && (hdr[2] & 0x1FU) <= 16U &&
       (nbz_has_ext_ci(fs_path, ".z") || nbz_has_ext_ci(fs_path, ".taz"))) {
     return NBZ_ARC_LZW;
   }
-  /* 29. Raw RFC 1950 ZLIB stream (.zlib / .zz) */
+  /* 29. raw rfc 1950 zlib stream (.zlib / .zz) */
   if (got >= 6 && (hdr[0] & 0x0FU) == 8U && (hdr[0] >> 4U) <= 7U && (hdr[1] & 0x20U) == 0U &&
       (((uint32_t)hdr[0] * 256U + (uint32_t)hdr[1]) % 31U) == 0U &&
       (nbz_has_ext_ci(fs_path, ".zlib") || nbz_has_ext_ci(fs_path, ".zz"))) {
     return NBZ_ARC_ZLIB;
   }
-  /* 30. Google Brotli (.br / .tbr) */
+  /* 30. google brotli (.br / .tbr) */
   if (nbz_has_ext_ci(fs_path, ".br") || nbz_has_ext_ci(fs_path, ".tbr")) {
     return NBZ_ARC_BROTLI;
   }
@@ -33145,7 +34599,7 @@ static void nbz_inspect_xz_header(const char *xz_path, const uint8_t hdr12[12], 
   }
 }
 
-/* ---------------- Candidate Table Builder & Exhaustive Command + RAM Search ---------------- */
+/* ---------------- candidate table builder & exhaustive command + ram search ---------------- */
 
 typedef struct {
   nbz_cand_spec_t *items;
@@ -33177,8 +34631,8 @@ static void nbz_build_xz_candidates(nbz_cand_list_t *lst, const nbz_xz_inspect_t
     for (int p = 0; p <= 9; ++p) p_order[po++] = p;
   }
 
-  /* Group 1: Direct dictionary-matching presets + thread/block flags
-   * (Presets with different dict_bytes write a different LZMA2 filter byte at offset 18 and can NEVER match!) */
+  /* group 1: direct dictionary-matching presets + thread/block flags
+   * (presets with different dict_bytes write a different lzma2 filter byte at offset 18 and can never match!) */
   for (size_t pi = 0U; pi < po; ++pi) {
     int p = p_order[pi];
     for (int ext = 0; ext <= 1; ++ext) {
@@ -33197,7 +34651,7 @@ static void nbz_build_xz_candidates(nbz_cand_list_t *lst, const nbz_xz_inspect_t
         c.emu_ram_bytes = (k_preset_dicts[p] * 14ULL) + (32ULL << 20U);
         nbz_cand_list_push(lst, &c);
       } else {
-        /* Multi-threading (-T2/-T4/-T8) ONLY alters output when xz split into > 1 block (`xi->n_blocks > 1`);
+        /* multi-threading (-t2/-t4/-t8) only alters output when xz split into > 1 block (`xi->n_blocks > 1`);
          * on 1-block streams (`xi->n_blocks <= 1`), trying 5 thread counts wastes 40 threads on identical bytes! */
         static const uint32_t t_vals_multi[5]  = { 0U, 2U, 4U, 8U, 1U };
         static const uint32_t t_vals_single[2] = { 1U, 0U };
@@ -33228,7 +34682,7 @@ static void nbz_build_xz_candidates(nbz_cand_list_t *lst, const nbz_xz_inspect_t
     }
   }
 
-  /* Group 2: Exhaustive Physical RAM Emulation (-M 50%, --memlimit-compress, -T0 low-RAM downgrade) */
+  /* group 2: exhaustive physical ram emulation (-m 50%, --memlimit-compress, -t0 low-ram downgrade) */
   static const uint64_t k_ram_grid[] = {
     16ULL << 20U,  24ULL << 20U,  32ULL << 20U,  48ULL << 20U,
     64ULL << 20U,  96ULL << 20U,  128ULL << 20U, 192ULL << 20U,
@@ -33242,13 +34696,13 @@ static void nbz_build_xz_candidates(nbz_cand_list_t *lst, const nbz_xz_inspect_t
       snprintf(pflag, sizeof(pflag), "-%d", p);
       for (size_t ri = 0U; ri < sizeof(k_ram_grid) / sizeof(k_ram_grid[0]); ++ri) {
         uint64_t ram_b = k_ram_grid[ri];
-        /* Estimate whether 50% of ram_b is near the memory needed for xi->dict_bytes */
+        /* estimate whether 50% of ram_b is near the memory needed for xi->dict_bytes */
         uint64_t half_b = ram_b / 2ULL;
         uint64_t d_need = xi->dict_bytes * 9ULL;
         if (k_preset_dicts[p] > xi->dict_bytes && (half_b < d_need / 2ULL || half_b > d_need * 4ULL)) {
           continue;
         }
-        /* Variant A: -M 50% under emulated physical RAM = ram_b */
+        /* variant a: -m 50% under emulated physical ram = ram_b */
         {
           nbz_cand_spec_t c;
           nbz_cand_init(&c, "xz", NBZ_INMODE_FILE_ARG);
@@ -33263,7 +34717,7 @@ static void nbz_build_xz_candidates(nbz_cand_list_t *lst, const nbz_xz_inspect_t
           c.input_mtime    = mtime;
           nbz_cand_list_push(lst, &c);
         }
-        /* Variant B: explicit --memlimit-compress=<half_b> */
+        /* variant b: explicit --memlimit-compress=<half_b> */
         {
           nbz_cand_spec_t c;
           nbz_cand_init(&c, "xz", NBZ_INMODE_FILE_ARG);
@@ -33280,7 +34734,7 @@ static void nbz_build_xz_candidates(nbz_cand_list_t *lst, const nbz_xz_inspect_t
           nbz_cand_list_push(lst, &c);
         }
       }
-      /* Variant C: Exact preset + RAM-clamped dict=<dict_str> filter chain */
+      /* variant c: exact preset + ram-clamped dict=<dict_str> filter chain */
       {
         nbz_cand_spec_t c;
         nbz_cand_init(&c, "xz", NBZ_INMODE_FILE_ARG);
@@ -33298,7 +34752,7 @@ static void nbz_build_xz_candidates(nbz_cand_list_t *lst, const nbz_xz_inspect_t
     }
   }
 
-  /* Group 3: zstd --format=xz */
+  /* group 3: zstd --format=xz */
   for (int zl = 1; zl <= 19; zl += (zl < 6 ? 1 : 3)) {
     nbz_cand_spec_t c;
     nbz_cand_init(&c, "zstd", NBZ_INMODE_FILE_ARG);
@@ -33323,8 +34777,8 @@ static void nbz_build_gz_candidates(nbz_cand_list_t *lst, const uint8_t hdr10[10
   char pigz_b[PATH_MAX];
   int has_pigz = nbz_resolve_prog("pigz", pigz_b);
 
-  /* Interleave plain gzip, --rsyncable, and default-128K pigz for top levels (9, 6, 1) FIRST so Debian
-   * dak (`pigz -9 -n -p 2`, `Sources.gz`), dpkg-source (`--rsyncable`), and upstream `.orig.tar.gz`
+  /* interleave plain gzip, --rsyncable, and default-128k pigz for top levels (9, 6, 1) first so debian
+   * dak (`pigz -9 -n -p 2`, `sources.gz`), dpkg-source (`--rsyncable`), and upstream `.orig.tar.gz`
    * match inside the very first 9 candidates! */
   for (int i = 0; i < 9; ++i) {
     char lf[8];
@@ -33384,7 +34838,7 @@ static void nbz_build_gz_candidates(nbz_cand_list_t *lst, const uint8_t hdr10[10
     c.input_mtime = hdr_mtime;
     nbz_cand_list_push(lst, &c);
   }
-  /* Remaining Parallel Gzip (pigz) block sizes (-b 128 for remaining levels, plus 64, 256, 512) */
+  /* remaining parallel gzip (pigz) block sizes (-b 128 for remaining levels, plus 64, 256, 512) */
   if (has_pigz) {
     static const int p_bs[4] = { 128, 64, 256, 512 };
     for (int bi = 0; bi < 4; ++bi) {
@@ -33426,7 +34880,7 @@ static void nbz_build_bz2_candidates(nbz_cand_list_t *lst, uint8_t hdr_lvl_ch, i
       nbz_cand_list_push(lst, &c);
     }
   }
-  /* Parallel Bzip2 (lbzip2 & pbzip2) */
+  /* parallel bzip2 (lbzip2 & pbzip2) */
   char lbz_b[PATH_MAX], pbz_b[PATH_MAX];
   if (nbz_resolve_prog("lbzip2", lbz_b)) {
     for (int pass = 0; pass < 9; ++pass) {
@@ -33706,7 +35160,7 @@ static void nbz_inspect_lzop_header(const char *path, int *lvl_out, int *has_crc
   uint32_t flags = read_be32(b + p); p += 4U;
   if (flags & 0x00000100U) *has_crc_out = 1;
   else if ((flags & 0x00000001U) == 0U) *no_chk_out = 1;
-  if (flags & 0x00000800U) p += 4U; /* F_H_FILTER */
+  if (flags & 0x00000800U) p += 4U; /* f_h_filter */
   uint32_t hdr_mode = read_be32(b + p) & 07777U; p += 4U;
   if (hdr_mode != 0U) *mode_out = hdr_mode;
   uint32_t mt_lo = read_be32(b + p); p += 4U;
@@ -33766,7 +35220,7 @@ static void nbz_build_brotli_candidates(nbz_cand_list_t *lst, int64_t mtime) {
     c.input_mtime   = mtime;
     nbz_cand_list_push(lst, &c);
   }
-  /* Window RAM tiers (-w 10..24: 1 KiB .. 16 MiB sliding window) */
+  /* window ram tiers (-w 10..24: 1 kib .. 16 mib sliding window) */
   static const int w_ord[8] = { 24, 22, 20, 18, 16, 14, 12, 10 };
   static const int q_sub[4] = { 9, 11, 6, 4 };
   for (int wi = 0; wi < 8; ++wi) {
@@ -33792,7 +35246,7 @@ static void nbz_build_7z_candidates(nbz_cand_list_t *lst, const char *arc_path, 
   uint64_t dict_ram = 64ULL << 20U;
   char m0_spec[64] = "";
 
-  /* Inspect Method & Solid header via `7zz l -slt -p""` */
+  /* inspect method & solid header via `7zz l -slt -p""` */
   char sz_bin[PATH_MAX];
   if (nbz_resolve_prog("7zz", sz_bin)) {
     char tdir7[PATH_MAX];
@@ -33874,7 +35328,7 @@ static void nbz_build_7z_candidates(nbz_cand_list_t *lst, const char *arc_path, 
       }
     }
   }
-  /* Also probe low-RAM emulated physical RAM clamping (32 MiB .. 512 MiB) for `7zz -mx=9`! */
+  /* also probe low-ram emulated physical ram clamping (32 mib .. 512 mib) for `7zz -mx=9`! */
   static const uint64_t sz_rams[4] = { 32ULL << 20U, 64ULL << 20U, 128ULL << 20U, 256ULL << 20U };
   for (size_t ri = 0U; ri < 4U; ++ri) {
     nbz_cand_spec_t c;
@@ -33936,7 +35390,7 @@ static void nbz_build_squashfs_candidates(nbz_cand_list_t *lst, const uint8_t sb
       nbz_cand_add_arg(&c, "-processors"); nbz_cand_add_arg(&c, pf);
       c.emu_ram_bytes = (uint64_t)bsize * 32ULL + (64ULL << 20U);
       c.emu_cpus      = (uint32_t)procs[pi];
-      c.input_mtime   = 0; /* mksquashfs forbids SOURCE_DATE_EPOCH alongside -mkfs-time */
+      c.input_mtime   = 0; /* mksquashfs forbids source_date_epoch alongside -mkfs-time */
       nbz_cand_list_push(lst, &c);
     }
   }
@@ -33960,7 +35414,7 @@ static void nbz_copy_cand_to_recipe(const nbz_cand_spec_t *c, nbz_recomp_recipe_
   }
 }
 
-/* ---------------- Prepare Archive Capsule During Compression ---------------- */
+/* ---------------- prepare archive capsule during compression ---------------- */
 
 static int nbz_compute_file_sha256_and_head(const char *path, uint64_t *sz_out,
                                             uint8_t sha_out[32], uint8_t head_out[64]) {
@@ -34150,7 +35604,7 @@ static int nbz_finalize_delta_if_needed(const char *orig_path, uint64_t orig_siz
   free(d_raw);
   if (!d_cmp || d_cmp_len == 0U) { free(d_cmp); return 0; }
 
-  /* Accept residual patch only when genuinely compact relative to original archive */
+  /* accept residual patch only when genuinely compact relative to original archive */
   if (d_cmp_len > 4096U && d_cmp_len > t_len / 4U) {
     free(d_cmp);
     return 0;
@@ -34498,7 +35952,7 @@ static int nbz_iso_write_gap_to_skel(int fd, uint64_t goff, uint64_t glen, FILE 
 
     size_t p = 0U;
     while (p < got) {
-      /* Scan for >= 64 consecutive zero bytes */
+      /* scan for >= 64 consecutive zero bytes */
       size_t zs = p;
       while (zs < got) {
         if (buf[zs] == 0U && zs + 64U <= got) {
@@ -34537,7 +35991,7 @@ static NBZ_NOINLINE int nbz_prepare_iso_streaming_capsule(const char *orig_fs_pa
   uint64_t orig_sz = (uint64_t)st_orig->st_size;
   if (orig_sz < 0x8800ULL) return 0;
 
-  /* Only the compact gap skeleton (~few MiB even for a 25 GiB Blu-Ray ISO!) lives in cap->temp_dir! */
+  /* only the compact gap skeleton (~few mib even for a 25 gib blu-ray iso!) lives in cap->temp_dir! */
   if (!nbz_make_temp_recomp_dir(cap->temp_dir, 64ULL << 20U)) return 0;
   snprintf(cap->src_iso_path, sizeof(cap->src_iso_path), "%s", abs_orig);
 
@@ -34584,7 +36038,7 @@ static NBZ_NOINLINE int nbz_prepare_iso_streaming_capsule(const char *orig_fs_pa
     }
   }
 
-  /* Pure UDF fallback via `7zz l -slt -tudf` when ISO9660 has < 2 files */
+  /* pure udf fallback via `7zz l -slt -tudf` when iso9660 has < 2 files */
   if (has_udf && raw_cnt < 2U) {
     char z7_bin[PATH_MAX];
     if (nbz_resolve_prog("7zz", z7_bin)) {
@@ -34628,7 +36082,7 @@ static NBZ_NOINLINE int nbz_prepare_iso_streaming_capsule(const char *orig_fs_pa
     qsort(raw_exts, raw_cnt, sizeof(nbz_iso_ext_t), cmp_iso_ext_by_off);
   }
 
-  /* Filter strict non-overlapping extents in ascending offset order */
+  /* filter strict non-overlapping extents in ascending offset order */
   size_t keep_cnt = 0U;
   uint64_t cur_end = 0ULL;
   for (size_t i = 0U; i < raw_cnt; ++i) {
@@ -34645,7 +36099,7 @@ static NBZ_NOINLINE int nbz_prepare_iso_streaming_capsule(const char *orig_fs_pa
     keep_cnt++;
   }
 
-  /* O(N log N) case-insensitive duplicate & file/directory prefix collision disambiguation */
+  /* o(n log n) case-insensitive duplicate & file/directory prefix collision disambiguation */
   if (keep_cnt > 1U) {
     nbz_iso_ext_t **ptrs = (nbz_iso_ext_t **)malloc(keep_cnt * sizeof(nbz_iso_ext_t *));
     if (ptrs) {
@@ -34673,7 +36127,7 @@ static NBZ_NOINLINE int nbz_prepare_iso_streaming_capsule(const char *orig_fs_pa
             nbz_term_clear_prefix(), orig_fs_path, sz_s, keep_cnt);
   }
 
-  /* Write compact NISO\x02 gap skeleton (only non-file sectors; ~7 MiB for a 22.3 GiB Blu-Ray ISO!) */
+  /* write compact niso\x02 gap skeleton (only non-file sectors; ~7 mib for a 22.3 gib blu-ray iso!) */
   char skel_path[PATH_MAX + 48];
   snprintf(skel_path, sizeof(skel_path), "%s/__nbz_iso_skeleton.bin", cap->temp_dir);
   FILE *sf = fopen(skel_path, "wb");
@@ -34721,7 +36175,7 @@ static NBZ_NOINLINE int nbz_prepare_iso_streaming_capsule(const char *orig_fs_pa
     return 0;
   }
 
-  /* Populate zero-copy capsule item list: #0 skeleton, #1..#keep_cnt slices, #keep_cnt+1 32B SHA-256 trailer */
+  /* populate zero-copy capsule item list: #0 skeleton, #1..#keep_cnt slices, #keep_cnt+1 32b sha-256 trailer */
   nbz_inner_item_t it;
   memset(&it, 0, sizeof(it));
   snprintf(it.rel_path, sizeof(it.rel_path), "__nbz_iso_skeleton.bin");
@@ -34798,7 +36252,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
     else return 0;
   }
 
-  /* Zero-copy streaming ISO 9660 / Joliet / RockRidge / UDF capsule (supports 25+ GiB Blu-Ray ISOs!) */
+  /* zero-copy streaming iso 9660 / joliet / rockridge / udf capsule (supports 25+ gib blu-ray isos!) */
   if (fmt == NBZ_ARC_ISO) {
     return nbz_prepare_iso_streaming_capsule(disp_label ? disp_label : orig_fs_path, abs_orig, st_orig, cap);
   }
@@ -34820,7 +36274,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
   snprintf(files_dir, sizeof(files_dir), "%s/files", cap->temp_dir);
   (void)mkdir(files_dir, 0755U);
 
-  /* ---------------- Branch A0: Standalone Uncompressed .tar Archive (Pure-C) ---------------- */  if (fmt == NBZ_ARC_TAR) {
+  /* ---------------- branch a0: standalone uncompressed .tar archive (pure-c) ---------------- */  if (fmt == NBZ_ARC_TAR) {
     uint8_t *tar_skel = NULL;
     size_t   tar_skel_len = 0U;
     if (!nbz_decompose_tar_file(abs_orig, files_dir, cap, &tar_skel, &tar_skel_len) ||
@@ -34833,7 +36287,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
     nbz_set_c_helper_recipe(rcp, "tar_build", "files", 262144ULL, rcp->input_mtime);
     rcp->patch_mode = 0U;
   } else if (fmt == NBZ_ARC_ZIP) {
-    /* ---------------- Branch A: .zip / .jar / .apk / .whl / .nupkg / .docx / .odt (Pure-C NZM2) ---------------- */
+    /* ---------------- branch a: .zip / .jar / .apk / .whl / .nupkg / .docx / .odt (pure-c nzm2) ---------------- */
     char meta_p[PATH_MAX + 32], out_chk_p[PATH_MAX + 32];
     snprintf(meta_p,    sizeof(meta_p),    "%s/__nbz_meta.bin", cap->temp_dir);
     snprintf(out_chk_p, sizeof(out_chk_p), "%s/__nbz_chk.zip",  cap->temp_dir);
@@ -34914,8 +36368,8 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
   } else if (fmt == NBZ_ARC_CPIO || fmt == NBZ_ARC_DEB_AR || fmt == NBZ_ARC_RPM ||
              fmt == NBZ_ARC_XAR  || fmt == NBZ_ARC_WARC   || fmt == NBZ_ARC_CAB ||
              fmt == NBZ_ARC_RAR  || fmt == NBZ_ARC_ARJ    || fmt == NBZ_ARC_LHA) {
-    /* ---------------- Branch B: Pure-C Structural & Hybrid Containers
-     *   (.cpio/.af, .deb/.ar, .rpm, .xar/.pkg, .warc, .cab, .rar RAR4/RAR5, .arj, .lha/.lzh) ---------------- */
+    /* ---------------- branch b: pure-c structural & hybrid containers
+     *   (.cpio/.af, .deb/.ar, .rpm, .xar/.pkg, .warc, .cab, .rar rar4/rar5, .arj, .lha/.lzh) ---------------- */
     char (*bp)[PATH_MAX + 48] = (char (*)[PATH_MAX + 48])calloc(5U, sizeof(*bp));
     if (!bp) { nbz_free_prepared_capsule(cap); return 0; }
     char *meta_p = bp[0], *chk_p = bp[1], *p1 = bp[2], *p2 = bp[3], *cand0_s = bp[4];
@@ -34969,7 +36423,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
         cap->items[k].mtime_nsec = 0U;
       }
     } else {
-      /* External CLI unpack + repack fallback for compressed RAR (if `rar` installed), CAB (`cabextract`+`lcab`), ARJ (`arj`) */
+      /* external cli unpack + repack fallback for compressed rar (if `rar` installed), cab (`cabextract`+`lcab`), arj (`arj`) */
       int cli_done = 0;
       if (fmt == NBZ_ARC_RAR && nbz_resolve_prog("rar", p1) &&
           (nbz_resolve_prog("unrar", p2) || nbz_resolve_prog("bsdtar", p2))) {
@@ -35080,7 +36534,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
     }
     free(bp);
   } else if (fmt == NBZ_ARC_ZPAQ || fmt == NBZ_ARC_WIM || fmt == NBZ_ARC_EROFS) {
-    /* ---------------- Branch B2: Solid / Filesystem Archives (.zpaq, .wim/.esd, .erofs) ---------------- */
+    /* ---------------- branch b2: solid / filesystem archives (.zpaq, .wim/.esd, .erofs) ---------------- */
     int ext_ok = 0;
     char pbin[PATH_MAX];
     nbz_cand_list_t cands = { NULL, 0U, 0U };
@@ -35151,7 +36605,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
     free(cands.items);
     if (!rok) { nbz_free_prepared_capsule(cap); return 0; }
   } else if (fmt == NBZ_ARC_ZLIB) {
-    /* ---------------- Branch B3: Pure-C RFC 1950 Raw ZLIB Stream (.zlib / .zz) ---------------- */
+    /* ---------------- branch b3: pure-c rfc 1950 raw zlib stream (.zlib / .zz) ---------------- */
     char raw_p[PATH_MAX + 48], meta_p[PATH_MAX + 48], chk_p[PATH_MAX + 48];
     snprintf(rcp->work_rel_name, sizeof(rcp->work_rel_name), "payload.raw");
     snprintf(raw_p,  sizeof(raw_p),  "%s/files/payload.raw", cap->temp_dir);
@@ -35183,7 +36637,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
       return 0;
     }
   } else if (fmt == NBZ_ARC_7Z || fmt == NBZ_ARC_SQUASHFS) {
-    /* ---------------- Branch C: Multi-File Solid & Filesystem Archives (.7z, .squashfs) ---------------- */
+    /* ---------------- branch c: multi-file solid & filesystem archives (.7z, .squashfs) ---------------- */
     int ext_ok = 0;
     int64_t eff_mtime = (int64_t)st_orig->st_mtime;
     if (fmt == NBZ_ARC_7Z) {
@@ -35263,7 +36717,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
       return 0;
     }
   } else {
-    /* ---------------- Branch D: Stream-Compressed Archives (.xz, .gz, .bz2, .zst, .lzma, .lz4, .Z, .lz, .lzo, .br) ---------------- */
+    /* ---------------- branch d: stream-compressed archives (.xz, .gz, .bz2, .zst, .lzma, .lz4, .z, .lz, .lzo, .br) ---------------- */
     char work_rel[256];
     snprintf(work_rel, sizeof(work_rel), "payload.raw");
     int64_t eff_mtime = (int64_t)st_orig->st_mtime;
@@ -35281,7 +36735,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
       eff_mtime  = (int64_t)read_le32_u(head64 + 4U);
       rcp->os_byte = head64[9];
       if (head64[3] & 0x08U) {
-        /* Read null-terminated FNAME starting after optional FEXTRA */
+        /* read null-terminated fname starting after optional fextra */
         int fd = open(abs_orig, O_RDONLY | O_CLOEXEC);
         if (fd >= 0) {
           uint8_t gh[512];
@@ -35318,7 +36772,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
     char *d_chk_p    = dp[3];
     snprintf(raw_path, PATH_MAX + 300U, "%s/%s", cap->temp_dir, work_rel);
 
-    /* 1. Extract uncompressed stream into temp_dir/<work_rel> */
+    /* 1. extract uncompressed stream into temp_dir/<work_rel> */
     int dec_ok = 0;
     if (fmt == NBZ_ARC_XZ || fmt == NBZ_ARC_LZMA) {
       char *da_mt[] = { (char *)"xz", (char *)"-d", (char *)"-T0", (char *)"-q", (char *)"-c", abs_orig, NULL };
@@ -35328,7 +36782,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
         dec_ok = nbz_exec_cmd_to_file(cap->temp_dir, da, NULL, NULL, raw_path, NULL, 0U);
       }
     } else if (fmt == NBZ_ARC_GZ) {
-      /* Fast in-process Pure-C / zlib RFC 1952 inflate FIRST (0 fork/exec across thousands of .gz files!) */
+      /* fast in-process pure-c / zlib rfc 1952 inflate first (0 fork/exec across thousands of .gz files!) */
       if (orig_sz <= (64ULL << 20U)) {
         size_t gl = 0U;
         uint8_t *gb = nbz_c_slurp_file(abs_orig, &gl);
@@ -35426,8 +36880,8 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
     int gz_analyzed_ok = 0;
     uint64_t gz_an_ram = 262144ULL;
     uint8_t gz_an_lv = 6U, gz_an_wb = 15U, gz_an_ml = 8U, gz_an_st = 0U;
-    /* Fast in-process Pure-C exact GZIP match on <= 256 KiB .gz (< 8 ms, avoiding fork overhead on tiny .gz),
-     * while > 256 KiB GNU gzip / pigz archives go straight to parallel candidate match + C delta fallback! */
+    /* fast in-process pure-c exact gzip match on <= 256 kib .gz (< 8 ms, avoiding fork overhead on tiny .gz),
+     * while > 256 kib gnu gzip / pigz archives go straight to parallel candidate match + c delta fallback! */
     if (fmt == NBZ_ARC_GZ && orig_sz <= (256ULL << 10U)) {
       snprintf(d_meta_p, PATH_MAX + 32U, "%s/__nbz_meta.bin", cap->temp_dir);
       int zex = 0;
@@ -35445,7 +36899,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
       if (recipe_ok || !gz_analyzed_ok) (void)unlink(d_meta_p);
     }
 
-    /* 2. Build format-specific candidate command + RAM emulation grid */
+    /* 2. build format-specific candidate command + ram emulation grid */
     nbz_cand_list_t cands = { NULL, 0U, 0U };
     if (!recipe_ok && fmt == NBZ_ARC_XZ) {
       nbz_xz_inspect_t xi;
@@ -35532,7 +36986,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
       }
     }
 
-    /* Pre-check recompression profitability BEFORE launching multi-second external xz/bzip2/gzip subprocesses! */
+    /* pre-check recompression profitability before launching multi-second external xz/bzip2/gzip subprocesses! */
     if (!recipe_ok && cands.count > 0U && g_nested_probe_depth > 0 &&
         g_nested_profit_enc != NULL && !g_nested_profit_enc->measure_only) {
       if (!nbz_fast_raw_stream_profitable(g_nested_profit_enc, fmt, raw_path, (uint64_t)st_raw.st_size, orig_sz)) {
@@ -35564,7 +37018,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
       rcp->patch_mode = 0U;
       recipe_ok = 1;
     } else if (!recipe_ok && fmt == NBZ_ARC_GZ && allow_delta_fallback) {
-      /* Reuse already-computed d_meta_p from nbz_c_gz_analyze above (or compute if not yet analyzed)! */
+      /* reuse already-computed d_meta_p from nbz_c_gz_analyze above (or compute if not yet analyzed)! */
       snprintf(d_meta_p, PATH_MAX + 32U, "%s/__nbz_meta.bin", cap->temp_dir);
       snprintf(d_chk_p,  PATH_MAX + 32U, "%s/__nbz_gzchk.gz", cap->temp_dir);
       int zex = 0;
@@ -35607,8 +37061,8 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
       return 0;
     }
 
-    /* 3. If uncompressed payload is ITSELF a .tar archive (and rcp didn't already use aux_buf),
-     *    decompose the .tar into individual files in files_dir for cross-archive CDC deduplication! */
+    /* 3. if uncompressed payload is itself a .tar archive (and rcp didn't already use aux_buf),
+     *    decompose the .tar into individual files in files_dir for cross-archive cdc deduplication! */
     uint8_t *tar_skel = NULL;
     size_t   tar_skel_len = 0U;
     if (rcp->aux_len == 0U && nbz_decompose_tar_file(raw_path, files_dir, cap, &tar_skel, &tar_skel_len)) {
@@ -35622,7 +37076,7 @@ static int nbz_prepare_archive_capsule_ex(const char *orig_fs_path, const char *
     }
 
     if (!rcp->inner_is_tar) {
-      /* Single uncompressed file -> move into files_dir/<work_rel> */
+      /* single uncompressed file -> move into files_dir/<work_rel> */
       nbz_inner_item_t *it = (nbz_inner_item_t *)calloc(1U, sizeof(*it));
       if (!it) { free(dp); nbz_free_prepared_capsule(cap); return 0; }
       snprintf(it->rel_path, sizeof(it->rel_path), "%s", work_rel);
@@ -35698,7 +37152,7 @@ static int nbz_prepare_archive_capsule(const char *orig_fs_path, const struct st
   return nbz_prepare_archive_capsule_ex(orig_fs_path, orig_fs_path, st_orig, search_threads, cap);
 }
 
-/* Check whether we may recurse into an embedded archive at `nest_depth + 1`
+/* check whether we may recurse into an embedded archive at `nest_depth + 1`
  * (`nest_depth == 0` is the outer archive; `g_opt_archive_depth == 5` allows 5 embedded layers 1..5;
  *  `g_opt_archive_depth < 0` allows unlimited layers with 256-layer quine guard) */
 static inline int nbz_can_recurse_embedded(int nest_depth) {
@@ -35801,7 +37255,7 @@ static void nbz_get_child_leaf_name(const char *parent_chain, const nbz_inner_it
   snprintf(out_leaf, cap, "%s", leaf);
 }
 
-/* Format clean human-readable multi-level breadcrumb: `parent_chain > real_child_name` */
+/* format clean human-readable multi-level breadcrumb: `parent_chain > real_child_name` */
 static void nbz_format_child_breadcrumb(const char *parent_chain, const nbz_inner_item_t *it,
                                         char *out_chain, size_t cap) {
   char leaf_buf[512];
@@ -35818,7 +37272,7 @@ static void nbz_maybe_tick_live_progress(nbz_stream_encoder_t *enc, uint64_t *la
   uint64_t now_ms    = nbz_monotonic_ms();
   uint64_t disp_done = 0ULL, disp_tot = 0ULL;
   nbz_enc_calc_live_disp(enc, &disp_done, &disp_tot);
-  /* Encode last 10%-milestone bucket in low 4 bits of *last_ms so fast RAM/SSD runs still emit smooth milestones! */
+  /* encode last 10%-milestone bucket in low 4 bits of *last_ms so fast ram/ssd runs still emit smooth milestones! */
   uint64_t prev_ms   = (*last_ms) >> 4U;
   uint64_t prev_bkt  = (*last_ms) & 0xFULL;
   uint64_t bkt_num   = (enc->orig_input_total > 0ULL) ? enc->orig_input_done : disp_done;
@@ -35873,9 +37327,9 @@ static int nbz_write_capsule_to_tar(nbz_stream_encoder_t *enc, const char *arc_p
   return nbz_write_capsule_to_tar_ex(enc, arc_path, arc_path, seq_no, st_outer, cap, no_meta, nest_depth, out_idx_meta);
 }
 
-/* True iff two archive basenames are multi-version siblings of the SAME package & component
+/* true iff two archive basenames are multi-version siblings of the same package & component
  * (e.g. chromium_150...orig.tar.xz & chromium_156...orig.tar.xz, boost1.83... & boost1.88...),
- * while rejecting distinct Debian multi-tarball components (.orig-music.tar.* vs .orig.tar.*) */
+ * while rejecting distinct debian multi-tarball components (.orig-music.tar.* vs .orig.tar.*) */
 static int nbz_arc_pkg_stem_and_comp_match(const char *a, const char *b) {
   if (!a || !b || strcasecmp(a, b) == 0) return 0;
   if (strstr(a, ".debian.tar.") != NULL || strstr(b, ".debian.tar.") != NULL) return 0;
@@ -35921,10 +37375,10 @@ static int nbz_iso_has_stem_sibling_archive(const nbz_prepared_capsule_t *cap,
   return 0;
 }
 
-/* Fast ~0.2s 4 MiB streaming prefix compressibility pre-screen for > 24 MiB ISO inner slices:
- * Unlocks giant source archives & multi-version pairs (chromium 898M+764M, firefox-esr 757M, 0ad 145M,
- * axiom.tar.gz 477M, autofdo.tar.gz 348M, boost 74M+79M) while skipping 1.3 GiB 3D texture/media bundles
- * (0ad-data, flightgear-data, berusky2-data, colobot-music, alien-arena) in < 0.2s with ZERO full unpack! */
+/* fast ~0.2s 4 mib streaming prefix compressibility pre-screen for > 24 mib iso inner slices:
+ * unlocks giant source archives & multi-version pairs (chromium 898m+764m, firefox-esr 757m, 0ad 145m,
+ * axiom.tar.gz 477m, autofdo.tar.gz 348m, boost 74m+79m) while skipping 1.3 gib 3d texture/media bundles
+ * (0ad-data, flightgear-data, berusky2-data, colobot-music, alien-arena) in < 0.2s with zero full unpack! */
 static NBZ_NOINLINE int nbz_iso_prescreen_large_slice_ok(int src_iso_fd, uint64_t slice_off, uint64_t slice_sz,
                                                          const uint8_t *peek64, size_t pk_got,
                                                          int has_stem_sib, int level, int ultra_mode) {
@@ -35967,7 +37421,7 @@ static NBZ_NOINLINE int nbz_iso_prescreen_large_slice_ok(int src_iso_fd, uint64_
   free(abuf);
   if (!wok) { nbz_rm_rf(pdir); return 0; }
 
-  const size_t want_raw = 2U << 20U; /* 2 MiB unpacked prefix is plenty and runs in < 90 ms! */
+  const size_t want_raw = 2U << 20U; /* 2 mib unpacked prefix is plenty and runs in < 90 ms! */
   uint8_t *rbuf = (uint8_t *)malloc(want_raw);
   if (!rbuf) { nbz_rm_rf(pdir); return 0; }
 
@@ -36021,7 +37475,7 @@ static NBZ_NOINLINE int nbz_iso_prescreen_large_slice_ok(int src_iso_fd, uint64_
       size_t ctx_len = (lc > 0U && lc < r_got) ? lc : r_got;
       uint64_t pct10 = ((uint64_t)ctx_len * 1000ULL) / (uint64_t)r_got; /* tenths of a percent */
       if (has_stem_sib) {
-        accept = (pct10 < 620ULL) ? 1 : 0; /* < 62.0%: pairs chromium, boost; skips 99% Ogg music */
+        accept = (pct10 < 620ULL) ? 1 : 0; /* < 62.0%: pairs chromium, boost; skips 99% ogg music */
       } else if (!is_xz) {
         accept = (pct10 < (ultra_mode ? 780ULL : 600ULL)) ? 1 : 0;
       } else {
@@ -36222,7 +37676,7 @@ static int nbz_write_capsule_to_tar_impl(nbz_stream_encoder_t *enc, const char *
     nbz_get_child_leaf_name(disp_chain ? disp_chain : arc_path, it, child_leaf, sizeof(child_leaf));
     nbz_format_child_breadcrumb(disp_chain ? disp_chain : arc_path, it, child_chain, sizeof(child_chain));
 
-    /* 0. Intra-capsule exact duplicate file deduplication (cross-block 'c' zero-payload clone) */
+    /* 0. intra-capsule exact duplicate file deduplication (cross-block 'c' zero-payload clone) */
     if (allow_inner_clone && it->typeflag == NBZ_TAR_TYPE_INNER_FILE && it->size >= 64ULL &&
         strcmp(it->rel_path, "__nbz_iso_skeleton.bin") != 0 && !it->is_iso_sha_tail) {
       uint64_t ifsz = 0ULL;
@@ -36267,7 +37721,7 @@ static int nbz_write_capsule_to_tar_impl(nbz_stream_encoder_t *enc, const char *
       nbz_maybe_tick_live_progress(enc, &last_prog_ms);
     }
 
-    /* 1. Zero-copy ISO 9660 extent slice (materializes ONLY single archive items on demand!) */
+    /* 1. zero-copy iso 9660 extent slice (materializes only single archive items on demand!) */
     if (it->is_src_slice && src_iso_fd >= 0) {
       if (!nbz_iso_advance_sha(src_iso_fd, &iso_sha_ctx, &iso_hash_pos, it->src_slice_off, io_buf, io_cap)) {
         goto cleanup_cap;
@@ -36362,13 +37816,13 @@ static int nbz_write_capsule_to_tar_impl(nbz_stream_encoder_t *enc, const char *
                 uint32_t sub_excess = 0U;
                 g_in_trial_measure++;
                 int sub_win = has_stem_sib
-                                ? 1 /* Pre-screened multi-version sibling pair (e.g. chromium_150+156, boost1.83+1.88): seed CDC! */
+                                ? 1 /* pre-screened multi-version sibling pair (e.g. chromium_150+156, boost1.83+1.88): seed cdc! */
                                 : nbz_measure_sub_capsule_profitable(enc, it->rel_path, &st_sl, &sub_cap, no_meta, &sub_excess);
                 g_in_trial_measure--;
-                /* Bounded nearby-item lookahead inside multi-item ISO containers: if standalone trial lost by
-                 * `sub_excess` bytes, check nearby plain files (e.g. doc/FAQ/html/ pages after debian-faq.tar.gz)
+                /* bounded nearby-item lookahead inside multi-item iso containers: if standalone trial lost by
+                 * `sub_excess` bytes, check nearby plain files (e.g. doc/faq/html/ pages after debian-faq.tar.gz)
                  * or stem-related sibling packages (e.g. libfoo_1.0.tar.xz + libfoo_1.1.tar.xz) so the first
-                 * sibling promotes and seeds `enc->cdc_idx` for cross-package FastCDC deduplication! */
+                 * sibling promotes and seeds `enc->cdc_idx` for cross-package fastcdc deduplication! */
                 if (!sub_win && it->size <= (16ULL << 20U) && i + 1U < cap->item_cnt) {
                   sub_win = nbz_iso_sibling_lookahead_wins(cap, i, bn, src_iso_fd, io_buf, io_cap,
                                                            &sub_cap, child_leaf, sub_excess);
@@ -36418,7 +37872,7 @@ static int nbz_write_capsule_to_tar_impl(nbz_stream_encoder_t *enc, const char *
         }
       }
 
-      /* Stream plain (or non-recompressible) ISO extent directly via pread — 0 temp disk! */
+      /* stream plain (or non-recompressible) iso extent directly via pread -- 0 temp disk! */
       if (!enc->measure_only) nbz_set_active_compress_path(child_chain);
       nbz_tar_entry_meta_t im;
       memset(&im, 0, sizeof(im));
@@ -36473,7 +37927,7 @@ static int nbz_write_capsule_to_tar_impl(nbz_stream_encoder_t *enc, const char *
       continue;
     }
 
-    /* 2. Final 32-byte full-ISO SHA-256 tail record */
+    /* 2. final 32-byte full-iso sha-256 tail record */
     if (it->is_iso_sha_tail && src_iso_fd >= 0) {
       if (!nbz_iso_advance_sha(src_iso_fd, &iso_sha_ctx, &iso_hash_pos, cap->recipe.orig_arc_size, io_buf, io_cap)) {
         goto cleanup_cap;
@@ -36498,7 +37952,7 @@ static int nbz_write_capsule_to_tar_impl(nbz_stream_encoder_t *enc, const char *
       continue;
     }
 
-    /* 3. Configurable 5-layer default / chosen / unlimited recursive expansion for embedded archives */
+    /* 3. configurable 5-layer default / chosen / unlimited recursive expansion for embedded archives */
     if (!g_stop_and_save && !g_global_fast_req &&
         nbz_can_recurse_embedded(nest_depth) && it->typeflag == NBZ_TAR_TYPE_INNER_FILE && it->size >= 10ULL &&
         strcmp(it->rel_path, "__nbz_iso_skeleton.bin") != 0 &&
@@ -36753,14 +38207,14 @@ cleanup_cap:
   return all_ok;
 }
 
-/* ---------------- Recompress Extracted Temp-Dir Back Into Original Archive ---------------- */
+/* ---------------- recompress extracted temp-dir back into original archive ---------------- */
 
 static int nbz_recompress_from_tempdir(const char *temp_dir, const nbz_recomp_recipe_t *rcp,
                                        const char *out_arc_path, int verify_sha) {
   char files_dir[PATH_MAX + 32];
   snprintf(files_dir, sizeof(files_dir), "%s/files", temp_dir);
 
-  /* 1. Unpack optional aux_buf (either TAR skeleton for inner_is_tar or __nbz_meta.bin for zip/gz) */
+  /* 1. unpack optional aux_buf (either tar skeleton for inner_is_tar or __nbz_meta.bin for zip/gz) */
   if (rcp->aux_len > 0U && rcp->aux_raw_len > 0U) {
     uint8_t *raw_aux = (uint8_t *)malloc(rcp->aux_raw_len);
     if (!raw_aux) return 0;
@@ -36796,7 +38250,7 @@ static int nbz_recompress_from_tempdir(const char *temp_dir, const nbz_recomp_re
       rcp->arc_fmt != NBZ_ARC_DEB_AR && rcp->arc_fmt != NBZ_ARC_RPM &&
       rcp->arc_fmt != NBZ_ARC_ISO &&
       rcp->work_rel_name[0] != '\0') {
-    /* Move single extracted file from temp_dir/files/<work_rel_name> to temp_dir/<work_rel_name> */
+    /* move single extracted file from temp_dir/files/<work_rel_name> to temp_dir/<work_rel_name> */
     char src_f[PATH_MAX + 300], dst_f[PATH_MAX + 300];
     snprintf(src_f, sizeof(src_f), "%s/%s", files_dir, rcp->work_rel_name);
     snprintf(dst_f, sizeof(dst_f), "%s/%s", temp_dir,  rcp->work_rel_name);
@@ -36810,7 +38264,7 @@ static int nbz_recompress_from_tempdir(const char *temp_dir, const nbz_recomp_re
     }
   }
 
-  /* 2. Execute Pure-C in-process builder (@nbz-c / legacy __NBZ_HELPER__) or external CLI command */
+  /* 2. execute pure-c in-process builder (@nbz-c / legacy __nbz_helper__) or external cli command */
   char raw_recomp_p[PATH_MAX + 48];
   snprintf(raw_recomp_p, sizeof(raw_recomp_p), "%s/__nbz_recomp.arc", temp_dir);
   const char *cmd_out_target = (rcp->patch_mode == 0U) ? out_arc_path : raw_recomp_p;
@@ -36878,7 +38332,7 @@ static int nbz_recompress_from_tempdir(const char *temp_dir, const nbz_recomp_re
     }
   }
 
-  /* 3. Apply optional residual delta patch if patch_mode == 1 */
+  /* 3. apply optional residual delta patch if patch_mode == 1 */
   if (rcp->patch_mode == 1U) {
     struct stat st_r;
     if (stat(raw_recomp_p, &st_r) != 0 || rcp->patch_raw_len == 0U ||
@@ -36913,7 +38367,7 @@ static int nbz_recompress_from_tempdir(const char *temp_dir, const nbz_recomp_re
     if (!wok) return 0;
   }
 
-  /* 4. Verify reconstructed archive size & SHA-256 against original archive! */
+  /* 4. verify reconstructed archive size & sha-256 against original archive! */
   struct stat st_f;
   if (stat(out_arc_path, &st_f) != 0 || (uint64_t)st_f.st_size != rcp->orig_arc_size) {
     fprintf(stderr, "[neobyter] error: reconstructed archive size mismatch (got %" PRIu64 ", expected %" PRIu64 ").\n",
@@ -36933,7 +38387,7 @@ static int nbz_recompress_from_tempdir(const char *temp_dir, const nbz_recomp_re
 }
 
 /* ============================================================================
- * 10. Streaming Sinks (Single-File, USTAR/PAX Tar Extractor/Filter) & Self-Test
+ * 10. streaming sinks (single-file, ustar/pax tar extractor/filter) & self-test
  * ============================================================================ */
 
 typedef struct {
@@ -36970,7 +38424,7 @@ static int nbz_single_extract_sink_cb(const uint8_t *data, size_t len, void *ctx
   return (wlen == 0U) ? 1 : fwrite_full(wptr, wlen, s->ofp);
 }
 
-/* Streaming USTAR/PAX Tar State Machine (handles Extract, Test Validation, Append-Copy & --remove!) */
+/* streaming ustar/pax tar state machine (handles extract, test validation, append-copy & --remove!) */
 typedef enum {
   NBZ_TS_HEADER = 0,
   NBZ_TS_META_DATA,
@@ -37062,7 +38516,7 @@ typedef struct {
   int64_t              out_mtime;
   uint64_t             iso_written;
   uint64_t             iso_next_flen;
-  FILE                *dest_fp; /* Non-NULL if writing to stdout or single_recomp_ofp */
+  FILE                *dest_fp; /* non-null if writing to stdout or single_recomp_ofp */
   FILE                *iso_skel_fp;
   FILE                *iso_out_fp;
   nbz_sha256_ctx_t     iso_sha_ctx;
@@ -37096,18 +38550,18 @@ typedef struct {
   uint32_t              seq_counter;
   uint32_t              matched_cnt;
 
-  /* Mode configuration */
-  int                   verify_only;  /* -t mode: validate TAR & capsule recompression */
+  /* mode configuration */
+  int                   verify_only;  /* -t mode: validate tar & capsule recompression */
   int                   verify_checksum;
-  int                   repack_mode;  /* -a / --remove: forward retained TAR members to repacker */
+  int                   repack_mode;  /* -a / --remove: forward retained tar members to repacker */
   nbz_stream_encoder_t *repack_enc;
   nbz_tar_index_list_t *repack_idx;
   const nbz_str_list_t *remove_globs;
   int                   register_kept_in_session;
 
-  /* Extract mode configuration */
+  /* extract mode configuration */
   const char           *base_dir;
-  FILE                 *single_recomp_ofp; /* Single-file recompressed .nbz output stream */
+  FILE                 *single_recomp_ofp; /* single-file recompressed .nbz output stream */
   int                   to_stdout;
   int                   dry_run;
   int                   no_clobber;
@@ -37121,7 +38575,7 @@ typedef struct {
   const nbz_str_list_t *exclude_globs;
   const nbz_str_list_t *promote_arc_paths;
 
-  /* Active member streaming state */
+  /* active member streaming state */
   int                   cur_active_write;
   int                   cur_is_cap_child;
   int                   cur_keep_inner_meta;
@@ -37141,7 +38595,7 @@ typedef struct {
   uint32_t              cur_mtime_nsec;
   uint64_t              cur_file_off;
 
-  /* Clone resolution & --remove promotion state */
+  /* clone resolution & --remove promotion state */
   nbz_path_map_t        extracted_map;
   nbz_path_map_t        needed_clone_sources;
   int                   stage_all_skipped_on_pipe;
@@ -37150,7 +38604,7 @@ typedef struct {
   nbz_clone_promo_t    *promos;
   size_t                promo_cnt;
 
-  /* Dynamic heap recompression capsule stack (supports unlimited nested archive depth!) */
+  /* dynamic heap recompression capsule stack (supports unlimited nested archive depth!) */
   nbz_tar_entry_meta_t  pending_rcp_entry;
   char                  pending_rcp_clean[512];
   nbz_active_capsule_t *cap_stack;
@@ -37661,7 +39115,7 @@ static int nbz_tar_sink_on_recomp_manifest(nbz_tar_sink_t *ts) {
   snprintf(clean_rel_buf, sizeof(clean_rel_buf), "%s", ts->pending_rcp_clean);
   const char *clean_rel = clean_rel_buf;
 
-  /* 1. Already inside a skipped parent capsule */
+  /* 1. already inside a skipped parent capsule */
   if (ts->cap_depth > 0 && ts->cap_stack[ts->cap_depth - 1].skip_only) {
     nbz_active_capsule_t *c = &ts->cap_stack[ts->cap_depth++];
     memset(c, 0, sizeof(*c));
@@ -37671,7 +39125,7 @@ static int nbz_tar_sink_on_recomp_manifest(nbz_tar_sink_t *ts) {
     return nbz_tar_sink_complete_ready_capsules(ts);
   }
 
-  /* 2. Repack mode (-a / --remove) */
+  /* 2. repack mode (-a / --remove) */
   if (ts->repack_mode) {
     if (ts->cap_depth == 0 && ts->remove_globs && ts->remove_globs->count > 0U &&
         nbz_matches_any_glob(ts->remove_globs, e.path)) {
@@ -37747,7 +39201,7 @@ static int nbz_tar_sink_on_recomp_manifest(nbz_tar_sink_t *ts) {
     return nbz_tar_sink_complete_ready_capsules(ts);
   }
 
-  /* 3. Verify-only mode (-t) */
+  /* 3. verify-only mode (-t) */
   if (ts->verify_only) {
     int parent_idx = ts->cap_depth - 1;
     int is_iso_v2 = (rcp.arc_fmt == NBZ_ARC_ISO && rcp.zlib_strategy == NBZ_ISO_STREAM_MAGIC_STRAT);
@@ -37780,7 +39234,7 @@ static int nbz_tar_sink_on_recomp_manifest(nbz_tar_sink_t *ts) {
     return nbz_tar_sink_complete_ready_capsules(ts);
   }
 
-  /* 4. Extract mode (-x) */
+  /* 4. extract mode (-x) */
   int stage_only = 0;
   if (ts->cap_depth == 0 && !ts->single_recomp_ofp) {
     int filtered_out = 0;
@@ -38129,7 +39583,7 @@ static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
     return 0;
   }
 
-  /* Handle Recompression Capsule Manifest ('R') */
+  /* handle recompression capsule manifest ('r') */
   if (tf == NBZ_TAR_TYPE_RECOMP) {
     if (e.size < 68ULL || e.size > (32ULL << 20U)) return 0;
     size_t msz = (size_t)e.size;
@@ -38147,7 +39601,7 @@ static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
     return 1;
   }
 
-  /* Handle Inner Capsule Entries ('F', 'D', 'S') */
+  /* handle inner capsule entries ('f', 'd', 's') */
   if (is_inner_tf) {
     if (ts->cap_depth <= 0) return 0;
     nbz_active_capsule_t *c = &ts->cap_stack[ts->cap_depth - 1];
@@ -38189,7 +39643,7 @@ static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
       return 1;
     }
 
-    /* Active extraction (or -t verification) into <c->temp_dir>/files/<clean_rel> */
+    /* active extraction (or -t verification) into <c->temp_dir>/files/<clean_rel> */
     char inner_dst[PATH_MAX + 548];
     snprintf(inner_dst, sizeof(inner_dst), "%s/files/%s", c->temp_dir, clean_rel);
     if (tf == NBZ_TAR_TYPE_INNER_DIR) {
@@ -38225,7 +39679,7 @@ static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
       return 1;
     }
 
-    /* NBZ_TAR_TYPE_INNER_FILE */
+    /* nbz_tar_type_inner_file */
     if (!mkdir_parents(inner_dst, 0755U)) return 0;
     FILE *ofp = fopen(inner_dst, "wb");
     if (!ofp) return 0;
@@ -38247,7 +39701,7 @@ static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
     return 1;
   }
 
-  /* Reject unexpected non-capsule TAR member while a capsule is still open */
+  /* reject unexpected non-capsule tar member while a capsule is still open */
   if (ts->cap_depth != 0) return 0;
 
   if (ts->verify_only) {
@@ -38267,7 +39721,7 @@ static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
     return 1;
   }
 
-  /* Repack mode (-a append existing members or --remove filter) */
+  /* repack mode (-a append existing members or --remove filter) */
   if (ts->repack_mode) {
     if (ts->remove_globs && ts->remove_globs->count > 0U && nbz_matches_any_glob(ts->remove_globs, e.path)) {
       ts->matched_cnt++;
@@ -38352,7 +39806,7 @@ static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
     return 1;
   }
 
-  /* Extract mode (-x) */
+  /* extract mode (-x) */
   if (ts->extract_globs && ts->extract_globs->count > 0U && !nbz_matches_any_glob(ts->extract_globs, e.path)) {
     if (!ts->dry_run && e.typeflag == '0' && nbz_tar_sink_needs_clone_staging(ts, clean_rel)) {
       return nbz_tar_sink_start_stage_only_reg(ts, clean_rel, e.size);
@@ -38441,7 +39895,7 @@ static int nbz_tar_sink_on_header(nbz_tar_sink_t *ts) {
     if (!mkdir_parents(full_dst, 0755U)) return 0;
     if (dst_exists) (void)unlink(full_dst);
 #ifdef _WIN32
-    /* Defer Win32 symlink creation/fallback until finalize() after all regular files & clones exist */
+    /* defer win32 symlink creation/fallback until finalize() after all regular files & clones exist */
     if (ts->sym_fixup_cnt >= ts->sym_fixup_cap) {
       size_t nc = (ts->sym_fixup_cap == 0U) ? 16U : (ts->sym_fixup_cap * 2U);
       nbz_sym_fixup_t *ns = (nbz_sym_fixup_t *)realloc(ts->sym_fixups, nc * sizeof(nbz_sym_fixup_t));
@@ -38593,7 +40047,7 @@ static int nbz_tar_sink_cb(const uint8_t *data, size_t len, void *ctx) {
 }
 
 static int nbz_tar_sink_finalize(nbz_tar_sink_t *ts) {
-  /* Reject truncated inner TAR stream or unclosed recompression capsule! */
+  /* reject truncated inner tar stream or unclosed recompression capsule! */
   if (ts->st == NBZ_TS_META_DATA || ts->st == NBZ_TS_FILE_DATA ||
       ts->hdr_fill != 0U || ts->cap_depth != 0) {
     return 0;
@@ -38661,7 +40115,7 @@ static void nbz_fp_vec_push_buf(nbz_fp_vec_t *v, const uint8_t *buf, size_t len)
 static void nbz_fp_vec_push_file_or_slice(nbz_fp_vec_t *v, const char *fs_path, int slice_fd,
                                           uint64_t slice_off, uint64_t size) {
   if (size < 64ULL) return;
-  /* Cap sampling per single huge inner item to 32 MiB so fingerprinting stays instant */
+  /* cap sampling per single huge inner item to 32 mib so fingerprinting stays instant */
   uint64_t lim = (size > (32ULL << 20U)) ? (32ULL << 20U) : size;
   const size_t bcap = 262144U;
   uint8_t *buf = (uint8_t *)malloc(bcap);
@@ -38850,11 +40304,11 @@ static uint64_t nbz_trial_preset_allow_num(int level, int ultra_mode) {
   return 100ULL;
 }
 
-/* Physics-calibrated fast-trial preset projection:
- * Higher tournament levels (4 MiB BWT / 25-bit Context Mixer) shrink ONLY the compressible signal
- * fraction `(raw_stream_bytes - rcmp_cost) / raw_stream_bytes`, NEVER incompressible white-noise bytes!
- * Eliminates the phantom 32% discount on uncompressible media `.tar.xz` archives (preventing expansion)
- * while matching actual CM/BWT byte counts on real C/C++/text source trees to within < 1%! */
+/* physics-calibrated fast-trial preset projection:
+ * higher tournament levels (4 mib bwt / 25-bit context mixer) shrink only the compressible signal
+ * fraction `(raw_stream_bytes - rcmp_cost) / raw_stream_bytes`, never incompressible white-noise bytes!
+ * eliminates the phantom 32% discount on uncompressible media `.tar.xz` archives (preventing expansion)
+ * while matching actual cm/bwt byte counts on real c/c++/text source trees to within < 1%! */
 static uint64_t nbz_scale_trial_rcmp_by_compressibility(uint64_t rcmp_cost,
                                                         uint64_t raw_stream_bytes,
                                                         int level, int ultra_mode) {
@@ -38872,9 +40326,9 @@ static uint64_t nbz_scale_trial_rcmp_by_compressibility(uint64_t rcmp_cost,
   return nbz_muldiv_u64(rcmp_cost, 100ULL - eff_disc, 100ULL);
 }
 
-/* Populate a read-only overlay atop `base->cdc_idx` AND incrementally cache unflushed staged blocks
- * (`base->batch`) plus `base->cur_slice` so trials on adjacent sibling packages (< 32 MiB apart) see
- * 100% of shared FastCDC chunks in O(new_bytes) without re-hashing across small inner archives! */
+/* populate a read-only overlay atop `base->cdc_idx` and incrementally cache unflushed staged blocks
+ * (`base->batch`) plus `base->cur_slice` so trials on adjacent sibling packages (< 32 mib apart) see
+ * 100% of shared fastcdc chunks in o(new_bytes) without re-hashing across small inner archives! */
 static int nbz_init_pending_cdc_overlay(const nbz_stream_encoder_t *base,
                                         nbz_cdc_index_t *tr_idx,
                                         uint32_t *next_blk_out) {
@@ -38905,7 +40359,7 @@ static int nbz_init_pending_cdc_overlay(const nbz_stream_encoder_t *base,
   }
   if (!nbz_cdc_index_init_overlay(tr_idx, parent_idx)) return 0;
   if (base->cur_slice && base->cur_slice_len >= CDC_V2_MIN_LOOKUP) {
-    /* Skip SHAKE-256 ingestion when cur_slice is unsegmented verified white noise (e.g. raw .xz/.mp4) */
+    /* skip shake-256 ingestion when cur_slice is unsegmented verified white noise (e.g. raw .xz/.mp4) */
     int skip_wn_cur = (base->cur_bounds_cnt == 0U && base->cur_slice_len >= 65536U &&
                        nbz_is_true_white_noise(base->cur_slice, base->cur_slice_len, 0ULL, 0ULL)) ? 1 : 0;
     if (!skip_wn_cur) {
@@ -38922,7 +40376,7 @@ static int nbz_init_pending_cdc_overlay(const nbz_stream_encoder_t *base,
 
 static int nbz_init_trial_fork_from_enc(const nbz_stream_encoder_t *base, nbz_stream_encoder_t *tr, int fast_trial) {
   nbz_enc_wait_inflight_global();
-  /* Use level 4 (not 3!) on fast trials so Order-2 Context rANS + Order-8 LZP (`BIGHASH_CTX`) is active! */
+  /* use level 4 (not 3!) on fast trials so order-2 context rans + order-8 lzp (`bighash_ctx`) is active! */
   int t_lvl = (fast_trial && base->level > 4) ? 4 : base->level;
   int t_ult = fast_trial ? 0 : base->ultra_mode;
   int t_thr = (int)base->batch_workers;
@@ -38943,8 +40397,8 @@ static int nbz_init_trial_fork_from_enc(const nbz_stream_encoder_t *base, nbz_st
   tr->total_blocks    = next_blk;
   tr->total_in_bytes  = base->total_in_bytes;
   if (!fast_trial && base->cur_slice && base->cur_slice_len > 0U) {
-    /* Copy at most the trailing 32 KiB of cur_slice so local intra-block LZ overlap is preserved
-     * without re-compressing up to 4 MiB x 3 on every small archive in a multi-file session! */
+    /* copy at most the trailing 32 kib of cur_slice so local intra-block lz overlap is preserved
+     * without re-compressing up to 4 mib x 3 on every small archive in a multi-file session! */
     const size_t max_tail = 32768U;
     size_t copy_len = (base->cur_slice_len > max_tail) ? max_tail : base->cur_slice_len;
     size_t skip_off = base->cur_slice_len - copy_len;
@@ -39008,7 +40462,7 @@ static NBZ_NOINLINE int nbz_fast_raw_stream_profitable(const nbz_stream_encoder_
   tr.pipe_lru_blocks = base_enc->pipe_lru_blocks;
   tr.total_blocks    = next_blk;
 
-  /* Stream raw_path (walking USTAR 512-byte member boundaries when it's a .tar!) */
+  /* stream raw_path (walking ustar 512-byte member boundaries when it's a .tar!) */
   const size_t io_cap = 262144U;
   uint8_t *io_buf = (uint8_t *)malloc(io_cap);
   if (!io_buf) {
@@ -39098,17 +40552,17 @@ static int nbz_measure_sub_capsule_profitable(const nbz_stream_encoder_t *base_e
                                               int no_meta,
                                               uint32_t *excess_out) {
   if (excess_out) *excess_out = 0U;
-  /* Fast-path for highly compressible nested Deflate (.gz/.zip) archives (>= 3x expansion ratio, e.g.
-   * Sources.gz or .orig.tar.gz source trees): at level >= 4 / ultra with >= 1 MiB blocks, whole-block
-   * 4 MiB LZ/Context + cross-package FastCDC reliably beats 32 KiB Deflate without encoding twice! */
+  /* fast-path for highly compressible nested deflate (.gz/.zip) archives (>= 3x expansion ratio, e.g.
+   * sources.gz or .orig.tar.gz source trees): at level >= 4 / ultra with >= 1 mib blocks, whole-block
+   * 4 mib lz/context + cross-package fastcdc reliably beats 32 kib deflate without encoding twice! */
   if ((base_enc->ultra_mode || base_enc->level >= 4) &&
       base_enc->block_size >= (1U << 20U) &&
       (cap->recipe.arc_fmt == NBZ_ARC_GZ || cap->recipe.arc_fmt == NBZ_ARC_ZIP) &&
       st->st_size > 0 && cap->est_tar_bytes >= (uint64_t)st->st_size * 3ULL) {
     return 1;
   }
-  /* True raw cost inside outer NBZ stream: USTAR512/Subblock-Split compresses the 512B header + 0-pad to ~32 B;
-   * require >= ~0.4% + 128 B real payload savings before paying 'R' capsule extraction cost (unless sibling lookahead promotes it)! */
+  /* true raw cost inside outer nbz stream: ustar512/subblock-split compresses the 512b header + 0-pad to ~32 b;
+   * require >= ~0.4% + 128 b real payload savings before paying 'r' capsule extraction cost (unless sibling lookahead promotes it)! */
   uint64_t raw_cost = (uint64_t)st->st_size + 32ULL;
   uint64_t min_margin = ((uint64_t)st->st_size >> 8U) + 128ULL;
   int t_lvl = (base_enc->level > 4) ? 4 : base_enc->level;
@@ -39276,7 +40730,7 @@ static int nbz_measure_single_recomp_smaller(const char *in_p, const struct stat
   return (scaled_rcmp < b_raw) ? 1 : 0;
 }
 
-/* Stream session files [start_idx .. g_session_count) directly into `enc` in 256 KiB chunks */
+/* stream session files [start_idx .. g_session_count) directly into `enc` in 256 kib chunks */
 static NBZ_NOINLINE int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *enc, nbz_tar_index_list_t *tlist,
                                            uint32_t start_idx, int deref_symlinks, int no_meta) {
   const size_t io_cap = 262144U;
@@ -39315,8 +40769,8 @@ static NBZ_NOINLINE int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *en
     }
     nbz_prog_push_layer(0, arc_path, S_ISREG(st.st_mode) ? ((uint64_t)st.st_size > 0ULL ? (uint64_t)st.st_size : 1ULL) : 1ULL);
 
-    /* Whole-File & Archive-Capsule Content-Addressed Clone Deduplication ('C'):
-     * Eliminates duplicate payload blocks and skips redundant archive capsule decomposition! */
+    /* whole-file & archive-capsule content-addressed clone deduplication ('c'):
+     * eliminates duplicate payload blocks and skips redundant archive capsule decomposition! */
     uint64_t reg_fsz = 0ULL;
     uint8_t  reg_sha[32], reg_h64[64];
     int      have_reg_sha = 0;
@@ -39366,8 +40820,8 @@ static NBZ_NOINLINE int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *en
       }
     }
 
-    /* Automatic Extraction + Exhaustive Command/RAM Recompression Capsule for Archive Files:
-     * Try recompression first; if standalone output is >= raw storage, catalog internal contents
+    /* automatic extraction + exhaustive command/ram recompression capsule for archive files:
+     * try recompression first; if standalone output is >= raw storage, catalog internal contents
      * and only recompress if cross-file/cross-archive deduplication tests strictly smaller! */
     if (S_ISREG(st.st_mode) && g_opt_recompress && nbz_detect_archive_format(fs_path) != NBZ_ARC_NONE) {
       nbz_prepared_capsule_t cap;
@@ -39376,8 +40830,8 @@ static NBZ_NOINLINE int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *en
         int do_recomp = 1;
         nbz_arc_cat_entry_t cur_cat;
         memset(&cur_cat, 0, sizeof(cur_cat));
-        /* Skip full-archive measure_only dry-runs ONLY on multi-file ISOs (uncompressed container)
-         * or huge (> 64 MiB compressed / > 256 MiB unpacked) archives; test compressed archives via fast_tr! */
+        /* skip full-archive measure_only dry-runs only on multi-file isos (uncompressed container)
+         * or huge (> 64 mib compressed / > 256 mib unpacked) archives; test compressed archives via fast_tr! */
         int run_trial = !(cap.recipe.arc_fmt == NBZ_ARC_ISO && cap.item_cnt > 2U) &&
                         ((uint64_t)st.st_size <= (64ULL << 20U)) &&
                         (cap.est_tar_bytes <= (256ULL << 20U));
@@ -39398,7 +40852,7 @@ static NBZ_NOINLINE int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *en
             do_recomp = 0;
             uint32_t excess = (scaled_rcmp - raw_delta > 0xFFFFFFFFULL) ? 0xFFFFFFFFU : (uint32_t)(scaled_rcmp - raw_delta);
             nbz_extract_capsule_content_fps(&cap, arc_path, excess, &cur_cat);
-            /* Look ahead across remaining session files: if shared internal contents exceed excess,
+            /* look ahead across remaining session files: if shared internal contents exceed excess,
              * test combined recompression and promote immediately if testing proves smaller! */
             if (cur_cat.n_fps > 0U) {
               for (uint32_t j = i + 1U; j < g_session_count && !do_recomp; ++j) {
@@ -39443,7 +40897,7 @@ static NBZ_NOINLINE int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *en
           nbz_prog_pop_to_depth(0);
           continue;
         }
-        /* Standalone recompression was >= raw: retain internal content catalog for future dedup & store raw! */
+        /* standalone recompression was >= raw: retain internal content catalog for future dedup & store raw! */
         nbz_enc_push_deferred_cat(enc, &cur_cat);
         nbz_free_prepared_capsule(&cap);
       }
@@ -39517,7 +40971,7 @@ static NBZ_NOINLINE int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *en
             fclose(fp); free(io_buf);
             return 0;
           }
-          /* File truncated concurrently on disk: zero-pad to preserve USTAR alignment */
+          /* file truncated concurrently on disk: zero-pad to preserve ustar alignment */
           memset(io_buf, 0, want - got);
           if (!nbz_enc_write(enc, io_buf, want - got)) { fclose(fp); free(io_buf); return 0; }
           rem -= (uint64_t)(want - got);
@@ -39561,10 +41015,10 @@ static NBZ_NOINLINE int nbz_stream_session_files_to_tar(nbz_stream_encoder_t *en
 }
 
 /*
- * Fast Zero-Recompress Block-Preserving Append (-a) with Full Whole-Archive 512-Bit SHA-512 Pre-Indexing!
- * Copies existing complete BLK3 blocks before the 1024-byte TAR EOF trailer without re-compressing,
+ * fast zero-recompress block-preserving append (-a) with full whole-archive 512-bit sha-512 pre-indexing!
+ * copies existing complete blk3 blocks before the 1024-byte tar eof trailer without re-compressing,
  * indexes every canonical chunk across all existing blocks into `enc->cdc_idx`, and feeds only the
- * partial tail block (minus the 1024-byte EOF trailer) into `enc` so newly appended files deduplicate
+ * partial tail block (minus the 1024-byte eof trailer) into `enc` so newly appended files deduplicate
  * 100% against already-archived members!
  */
 static int nbz_can_fast_append_tar(const nbz_archive_info_t *old_info, size_t target_block_size, int no_meta) {
@@ -39640,10 +41094,10 @@ static void nbz_ingest_v2_rcp_canon_spans(nbz_cdc_index_t *cdc_idx, uint32_t blk
   free(raw_rcp);
 }
 
-/* Passive streaming TAR scanner for fast `-a` append:
- * Discovers exact ('0' & inner 'F') payload boundaries AND indexes ('0' & 'R') SHA-256 into `file_dedup`! */
+/* passive streaming tar scanner for fast `-a` append:
+ * discovers exact ('0' & inner 'f') payload boundaries and indexes ('0' & 'r') sha-256 into `file_dedup`! */
 typedef struct {
-  int              st; /* 0=HDR, 1=META, 2=DATA, 3=PAD, 4=DONE */
+  int              st; /* 0=hdr, 1=meta, 2=data, 3=pad, 4=done */
   uint8_t          hdr[512];
   size_t           hdr_fill;
   char             meta_tf;
@@ -40002,7 +41456,7 @@ static NBZ_NOINLINE int nbz_fast_append_existing_tar(nbz_stream_encoder_t *enc,
     }
 
     if (cum_raw + (uint64_t)raw_slen <= keep_raw_limit) {
-      /* Preserve compressed BLK3 frame verbatim on disk (zero re-compression!) */
+      /* preserve compressed blk3 frame verbatim on disk (zero re-compression!) */
       uint32_t out_bidx = enc->total_blocks++;
       uint8_t bhdr[36];
       write_be32(bhdr + 0U, NBZ_MAGIC_BLK3);
@@ -40022,7 +41476,7 @@ static NBZ_NOINLINE int nbz_fast_append_existing_tar(nbz_stream_encoder_t *enc,
       enc->total_in_bytes += (uint64_t)raw_slen;
       nbz_sha256_update(&enc->stream_sha, raw_ptr, raw_slen);
 
-      /* Index preserved block's canonical chunks into enc->cdc_idx for deduplicating new files! */
+      /* index preserved block's canonical chunks into enc->cdc_idx for deduplicating new files! */
       while (rb_cursor < n_raw_bounds && raw_bounds[rb_cursor] <= cum_raw) rb_cursor++;
       if ((bflags & NBZ_BLK_FLAG_ANY_CDC) == 0U) {
         size_t nb = 0U, tk = rb_cursor;
@@ -40044,7 +41498,7 @@ static NBZ_NOINLINE int nbz_fast_append_existing_tar(nbz_stream_encoder_t *enc,
         nbz_cdc_index_ingest_canon_span(&enc->cdc_idx, out_bidx, 0U, dec_canon, olen, NULL, 0U);
       }
     } else {
-      /* Tail block overlapping the 1024-byte TAR zero trailer: feed prefix into `enc` with boundaries! */
+      /* tail block overlapping the 1024-byte tar zero trailer: feed prefix into `enc` with boundaries! */
       size_t keep_len = (cum_raw < keep_raw_limit) ? (size_t)(keep_raw_limit - cum_raw) : 0U;
       for (size_t z = keep_len; z < (size_t)raw_slen; ++z) {
         if (raw_ptr[z] != 0U) { ok = 0; break; }
@@ -40085,7 +41539,7 @@ static NBZ_NOINLINE int nbz_fast_append_existing_tar(nbz_stream_encoder_t *enc,
   return (ok && cum_raw == old_info->orig_total_bytes) ? 1 : 0;
 }
 
-/* ---------------- Built-in Fast Self-Test (`./neobyter --test` with no archive) ---------------- */
+/* ---------------- built-in fast self-test (`./neobyter --test` with no archive) ---------------- */
 
 static int nbz_selftest_mem_sink(const uint8_t *data, size_t len, void *ctx) {
   nbz_lz_planes_t *acc = (nbz_lz_planes_t *)ctx;
@@ -40099,7 +41553,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   printf("neobyter %s -- running built-in codec & streaming container self-test...\n", NBZ_VERSION_STR);
   fflush(stdout);
 
-  /* 1. FIPS 180-4 SHA-256/SHA-512 + FIPS 202 SHA3-512/SHAKE-256 (1024b) + 16b/20b/24b Rainbow bijections */
+  /* 1. fips 180-4 sha-256/sha-512 + fips 202 sha3-512/shake-256 (1024b) + 16b/20b/24b rainbow bijections */
   printf("  [1/14] SHA-256/512, FIPS 202 SHAKE-256 (1024b) & 16b/20b/24b mmap Rainbow... ");
   fflush(stdout);
   {
@@ -40163,7 +41617,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 2. SHA-512 Full-Singleton + BF16/FP8 Sign-Magnitude Rainbow Tensor Compression */
+  /* 2. sha-512 full-singleton + bf16/fp8 sign-magnitude rainbow tensor compression */
   printf("  [2/14] SHA-512 Rainbow (BF16/FP8 sign-mag & 20-bit modes)... ");
   fflush(stdout);
   {
@@ -40194,7 +41648,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 3. Legacy V1 CDC Ring Round-Trip (Backward Compatibility Contract) */
+  /* 3. legacy v1 cdc ring round-trip (backward compatibility contract) */
   printf("  [3/14] Legacy V1 256-bit SHA-256 CDC ring compatibility... ");
   fflush(stdout);
   {
@@ -40225,30 +41679,30 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 4. Whole-Archive V2 512-Bit SHA-512 CDC Deduplication Across Evicted LRU Distance */
+  /* 4. whole-archive v2 512-bit sha-512 cdc deduplication across evicted lru distance */
   printf("  [4/14] Whole-archive 1024-bit SHAKE-256 CDC random-access dedup... ");
   fflush(stdout);
   {
     FILE *tfp = nbz_tmpfile();
     if (!tfp) { printf("FAIL (tmpfile)\n"); return 1; }
     const size_t blk_sz = 65536U;
-    const size_t total  = 16U * blk_sz; /* 16 blocks > 8-slot LRU -> forces random-access seek! */
+    const size_t total  = 16U * blk_sz; /* 16 blocks > 8-slot lru -> forces random-access seek! */
     uint8_t *src = (uint8_t *)malloc(total);
     uint8_t *dst = (uint8_t *)malloc(total);
     if (!src || !dst) { fclose(tfp); free(src); free(dst); return 1; }
 
     uint64_t xs = 0x9E3779B97F4A7C15ULL;
-    /* Blocks 0..1: incompressible random payload A (128 KiB) */
+    /* blocks 0..1: incompressible random payload a (128 kib) */
     for (size_t i = 0U; i < 2U * blk_sz; ++i) {
       xs ^= xs >> 12U; xs ^= xs << 25U; xs ^= xs >> 27U;
       src[i] = (uint8_t)((xs * 0x2545F4914F6CDD1DULL) >> 56U);
     }
-    /* Blocks 2..13: distinct incompressible random spacer (768 KiB > 8*64 KiB LRU!) */
+    /* blocks 2..13: distinct incompressible random spacer (768 kib > 8*64 kib lru!) */
     for (size_t i = 2U * blk_sz; i < 14U * blk_sz; ++i) {
       xs ^= xs >> 12U; xs ^= xs << 25U; xs ^= xs >> 27U;
       src[i] = (uint8_t)((xs * 0x2545F4914F6CDD1DULL) >> 56U);
     }
-    /* Blocks 14..15: exact duplicate of blocks 0..1 */
+    /* blocks 14..15: exact duplicate of blocks 0..1 */
     memcpy(src + 14U * blk_sz, src, 2U * blk_sz);
 
     nbz_stream_encoder_t enc;
@@ -40256,7 +41710,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
     int eok = nbz_enc_init(&enc, tfp, blk_sz, 6, 0, num_threads, 0, 1, NULL, total) &&
               nbz_enc_write(&enc, src, total) &&
               nbz_enc_finish(&enc, NULL, 0U, &written);
-    /* Unaligned raw-stream splice: 1 straddling ~8-12 KiB Gear chunk misses, remaining ~114+ KiB deduplicates! */
+    /* unaligned raw-stream splice: 1 straddling ~8-12 kib gear chunk misses, remaining ~114+ kib deduplicates! */
     if (!eok || written >= total - 98304U) {
       fclose(tfp); free(src); free(dst);
       printf("FAIL (dedup written=%" PRIu64 ")\n", written);
@@ -40279,7 +41733,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 5. Big-Hash 64-Bit LZ + Order-2/LZP Context rANS + 512 KiB BWT Direct Codec Round-Trips */
+  /* 5. big-hash 64-bit lz + order-2/lzp context rans + 512 kib bwt direct codec round-trips */
   printf("  [5/14] Big-Hash 64b LZ, Order-2/LZP Context rANS & 4M BWT... ");
   fflush(stdout);
   {
@@ -40291,7 +41745,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
     for (size_t i = 0U; i < n; ++i) {
       buf[i] = (uint8_t)("static inline uint64_t nbz_hash8_big(uint64_t x) { return x * 0x9E3779B9ULL; }\n"[i % 79U]);
     }
-    /* Introduce a 4 KiB duplicate separated by > 160 KiB */
+    /* introduce a 4 kib duplicate separated by > 160 kib */
     for (size_t i = 0U; i < 4096U; ++i) buf[1024U + i] = (uint8_t)((i * 131U + 17U) & 0xFFU);
     memcpy(buf + 170000U, buf + 1024U, 4096U);
 
@@ -40316,7 +41770,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 6. Ultra (-u) 12-Codec Tournament Round-Trip */
+  /* 6. ultra (-u) 12-codec tournament round-trip */
   printf("  [6/14] Ultra (-u) 16-codec tournament & sub-block split... ");
   fflush(stdout);
   {
@@ -40340,7 +41794,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 7. Small-File Boundary-Cut CDC Deduplication (4 KiB duplicates across 300 KiB spacer) */
+  /* 7. small-file boundary-cut cdc deduplication (4 kib duplicates across 300 kib spacer) */
   printf("  [7/14] Boundary-cut 4 KiB duplicate deduplication across 300 KiB... ");
   fflush(stdout);
   {
@@ -40352,7 +41806,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
       xs ^= xs >> 12U; xs ^= xs << 25U; xs ^= xs >> 27U;
       src[i] = (uint8_t)((xs * 0x2545F4914F6CDD1DULL) >> 56U);
     }
-    /* Copy 4 KiB payload at [512..4608) to [305152..309248) with simulated different 512B TAR headers! */
+    /* copy 4 kib payload at [512..4608) to [305152..309248) with simulated different 512b tar headers! */
     memcpy(src + 305152U, src + 512U, 4096U);
     uint32_t bounds[4] = { 512U, 4608U, 305152U, 309248U };
     nbz_cdc_index_t cidx;
@@ -40372,7 +41826,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 8. Streaming NBZ3 Container + Parallel Decode + Bit-Rot Detection */
+  /* 8. streaming nbz3 container + parallel decode + bit-rot detection */
   printf("  [8/14] Streaming NBZ3 container & SHA-256 bit-rot detection... ");
   fflush(stdout);
   {
@@ -40407,7 +41861,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
       return 1;
     }
 
-    /* Flip 1 bit inside first BLK3 payload and confirm checksum rejection */
+    /* flip 1 bit inside first blk3 payload and confirm checksum rejection */
     if (fseeko(tfp, 72, SEEK_SET) == 0) {
       uint8_t b = 0U;
       if (fread(&b, 1U, 1U, tfp) == 1U && fseeko(tfp, 72, SEEK_SET) == 0) {
@@ -40430,7 +41884,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 9. 24-Bit SHAKE-256 Rainbow + Exact Factored BF16 & FP8 Tensor Codec Round-Trips */
+  /* 9. 24-bit shake-256 rainbow + exact factored bf16 & fp8 tensor codec round-trips */
   printf("  [9/14] 24-bit SHAKE-256 Rainbow (BF16, FP8 & 24b tuple submodes)... ");
   fflush(stdout);
   {
@@ -40456,7 +41910,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
     free(pkt);
     if (!ok) { free(src); free(dec); printf("FAIL (BF16)\n"); return 1; }
 
-    /* Also test general 24-bit Submode 2 directly */
+    /* also test general 24-bit submode 2 directly */
     uint32_t saved_hb = g_opt_hash_bits;
     g_opt_hash_bits = 24U;
     for (size_t k = 0U; k < n / 3U; ++k) {
@@ -40473,7 +41927,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 10. 11-Model Big-Hash Context Mixer + Match Model + ARM64 BL+ADRP Round-Trip */
+  /* 10. 11-model big-hash context mixer + match model + arm64 bl+adrp round-trip */
   printf("  [10/14] 11-model Big-Hash Context Mixer & ARM64 BL+ADRP round-trip... ");
   fflush(stdout);
   {
@@ -40485,7 +41939,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
     for (size_t i = 0U; i < n; ++i) {
       src[i] = (uint8_t)("uint64_t shake256_mix = nbz_cm_mix128_64(h_run16a, h_run16b);\n"[i % 62U]);
     }
-    /* Embed synthetic ARM64 BL and ADRP instructions */
+    /* embed synthetic arm64 bl and adrp instructions */
     for (size_t i = 0U; i + 8U <= 4096U; i += 8U) {
       uint32_t bl_insn   = 0x94000000U | ((0x1000U - (uint32_t)(i >> 2U)) & 0x03FFFFFFU);
       uint32_t adrp_insn = 0x90000001U | (((0x20U - (uint32_t)(i >> 12U)) & 3U) << 29U);
@@ -40501,7 +41955,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 11. Attempt-First Incompressibility Contract: H0=8.0 disguised stream shrinks; true noise stores RAW */
+  /* 11. attempt-first incompressibility contract: h0=8.0 disguised stream shrinks; true noise stores raw */
   printf("  [11/14] Attempt-first compression (H0=8.0 disguised shrinks; noise -> RAW)... ");
   fflush(stdout);
   {
@@ -40531,7 +41985,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 12. Archive Extraction + Exhaustive Command & RAM Emulation Recompression (.xz/.gz/.bz2/.zst/.zip) */
+  /* 12. archive extraction + exhaustive command & ram emulation recompression (.xz/.gz/.bz2/.zst/.zip) */
   printf("  [12/14] Archive extraction, RAM-emulated command search & recompression... ");
   fflush(stdout);
   {
@@ -40730,12 +42184,12 @@ static int nbz_run_builtin_selftest(int num_threads) {
   }
   printf("PASS\n");
 
-  /* 13. Multi-GPU & Heterogeneous GPU Compute Pool Engine (Op 0..4 Bit-Exact Canary & Dispatch) */
+  /* 13. multi-gpu & heterogeneous gpu compute pool engine (op 0..4 bit-exact canary & dispatch) */
   printf("  [13/14] Multi-GPU & heterogeneous GPU compute pool engine... ");
   fflush(stdout);
   {
     if (nbz_gpu_is_enabled_for_op()) {
-      /* Verify Op 2 (batch 1024b SHAKE-256), Op 3 (batch SHA-256), and Op 4 (16-sequence multi-window) bit-exact vs CPU */
+      /* verify op 2 (batch 1024b shake-256), op 3 (batch sha-256), and op 4 (16-sequence multi-window) bit-exact vs cpu */
       const size_t n_b = 65536U;
       uint8_t *tbuf = (uint8_t *)malloc(n_b);
       if (!tbuf) return 1;
@@ -40783,7 +42237,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
       }
       free(g_seq); free(c_seq);
 
-      /* Verify Op 5 (Truncated-SHA256 Inner-Loop Brute-Force) & Op 6 (4 KiB Shared-Memory Parallel LZ77 Match-Finder) */
+      /* verify op 5 (truncated-sha256 inner-loop brute-force) & op 6 (4 kib shared-memory parallel lz77 match-finder) */
       uint16_t *g_hints = (uint16_t *)calloc(4096U, sizeof(uint16_t));
       if (!g_hints || !nbz_gpu_lz_matchfind(tbuf, 4096U, 1024U, g_hints)) {
         free(g_hints); free(tbuf); printf("FAIL (Op 6 GPU LZ matchfind)\n"); return 1;
@@ -40810,11 +42264,11 @@ static int nbz_run_builtin_selftest(int num_threads) {
     }
   }
 
-  /* 14. Truncated-SHA256 Inner-Loop Early-Exit + Dyadic-Collision Brute-Force Codec (8K..64M) */
+  /* 14. truncated-sha256 inner-loop early-exit + dyadic-collision brute-force codec (8k..64m) */
   printf("  [14/14] Truncated-SHA256 inner-loop + dyadic collision brute-force (8K..64M)... ");
   fflush(stdout);
   {
-    /* (a) Verify dyadic byte-order rules: 0%, 100%, 50%(+1 if tie), 25% & 75%, 12.5% & 87.5%, ... */
+    /* (a) verify dyadic byte-order rules: 0%, 100%, 50%(+1 if tie), 25% & 75%, 12.5% & 87.5%, ... */
     uint8_t ord8[32], ord9[32];
     static const uint8_t exp8[8] = { 0U, 7U, 4U, 2U, 5U, 1U, 6U, 3U };
     static const uint8_t exp9[9] = { 0U, 8U, 4U, 2U, 6U, 1U, 7U, 3U, 5U };
@@ -40823,7 +42277,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
       printf("FAIL (dyadic order)\n"); return 1;
     }
 
-    /* (b) Verify round-60 FIPS 180-4 H[3]/H[7] equivalence & 4-way SIMD == scalar inner-loop equivalence */
+    /* (b) verify round-60 fips 180-4 h[3]/h[7] equivalence & 4-way simd == scalar inner-loop equivalence */
     uint8_t m4[4][19];
     uint32_t W4[16][4], st16_4[8][4], h1_4[4];
     memset(W4, 0, sizeof(W4));
@@ -40850,7 +42304,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
       if (h1_4[k] != h1s) { printf("FAIL (SIMD x4 inner16 mismatch)\n"); return 1; }
     }
 
-    /* (c) Verify Submode 0 (direct 8K & 64K brute-force with collisions) and Submode 1 (256-alphabet) */
+    /* (c) verify submode 0 (direct 8k & 64k brute-force with collisions) and submode 1 (256-alphabet) */
     const size_t n = 16384U;
     uint8_t *s_bin = (uint8_t *)malloc(n);
     uint8_t *s_txt = (uint8_t *)malloc(n);
@@ -40897,7 +42351,7 @@ static int nbz_run_builtin_selftest(int num_threads) {
 }
 
 /* ============================================================================
- * 11. High-Level CLI Parser & Streaming Operations
+ * 11. high-level cli parser & streaming operations
  * ============================================================================ */
 
 static int is_dir_path(const char *p) {
@@ -41066,7 +42520,20 @@ enum {
   OPT_TERM,
   OPT_SHA_BF,
   OPT_SHA_BF_BUDGET,
-  OPT_ROUND_ROBIN
+  OPT_ROUND_ROBIN,
+  OPT_NEW_ARCHIVE,
+  OPT_SHELL_NEW,
+  OPT_MOUNT,
+  OPT_UNMOUNT,
+  OPT_MOUNT_BACKEND,
+  OPT_WEBDAV_PORT,
+  OPT_FOREGROUND,
+  OPT_READ_ONLY,
+  OPT_INSTALL_SHELL,
+  OPT_UNINSTALL_SHELL,
+  OPT_EXPORT_SHELL_ASSETS,
+  OPT_GUI,
+  OPT_VISUAL_VEC
 };
 
 typedef struct {
@@ -41135,11 +42602,1871 @@ static int nbz_atomic_out_commit(nbz_atomic_outfile_t *ao, const char *dest_path
   return 1;
 }
 
+/* ============================================================================
+ * 12. cross-platform mountable .nbz directories (linux/macos fuse3 + universal
+ *     rfc-4918 webdav loopback server for linux/macos/windows) & explorer/finder
+ *     "new -> .nbz archive folder" shell integration
+ * ============================================================================ */
+
+static volatile sig_atomic_t g_nbz_mount_stop = 0;
+static void nbz_mount_sig_handler(int sig) {
+  (void)sig;
+  g_nbz_mount_stop = 1;
+}
+
+static void nbz_join_p2(char *out, size_t cap, const char *a, const char *b) {
+  if (!out || cap == 0U) return;
+  size_t la = a ? strlen(a) : 0U;
+  while (la > 1U && (a[la - 1U] == '/' || a[la - 1U] == '\\')) la--;
+  size_t lb = b ? strlen(b) : 0U;
+  if (la + 1U >= cap) {
+    memcpy(out, a, cap - 1U);
+    out[cap - 1U] = '\0';
+    return;
+  }
+  if (la > 0U) memcpy(out, a, la);
+  out[la] = '/';
+  size_t rem = cap - la - 2U;
+  size_t take = (lb < rem) ? lb : rem;
+  if (take > 0U) memcpy(out + la + 1U, b, take);
+  out[la + 1U + take] = '\0';
+}
+
+static void nbz_make_abs_path(const char *in_p, char out_p[PATH_MAX]) {
+  if (!in_p || !*in_p) { out_p[0] = '\0'; return; }
+  if (nbz_is_abs_path(in_p)) {
+    snprintf(out_p, PATH_MAX, "%s", in_p);
+    return;
+  }
+  char cwd[PATH_MAX];
+  if (getcwd(cwd, sizeof(cwd))) {
+    size_t cl = strlen(cwd);
+    while (cl > 1U && (cwd[cl - 1U] == '/' || cwd[cl - 1U] == '\\')) cwd[--cl] = '\0';
+    snprintf(out_p, PATH_MAX, "%.*s/%s", (int)(PATH_MAX / 2), cwd, in_p);
+  } else {
+    snprintf(out_p, PATH_MAX, "%s", in_p);
+  }
+}
+
+static int nbz_mkdir_tree(const char *dir_p) {
+  if (!dir_p || !*dir_p) return 0;
+  char tmp[PATH_MAX];
+  snprintf(tmp, sizeof(tmp), "%s", dir_p);
+  size_t len = strlen(tmp);
+  while (len > 1U && (tmp[len - 1U] == '/' || tmp[len - 1U] == '\\')) tmp[--len] = '\0';
+  for (size_t i = 1U; i < len; ++i) {
+    if (tmp[i] == '/' || tmp[i] == '\\') {
+      if (i == 2U && tmp[1] == ':') continue;
+      char sv = tmp[i];
+      tmp[i] = '\0';
+      (void)mkdir(tmp, 0755U);
+      tmp[i] = sv;
+    }
+  }
+  if (mkdir(tmp, 0755U) == 0 || errno == EEXIST) return 1;
+  return is_dir_path(tmp);
+}
+
+static int nbz_create_empty_tar_archive(const char *out_path, int level, int ultra_mode) {
+  if (!out_path || !*out_path) return 0;
+  nbz_atomic_outfile_t *ao = (nbz_atomic_outfile_t *)calloc(1U, sizeof(*ao));
+  nbz_stream_encoder_t *enc = (nbz_stream_encoder_t *)calloc(1U, sizeof(*enc));
+  if (!ao || !enc) { free(ao); free(enc); return 0; }
+  if (!nbz_atomic_out_open(ao, out_path, "nbznew")) {
+    free(ao); free(enc);
+    return 0;
+  }
+  if (!nbz_enc_init(enc, ao->fp, NBZ_DEFAULT_BLOCK_SIZE, level, ultra_mode, 1, 1, 0, NULL, 1024ULL)) {
+    nbz_atomic_out_abort(ao);
+    free(ao); free(enc);
+    return 0;
+  }
+  uint8_t zero1024[1024];
+  memset(zero1024, 0, sizeof(zero1024));
+  enc->orig_input_total = 0ULL;
+  int wok = nbz_enc_write(enc, zero1024, sizeof(zero1024));
+  uint64_t written = 0ULL;
+  if (wok) wok = nbz_enc_finish(enc, NULL, 0U, &written);
+  else nbz_enc_abort(enc);
+  int cok = nbz_atomic_out_commit(ao, out_path, wok);
+  free(ao); free(enc);
+  return (wok && cok) ? 1 : 0;
+}
+
+typedef struct {
+  char            archive_path[PATH_MAX];
+  char            mount_point[PATH_MAX];
+  char            stage_base[PATH_MAX];
+  char            stage_root[PATH_MAX];
+  int             read_only;
+  int             level;
+  int             ultra;
+  volatile int    dirty;
+  pthread_mutex_t sync_mtx;
+} nbz_mount_state_t;
+
+#if !defined(_WIN32)
+static nbz_mount_state_t *g_nbz_active_mount = NULL;
+#endif
+
+static int nbz_mount_hydrate_stage(nbz_mount_state_t *ms) {
+  struct stat st;
+  if (stat(ms->archive_path, &st) != 0 || st.st_size == 0) {
+    if (ms->read_only) return 0;
+    return nbz_create_empty_tar_archive(ms->archive_path, ms->level, ms->ultra);
+  }
+  FILE *fp = fopen(ms->archive_path, "rb");
+  if (!fp) return 0;
+  uint8_t hdr[32];
+  if (!fread_full(hdr, 32U, fp) || read_be32(hdr) != NBZ_MAGIC_HDR) {
+    fclose(fp);
+    return 0;
+  }
+  uint8_t flags = hdr[5];
+  int ok = 0;
+  int saved_q = g_opt_quiet;
+  g_opt_quiet = 1;
+  if (flags & NBZ_FLAG_IS_TAR) {
+    nbz_tar_sink_t *ts = nbz_tar_sink_alloc();
+    if (ts) {
+      ts->base_dir        = ms->stage_root;
+      ts->verify_checksum = 1;
+      nbz_archive_info_t info;
+      if (flags & NBZ_FLAG_SINGLE_RECOMP) {
+        char out_f[PATH_MAX];
+        nbz_join_p2(out_f, sizeof(out_f), ms->stage_root, "content.bin");
+        FILE *ofp = fopen(out_f, "wb");
+        if (ofp) {
+          ts->single_recomp_ofp = ofp;
+          ok = nbz_stream_decode_nbz3_ex(fp, ms->archive_path, hdr, 1, 1, 2, nbz_tar_sink_cb, ts, &info) &&
+               nbz_tar_sink_finalize(ts);
+          fclose(ofp);
+          if (ok && info.smeta.present && info.smeta.name[0]) {
+            char clean_n[512], ren_p[PATH_MAX];
+            if (nbz_sanitize_arc_path(info.smeta.name, clean_n, sizeof(clean_n))) {
+              nbz_join_p2(ren_p, sizeof(ren_p), ms->stage_root, clean_n);
+              (void)mkdir_parents(ren_p, 0755U);
+              (void)rename(out_f, ren_p);
+            }
+          }
+          nbz_free_archive_info(&info);
+        }
+      } else {
+        ok = nbz_stream_decode_nbz3_ex(fp, ms->archive_path, hdr, 1, 1, 2, nbz_tar_sink_cb, ts, &info) &&
+             nbz_tar_sink_finalize(ts);
+        nbz_free_archive_info(&info);
+      }
+      nbz_tar_sink_free(ts);
+    }
+  } else {
+    nbz_archive_info_t peek;
+    char fname[512];
+    snprintf(fname, sizeof(fname), "file.bin");
+    if (fseeko(fp, 0, SEEK_SET) == 0 && nbz_stream_decode_nbz3(fp, ms->archive_path, 0, 0, 1, NULL, NULL, &peek)) {
+      if (peek.smeta.present && peek.smeta.name[0]) {
+        if (!nbz_sanitize_arc_path(peek.smeta.name, fname, sizeof(fname))) {
+          snprintf(fname, sizeof(fname), "file.bin");
+        }
+      }
+      nbz_free_archive_info(&peek);
+    }
+    if (fseeko(fp, 0, SEEK_SET) == 0) {
+      char out_f[PATH_MAX];
+      nbz_join_p2(out_f, sizeof(out_f), ms->stage_root, fname);
+      (void)mkdir_parents(out_f, 0755U);
+      FILE *ofp = fopen(out_f, "wb");
+      if (ofp) {
+        nbz_single_extract_sink_t ss;
+        memset(&ss, 0, sizeof(ss));
+        ss.ofp = ofp;
+        nbz_archive_info_t info;
+        ok = nbz_stream_decode_nbz3(fp, ms->archive_path, 1, 1, 2, nbz_single_extract_sink_cb, &ss, &info);
+        fclose(ofp);
+        nbz_free_archive_info(&info);
+      }
+    }
+  }
+  g_opt_quiet = saved_q;
+  fclose(fp);
+  return ok;
+}
+
+static int nbz_mount_sync_archive(nbz_mount_state_t *ms, int force_sync) {
+  if (!ms || ms->read_only) return 1;
+  pthread_mutex_lock(&ms->sync_mtx);
+  if (!ms->dirty && !force_sync) {
+    pthread_mutex_unlock(&ms->sync_mtx);
+    return 1;
+  }
+
+  nbz_session_file_t *saved_files = g_session_files;
+  uint32_t saved_cnt = g_session_count;
+  uint32_t saved_cap = g_session_cap;
+  int saved_q = g_opt_quiet;
+  g_session_files = NULL;
+  g_session_count = 0U;
+  g_session_cap   = 0U;
+  g_opt_quiet     = 1;
+
+  nbz_walk_ctx_t *wctx = (nbz_walk_ctx_t *)calloc(1U, sizeof(*wctx));
+  int ok = 1;
+  if (!wctx) {
+    ok = 0;
+  } else {
+    wctx->recursive = 1;
+    DIR *dp = opendir(ms->stage_root);
+    if (dp) {
+      struct dirent *de;
+      while ((de = readdir(dp)) != NULL) {
+        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0 ||
+            strcmp(de->d_name, ".nbz_mount.pid") == 0) continue;
+        char cfs[PATH_MAX];
+        nbz_join_p2(cfs, sizeof(cfs), ms->stage_root, de->d_name);
+        if (!nbz_collect_path_for_session(cfs, de->d_name, wctx)) { ok = 0; break; }
+      }
+      closedir(dp);
+    }
+  }
+  free(wctx);
+
+  if (ok) {
+    if (g_session_count == 0U) {
+      ok = nbz_create_empty_tar_archive(ms->archive_path, ms->level, ms->ultra);
+    } else {
+      uint64_t est = 1024ULL, orig_sum = 0ULL;
+      for (uint32_t i = 0U; i < g_session_count; ++i) {
+        est += 512ULL + ((g_session_files[i].size_bytes + 511ULL) & ~511ULL);
+        if (g_session_files[i].typeflag == '0') orig_sum += g_session_files[i].size_bytes;
+      }
+      nbz_atomic_outfile_t *ao = (nbz_atomic_outfile_t *)calloc(1U, sizeof(*ao));
+      nbz_stream_encoder_t *enc = (nbz_stream_encoder_t *)calloc(1U, sizeof(*enc));
+      if (!ao || !enc || !nbz_atomic_out_open(ao, ms->archive_path, "nbzsync")) {
+        ok = 0;
+      } else if (!nbz_enc_init(enc, ao->fp, NBZ_DEFAULT_BLOCK_SIZE, ms->level, ms->ultra,
+                               2, 1, 0, NULL, est)) {
+        nbz_atomic_out_abort(ao);
+        ok = 0;
+      } else {
+        enc->orig_input_total = orig_sum;
+        nbz_tar_index_list_t tlist = { NULL, 0U, 0U };
+        int wok = nbz_stream_session_files_to_tar(enc, &tlist, 0U, 0, 0);
+        uint64_t written = 0ULL;
+        if (wok) wok = nbz_enc_finish(enc, tlist.items, tlist.count, &written);
+        else nbz_enc_abort(enc);
+        free(tlist.items);
+        if (!nbz_atomic_out_commit(ao, ms->archive_path, wok) || !wok) ok = 0;
+      }
+      free(ao);
+      free(enc);
+    }
+  }
+
+  free(g_session_files);
+  g_session_files = saved_files;
+  g_session_count = saved_cnt;
+  g_session_cap   = saved_cap;
+  g_opt_quiet     = saved_q;
+
+  if (ok) ms->dirty = 0;
+  pthread_mutex_unlock(&ms->sync_mtx);
+  return ok;
+}
+
+static int nbz_hex_nibble(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+  if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+  return -1;
+}
+
+static int nbz_mount_resolve_rel(const nbz_mount_state_t *ms, const char *req_path,
+                                 int url_decode, char out_fs[PATH_MAX]) {
+  if (!ms || !req_path) return 0;
+  char dec[PATH_MAX];
+  size_t di = 0U;
+  for (size_t i = 0U; req_path[i] != '\0' && req_path[i] != '?' && di + 1U < sizeof(dec); ++i) {
+    if (url_decode && req_path[i] == '%' &&
+        nbz_hex_nibble(req_path[i + 1U]) >= 0 && nbz_hex_nibble(req_path[i + 2U]) >= 0) {
+      int v = (nbz_hex_nibble(req_path[i + 1U]) << 4) | nbz_hex_nibble(req_path[i + 2U]);
+      if (v == 0) return 0;
+      dec[di++] = (char)v;
+      i += 2U;
+    } else {
+      dec[di++] = (req_path[i] == '\\') ? '/' : req_path[i];
+    }
+  }
+  dec[di] = '\0';
+
+  char clean[PATH_MAX];
+  size_t ci = 0U;
+  const char *p = dec;
+  while (*p) {
+    while (*p == '/') p++;
+    if (!*p) break;
+    const char *e = p;
+    while (*e && *e != '/') e++;
+    size_t sl = (size_t)(e - p);
+    if (sl == 1U && p[0] == '.') {
+      p = e;
+      continue;
+    }
+    if (sl == 2U && p[0] == '.' && p[1] == '.') return 0;
+    if (ci + 1U + sl >= sizeof(clean)) return 0;
+    if (ci > 0U) clean[ci++] = '/';
+    memcpy(clean + ci, p, sl);
+    ci += sl;
+    p = e;
+  }
+  clean[ci] = '\0';
+  if (ci == 0U) {
+    snprintf(out_fs, PATH_MAX, "%s", ms->stage_root);
+  } else {
+    int n = snprintf(out_fs, PATH_MAX, "%s/%s", ms->stage_root, clean);
+    if (n <= 0 || (size_t)n >= PATH_MAX) return 0;
+  }
+  return 1;
+}
+
+#if !defined(_WIN32)
+/* ---------------- native fuse 3 dynamic dlopen backend (linux & macos fuse-t) ---------------- */
+struct nbz_fuse3_file_info {
+  int32_t  flags;
+  uint32_t bitfields;
+  uint32_t padding2;
+  uint32_t padding3;
+  uint64_t fh;
+  uint64_t lock_owner;
+  uint32_t poll_events;
+  int32_t  backing_id;
+  uint64_t compat_flags;
+  uint64_t reserved[2];
+};
+
+struct nbz_libfuse3_version {
+  uint32_t major;
+  uint32_t minor;
+  uint32_t hotfix;
+  uint32_t padding;
+};
+
+typedef int (*nbz_fuse3_fill_dir_t)(void *buf, const char *name, const struct stat *stbuf,
+                                    off_t off, unsigned int flags);
+
+struct nbz_fuse3_operations {
+  int   (*getattr)(const char *, struct stat *, struct nbz_fuse3_file_info *);
+  int   (*readlink)(const char *, char *, size_t);
+  int   (*mknod)(const char *, mode_t, dev_t);
+  int   (*mkdir)(const char *, mode_t);
+  int   (*unlink)(const char *);
+  int   (*rmdir)(const char *);
+  int   (*symlink)(const char *, const char *);
+  int   (*rename)(const char *, const char *, unsigned int);
+  int   (*link)(const char *, const char *);
+  int   (*chmod)(const char *, mode_t, struct nbz_fuse3_file_info *);
+  int   (*chown)(const char *, uid_t, gid_t, struct nbz_fuse3_file_info *);
+  int   (*truncate)(const char *, off_t, struct nbz_fuse3_file_info *);
+  int   (*open)(const char *, struct nbz_fuse3_file_info *);
+  int   (*read)(const char *, char *, size_t, off_t, struct nbz_fuse3_file_info *);
+  int   (*write)(const char *, const char *, size_t, off_t, struct nbz_fuse3_file_info *);
+  int   (*statfs)(const char *, struct statvfs *);
+  int   (*flush)(const char *, struct nbz_fuse3_file_info *);
+  int   (*release)(const char *, struct nbz_fuse3_file_info *);
+  int   (*fsync)(const char *, int, struct nbz_fuse3_file_info *);
+  int   (*setxattr)(const char *, const char *, const char *, size_t, int);
+  int   (*getxattr)(const char *, const char *, char *, size_t);
+  int   (*listxattr)(const char *, char *, size_t);
+  int   (*removexattr)(const char *, const char *);
+  int   (*opendir)(const char *, struct nbz_fuse3_file_info *);
+  int   (*readdir)(const char *, void *, nbz_fuse3_fill_dir_t, off_t, struct nbz_fuse3_file_info *, unsigned int);
+  int   (*releasedir)(const char *, struct nbz_fuse3_file_info *);
+  int   (*fsyncdir)(const char *, int, struct nbz_fuse3_file_info *);
+  void *(*init)(void *conn, void *cfg);
+  void  (*destroy)(void *private_data);
+  int   (*access)(const char *, int);
+  int   (*create)(const char *, mode_t, struct nbz_fuse3_file_info *);
+  int   (*lock)(const char *, struct nbz_fuse3_file_info *, int, struct flock *);
+  int   (*utimens)(const char *, const struct timespec tv[2], struct nbz_fuse3_file_info *);
+  int   (*bmap)(const char *, size_t, uint64_t *);
+  int   (*ioctl)(const char *, unsigned int, void *, struct nbz_fuse3_file_info *, unsigned int, void *);
+  int   (*poll)(const char *, struct nbz_fuse3_file_info *, void *, unsigned *);
+  int   (*write_buf)(const char *, void *, off_t, struct nbz_fuse3_file_info *);
+  int   (*read_buf)(const char *, void **, size_t, off_t, struct nbz_fuse3_file_info *);
+  int   (*flock)(const char *, struct nbz_fuse3_file_info *, int);
+  int   (*fallocate)(const char *, int, off_t, off_t, struct nbz_fuse3_file_info *);
+  ssize_t (*copy_file_range)(const char *, struct nbz_fuse3_file_info *, off_t,
+                             const char *, struct nbz_fuse3_file_info *, off_t, size_t, int);
+  off_t (*lseek)(const char *, off_t, int, struct nbz_fuse3_file_info *);
+};
+
+static int nbz_fuse_getattr(const char *path, struct stat *st, struct nbz_fuse3_file_info *fi) {
+  (void)fi;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (lstat(fsp, st) != 0) return -errno;
+  return 0;
+}
+static int nbz_fuse_readlink(const char *path, char *buf, size_t sz) {
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (sz == 0U) return -EINVAL;
+  ssize_t r = readlink(fsp, buf, sz - 1U);
+  if (r < 0) return -errno;
+  buf[r] = '\0';
+  return 0;
+}
+static int nbz_fuse_mkdir(const char *path, mode_t mode) {
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (mkdir(fsp, mode) != 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  return 0;
+}
+static int nbz_fuse_unlink(const char *path) {
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (unlink(fsp) != 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  return 0;
+}
+static int nbz_fuse_rmdir(const char *path) {
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (rmdir(fsp) != 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  return 0;
+}
+static int nbz_fuse_symlink(const char *target, const char *linkpath) {
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, linkpath, 0, fsp)) return -EACCES;
+  if (symlink(target, fsp) != 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  return 0;
+}
+static int nbz_fuse_rename(const char *from, const char *to, unsigned int flags) {
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  char src_p[PATH_MAX], dst_p[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, from, 0, src_p) ||
+      !nbz_mount_resolve_rel(g_nbz_active_mount, to,   0, dst_p)) return -EACCES;
+  if (flags & 1U) { /* rename_noreplace */
+    struct stat st;
+    if (lstat(dst_p, &st) == 0) return -EEXIST;
+  }
+  if (rename(src_p, dst_p) != 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  return 0;
+}
+static int nbz_fuse_chmod(const char *path, mode_t mode, struct nbz_fuse3_file_info *fi) {
+  (void)fi;
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (chmod(fsp, mode) != 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  return 0;
+}
+static int nbz_fuse_truncate(const char *path, off_t size, struct nbz_fuse3_file_info *fi) {
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  if (fi && fi->fh != 0ULL && fi->fh != (uint64_t)-1) {
+    if (ftruncate((int)fi->fh, size) != 0) return -errno;
+    g_nbz_active_mount->dirty = 1;
+    return 0;
+  }
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (truncate(fsp, size) != 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  return 0;
+}
+static int nbz_fuse_open(const char *path, struct nbz_fuse3_file_info *fi) {
+  if (g_nbz_active_mount->read_only && ((fi->flags & O_ACCMODE) != O_RDONLY)) return -EROFS;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  int fd = open(fsp, fi->flags);
+  if (fd < 0) return -errno;
+  if ((fi->flags & O_ACCMODE) != O_RDONLY || (fi->flags & O_TRUNC)) g_nbz_active_mount->dirty = 1;
+  fi->fh = (uint64_t)fd;
+  return 0;
+}
+static int nbz_fuse_create(const char *path, mode_t mode, struct nbz_fuse3_file_info *fi) {
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  int fd = open(fsp, fi->flags | O_CREAT, mode);
+  if (fd < 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  fi->fh = (uint64_t)fd;
+  return 0;
+}
+static int nbz_fuse_read(const char *path, char *buf, size_t size, off_t off, struct nbz_fuse3_file_info *fi) {
+  int fd = (fi && fi->fh != 0ULL) ? (int)fi->fh : -1;
+  int close_after = 0;
+  if (fd < 0) {
+    char fsp[PATH_MAX];
+    if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+    fd = open(fsp, O_RDONLY);
+    if (fd < 0) return -errno;
+    close_after = 1;
+  }
+  ssize_t r = pread(fd, buf, size, off);
+  int err = errno;
+  if (close_after) close(fd);
+  if (r < 0) return -err;
+  return (int)r;
+}
+static int nbz_fuse_write(const char *path, const char *buf, size_t size, off_t off, struct nbz_fuse3_file_info *fi) {
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  int fd = (fi && fi->fh != 0ULL) ? (int)fi->fh : -1;
+  int close_after = 0;
+  if (fd < 0) {
+    char fsp[PATH_MAX];
+    if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+    fd = open(fsp, O_WRONLY);
+    if (fd < 0) return -errno;
+    close_after = 1;
+  }
+  ssize_t w = pwrite(fd, buf, size, off);
+  int err = errno;
+  if (close_after) close(fd);
+  if (w < 0) return -err;
+  g_nbz_active_mount->dirty = 1;
+  return (int)w;
+}
+static int nbz_fuse_statfs(const char *path, struct statvfs *stbuf) {
+  (void)path;
+  if (statvfs(g_nbz_active_mount->stage_root, stbuf) != 0) return -errno;
+  return 0;
+}
+static int nbz_fuse_release(const char *path, struct nbz_fuse3_file_info *fi) {
+  (void)path;
+  if (fi && fi->fh != 0ULL) {
+    close((int)fi->fh);
+    fi->fh = 0ULL;
+  }
+  return 0;
+}
+static int nbz_fuse_fsync(const char *path, int isdatasync, struct nbz_fuse3_file_info *fi) {
+  (void)path; (void)isdatasync;
+  if (fi && fi->fh != 0ULL) (void)fsync((int)fi->fh);
+  (void)nbz_mount_sync_archive(g_nbz_active_mount, 0);
+  return 0;
+}
+static int nbz_fuse_readdir(const char *path, void *buf, nbz_fuse3_fill_dir_t filler,
+                            off_t off, struct nbz_fuse3_file_info *fi, unsigned int flags) {
+  (void)off; (void)fi; (void)flags;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  DIR *dp = opendir(fsp);
+  if (!dp) return -errno;
+  struct dirent *de;
+  while ((de = readdir(dp)) != NULL) {
+    if (strcmp(de->d_name, ".nbz_mount.pid") == 0) continue;
+    filler(buf, de->d_name, NULL, 0, 0U);
+  }
+  closedir(dp);
+  return 0;
+}
+static int nbz_fuse_access(const char *path, int mask) {
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (g_nbz_active_mount->read_only && (mask & W_OK)) return -EROFS;
+  if (access(fsp, mask) != 0) return -errno;
+  return 0;
+}
+static int nbz_fuse_utimens(const char *path, const struct timespec tv[2], struct nbz_fuse3_file_info *fi) {
+  (void)fi;
+  if (g_nbz_active_mount->read_only) return -EROFS;
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(g_nbz_active_mount, path, 0, fsp)) return -EACCES;
+  if (utimensat(AT_FDCWD, fsp, tv, AT_SYMLINK_NOFOLLOW) != 0) return -errno;
+  g_nbz_active_mount->dirty = 1;
+  return 0;
+}
+static void nbz_fuse_destroy(void *priv) {
+  (void)priv;
+  (void)nbz_mount_sync_archive(g_nbz_active_mount, 0);
+}
+
+static int nbz_try_run_fuse3_mount(nbz_mount_state_t *ms, int foreground, int *fuse_avail_out) {
+  if (fuse_avail_out) *fuse_avail_out = 0;
+#if defined(__linux__)
+  if (access("/dev/fuse", R_OK | W_OK) != 0) return -1;
+#endif
+  static const char *const k_fuse_libs[] = {
+    "libfuse3.so.4", "libfuse3.so.3", "libfuse3.so",
+    "/usr/local/lib/libfuse-t.dylib", "libfuse-t.dylib", "libfuse3.dylib", NULL
+  };
+  void *h = NULL;
+  for (size_t i = 0U; k_fuse_libs[i]; ++i) {
+    h = dlopen(k_fuse_libs[i], RTLD_LAZY | RTLD_LOCAL);
+    if (h) break;
+  }
+  if (!h) return -1;
+
+  typedef int (*fn_fuse_ver_t)(int, char **, const struct nbz_fuse3_operations *, size_t,
+                               struct nbz_libfuse3_version *, void *);
+  typedef int (*fn_fuse_real_t)(int, char **, const struct nbz_fuse3_operations *, size_t, void *);
+  fn_fuse_ver_t  f_ver  = NULL;
+  fn_fuse_real_t f_real = NULL;
+  *(void **)(&f_ver)  = dlsym(h, "fuse_main_real_versioned");
+  *(void **)(&f_real) = dlsym(h, "fuse_main_real");
+  if (!f_ver && !f_real) { dlclose(h); return -1; }
+  if (fuse_avail_out) *fuse_avail_out = 1;
+
+  struct nbz_fuse3_operations ops;
+  memset(&ops, 0, sizeof(ops));
+  ops.getattr  = nbz_fuse_getattr;
+  ops.readlink = nbz_fuse_readlink;
+  ops.mkdir    = nbz_fuse_mkdir;
+  ops.unlink   = nbz_fuse_unlink;
+  ops.rmdir    = nbz_fuse_rmdir;
+  ops.symlink  = nbz_fuse_symlink;
+  ops.rename   = nbz_fuse_rename;
+  ops.chmod    = nbz_fuse_chmod;
+  ops.truncate = nbz_fuse_truncate;
+  ops.open     = nbz_fuse_open;
+  ops.read     = nbz_fuse_read;
+  ops.write    = nbz_fuse_write;
+  ops.statfs   = nbz_fuse_statfs;
+  ops.release  = nbz_fuse_release;
+  ops.fsync    = nbz_fuse_fsync;
+  ops.readdir  = nbz_fuse_readdir;
+  ops.destroy  = nbz_fuse_destroy;
+  ops.access   = nbz_fuse_access;
+  ops.create   = nbz_fuse_create;
+  ops.utimens  = nbz_fuse_utimens;
+
+  g_nbz_active_mount = ms;
+  char arg0[] = "neobyter";
+  char arg_f[] = "-f";
+  char arg_s[] = "-s";
+  char arg_o[] = "-o";
+  char opt_buf[128];
+  snprintf(opt_buf, sizeof(opt_buf), "fsname=neobyter%s", ms->read_only ? ",ro" : "");
+  char *fargv[8];
+  int fargc = 0;
+  fargv[fargc++] = arg0;
+  if (foreground) fargv[fargc++] = arg_f;
+  fargv[fargc++] = arg_s;
+  fargv[fargc++] = arg_o;
+  fargv[fargc++] = opt_buf;
+  fargv[fargc++] = ms->mount_point;
+  fargv[fargc]   = NULL;
+
+  int rc = 1;
+  if (f_ver) {
+    struct nbz_libfuse3_version ver = { 3U, 17U, 0U, 0U };
+    rc = f_ver(fargc, fargv, &ops, sizeof(ops), &ver, ms);
+  } else {
+    rc = f_real(fargc, fargv, &ops, sizeof(ops), ms);
+  }
+  (void)nbz_mount_sync_archive(ms, 0);
+  dlclose(h);
+  return rc;
+}
+#endif
+
+/* ---------------- cross-platform loopback socket & rfc-4918 webdav mount server ---------------- */
+#if defined(_WIN32)
+typedef SOCKET nbz_sock_t;
+#define NBZ_INVALID_SOCK INVALID_SOCKET
+typedef struct {
+  int     ready;
+  HMODULE hws2;
+  int     (WSAAPI *pWSAStartup)(WORD, LPWSADATA);
+  SOCKET  (WSAAPI *psocket)(int, int, int);
+  int     (WSAAPI *pbind)(SOCKET, const struct sockaddr *, int);
+  int     (WSAAPI *plisten)(SOCKET, int);
+  SOCKET  (WSAAPI *paccept)(SOCKET, struct sockaddr *, int *);
+  int     (WSAAPI *precv)(SOCKET, char *, int, int);
+  int     (WSAAPI *psend)(SOCKET, const char *, int, int);
+  int     (WSAAPI *pclosesocket)(SOCKET);
+  int     (WSAAPI *psetsockopt)(SOCKET, int, int, const char *, int);
+  int     (WSAAPI *pgetsockname)(SOCKET, struct sockaddr *, int *);
+  int     (WSAAPI *pselect)(int, fd_set *, fd_set *, fd_set *, const struct timeval *);
+  u_short (WSAAPI *phtons)(u_short);
+  u_long  (WSAAPI *phtonl)(u_long);
+  u_short (WSAAPI *pntohs)(u_short);
+} nbz_ws2_api_t;
+static nbz_ws2_api_t g_ws2;
+
+static int nbz_sock_init(void) {
+  if (g_ws2.ready) return 1;
+  g_ws2.hws2 = LoadLibraryA("ws2_32.dll");
+  if (!g_ws2.hws2) return 0;
+  *(FARPROC *)(&g_ws2.pWSAStartup)  = GetProcAddress(g_ws2.hws2, "WSAStartup");
+  *(FARPROC *)(&g_ws2.psocket)      = GetProcAddress(g_ws2.hws2, "socket");
+  *(FARPROC *)(&g_ws2.pbind)        = GetProcAddress(g_ws2.hws2, "bind");
+  *(FARPROC *)(&g_ws2.plisten)      = GetProcAddress(g_ws2.hws2, "listen");
+  *(FARPROC *)(&g_ws2.paccept)      = GetProcAddress(g_ws2.hws2, "accept");
+  *(FARPROC *)(&g_ws2.precv)        = GetProcAddress(g_ws2.hws2, "recv");
+  *(FARPROC *)(&g_ws2.psend)        = GetProcAddress(g_ws2.hws2, "send");
+  *(FARPROC *)(&g_ws2.pclosesocket) = GetProcAddress(g_ws2.hws2, "closesocket");
+  *(FARPROC *)(&g_ws2.psetsockopt)  = GetProcAddress(g_ws2.hws2, "setsockopt");
+  *(FARPROC *)(&g_ws2.pgetsockname) = GetProcAddress(g_ws2.hws2, "getsockname");
+  *(FARPROC *)(&g_ws2.pselect)      = GetProcAddress(g_ws2.hws2, "select");
+  *(FARPROC *)(&g_ws2.phtons)       = GetProcAddress(g_ws2.hws2, "htons");
+  *(FARPROC *)(&g_ws2.phtonl)       = GetProcAddress(g_ws2.hws2, "htonl");
+  *(FARPROC *)(&g_ws2.pntohs)       = GetProcAddress(g_ws2.hws2, "ntohs");
+  if (!g_ws2.pWSAStartup || !g_ws2.psocket || !g_ws2.pbind || !g_ws2.plisten ||
+      !g_ws2.paccept || !g_ws2.precv || !g_ws2.psend || !g_ws2.pclosesocket ||
+      !g_ws2.psetsockopt || !g_ws2.pgetsockname || !g_ws2.pselect ||
+      !g_ws2.phtons || !g_ws2.phtonl || !g_ws2.pntohs) return 0;
+  WSADATA wd;
+  if (g_ws2.pWSAStartup(MAKEWORD(2, 2), &wd) != 0) return 0;
+  g_ws2.ready = 1;
+  return 1;
+}
+static void nbz_sock_close(nbz_sock_t s) { if (s != NBZ_INVALID_SOCK) g_ws2.pclosesocket(s); }
+static int  nbz_sock_send_all(nbz_sock_t s, const void *buf, size_t len) {
+  const char *p = (const char *)buf;
+  size_t done = 0U;
+  while (done < len) {
+    int chunk = (len - done > 65536U) ? 65536 : (int)(len - done);
+    int w = g_ws2.psend(s, p + done, chunk, 0);
+    if (w <= 0) return 0;
+    done += (size_t)w;
+  }
+  return 1;
+}
+static ssize_t nbz_sock_recv_some(nbz_sock_t s, void *buf, size_t cap) {
+  return (ssize_t)g_ws2.precv(s, (char *)buf, (int)cap, 0);
+}
+#else
+typedef int nbz_sock_t;
+#define NBZ_INVALID_SOCK (-1)
+static int nbz_sock_init(void) {
+#ifdef SIGPIPE
+  signal(SIGPIPE, SIG_IGN);
+#endif
+  return 1;
+}
+static void nbz_sock_close(nbz_sock_t s) { if (s >= 0) close(s); }
+static int  nbz_sock_send_all(nbz_sock_t s, const void *buf, size_t len) {
+  const uint8_t *p = (const uint8_t *)buf;
+  size_t done = 0U;
+  while (done < len) {
+    ssize_t w = send(s, p + done, len - done, 0);
+    if (w <= 0) {
+      if (w < 0 && errno == EINTR) continue;
+      return 0;
+    }
+    done += (size_t)w;
+  }
+  return 1;
+}
+static ssize_t nbz_sock_recv_some(nbz_sock_t s, void *buf, size_t cap) {
+  for (;;) {
+    ssize_t r = recv(s, buf, cap, 0);
+    if (r < 0 && errno == EINTR) continue;
+    return r;
+  }
+}
+#endif
+
+static void nbz_xml_url_encode_path(const char *rel, int is_dir, char *out, size_t cap) {
+  size_t o = 0U;
+  if (cap == 0U) return;
+  if (o + 1U < cap) out[o++] = '/';
+  for (size_t i = 0U; rel && rel[i] != '\0' && o + 4U < cap; ++i) {
+    unsigned char c = (unsigned char)rel[i];
+    if (c == '\\') c = '/';
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+        c == '/' || c == '-' || c == '_' || c == '.' || c == '~') {
+      if (c == '/' && o > 0U && out[o - 1U] == '/') continue;
+      out[o++] = (char)c;
+    } else {
+      static const char k_hex[] = "0123456789ABCDEF";
+      out[o++] = '%';
+      out[o++] = k_hex[(c >> 4U) & 0xFU];
+      out[o++] = k_hex[c & 0xFU];
+    }
+  }
+  if (is_dir && o > 1U && out[o - 1U] != '/' && o + 1U < cap) out[o++] = '/';
+  out[o] = '\0';
+}
+
+static void nbz_xml_escape_str(const char *s, char *out, size_t cap) {
+  size_t o = 0U;
+  if (cap == 0U) return;
+  for (size_t i = 0U; s && s[i] != '\0' && o + 7U < cap; ++i) {
+    char c = s[i];
+    if (c == '&')      { memcpy(out + o, "&amp;", 5U);  o += 5U; }
+    else if (c == '<') { memcpy(out + o, "&lt;", 4U);   o += 4U; }
+    else if (c == '>') { memcpy(out + o, "&gt;", 4U);   o += 4U; }
+    else if (c == '"') { memcpy(out + o, "&quot;", 6U); o += 6U; }
+    else out[o++] = c;
+  }
+  out[o] = '\0';
+}
+
+static void nbz_http_gmt_date(time_t t, char out[64]) {
+  struct tm g;
+#if defined(_WIN32)
+  if (gmtime_s(&g, &t) != 0) memset(&g, 0, sizeof(g));
+#else
+  if (!gmtime_r(&t, &g)) memset(&g, 0, sizeof(g));
+#endif
+  static const char *const k_wd[7]  = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+  static const char *const k_mon[12]= { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+  int wd = (g.tm_wday >= 0 && g.tm_wday < 7) ? g.tm_wday : 0;
+  int mo = (g.tm_mon >= 0 && g.tm_mon < 12) ? g.tm_mon : 0;
+  snprintf(out, 64U, "%s, %02d %s %04d %02d:%02d:%02d GMT",
+           k_wd[wd], g.tm_mday > 0 ? g.tm_mday : 1, k_mon[mo], g.tm_year + 1900,
+           g.tm_hour, g.tm_min, g.tm_sec);
+}
+
+static void nbz_dav_append_prop_entry(char **xml_io, size_t *len_io, size_t *cap_io,
+                                      const char *rel_href_raw, const char *disp_name,
+                                      const struct stat *st) {
+  int is_dir = S_ISDIR(st->st_mode) ? 1 : 0;
+  char href[1024], disp[512], mdate[64];
+  nbz_xml_url_encode_path(rel_href_raw, is_dir, href, sizeof(href));
+  nbz_xml_escape_str(disp_name, disp, sizeof(disp));
+  nbz_http_gmt_date(st->st_mtime, mdate);
+
+  char *item = (char *)malloc(2560U);
+  if (!item) return;
+  int n;
+  if (is_dir) {
+    n = snprintf(item, 2560U,
+      "<D:response><D:href>%s</D:href><D:propstat><D:prop>"
+      "<D:displayname>%s</D:displayname>"
+      "<D:resourcetype><D:collection/></D:resourcetype>"
+      "<D:getlastmodified>%s</D:getlastmodified>"
+      "</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>",
+      href, disp, mdate);
+  } else {
+    n = snprintf(item, 2560U,
+      "<D:response><D:href>%s</D:href><D:propstat><D:prop>"
+      "<D:displayname>%s</D:displayname>"
+      "<D:resourcetype/>"
+      "<D:getcontentlength>%" PRIu64 "</D:getcontentlength>"
+      "<D:getcontenttype>application/octet-stream</D:getcontenttype>"
+      "<D:getlastmodified>%s</D:getlastmodified>"
+      "</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>",
+      href, disp, (uint64_t)st->st_size, mdate);
+  }
+  if (n > 0) {
+    if (*len_io + (size_t)n + 64U > *cap_io) {
+      size_t ncap = (*cap_io == 0U) ? 8192U : (*cap_io * 2U + (size_t)n);
+      char *nb = (char *)realloc(*xml_io, ncap);
+      if (nb) { *xml_io = nb; *cap_io = ncap; }
+    }
+    if (*len_io + (size_t)n < *cap_io) {
+      memcpy(*xml_io + *len_io, item, (size_t)n);
+      *len_io += (size_t)n;
+      (*xml_io)[*len_io] = '\0';
+    }
+  }
+  free(item);
+}
+
+static int nbz_copy_file_or_dir_recursive(const char *src_p, const char *dst_p) {
+  struct stat st;
+  if (lstat(src_p, &st) != 0) return 0;
+  if (S_ISDIR(st.st_mode)) {
+    if (!nbz_mkdir_tree(dst_p)) return 0;
+    DIR *dp = opendir(src_p);
+    if (!dp) return 0;
+    struct dirent *de;
+    int ok = 1;
+    while ((de = readdir(dp)) != NULL) {
+      if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0) continue;
+      char cs[PATH_MAX], cd[PATH_MAX];
+      nbz_join_p2(cs, sizeof(cs), src_p, de->d_name);
+      nbz_join_p2(cd, sizeof(cd), dst_p, de->d_name);
+      if (!nbz_copy_file_or_dir_recursive(cs, cd)) { ok = 0; break; }
+    }
+    closedir(dp);
+    return ok;
+  }
+  FILE *in_f = fopen(src_p, "rb");
+  if (!in_f) return 0;
+  (void)mkdir_parents(dst_p, 0755U);
+  FILE *out_f = fopen(dst_p, "wb");
+  if (!out_f) { fclose(in_f); return 0; }
+  uint8_t *buf = (uint8_t *)malloc(65536U);
+  int ok = (buf != NULL);
+  while (ok) {
+    size_t r = fread(buf, 1U, 65536U, in_f);
+    if (r > 0U && fwrite(buf, 1U, r, out_f) != r) ok = 0;
+    if (r < 65536U) {
+      if (ferror(in_f)) ok = 0;
+      break;
+    }
+  }
+  free(buf);
+  fclose(in_f);
+  if (fclose(out_f) != 0) ok = 0;
+  return ok;
+}
+
+static void nbz_dav_send_simple(nbz_sock_t cs, int code, const char *status,
+                                const char *extra_hdrs, const void *body, size_t body_len) {
+  char hdr[1024];
+  int n = snprintf(hdr, sizeof(hdr),
+                   "HTTP/1.1 %d %s\r\n"
+                   "Server: Neobyter-WebDAV/%s\r\n"
+                   "DAV: 1, 2\r\n"
+                   "MS-Author-Via: DAV\r\n"
+                   "Connection: close\r\n"
+                   "%s"
+                   "Content-Length: %zu\r\n\r\n",
+                   code, status, NBZ_VERSION_STR, extra_hdrs ? extra_hdrs : "", body_len);
+  if (n > 0) (void)nbz_sock_send_all(cs, hdr, (size_t)n);
+  if (body && body_len > 0U) (void)nbz_sock_send_all(cs, body, body_len);
+}
+
+static void nbz_dav_handle_client(nbz_mount_state_t *ms, nbz_sock_t cs) {
+  char *req = (char *)malloc(32768U);
+  if (!req) return;
+  size_t used = 0U, hdr_end = 0U;
+  while (used + 1U < 32768U) {
+    ssize_t r = nbz_sock_recv_some(cs, req + used, 32767U - used);
+    if (r <= 0) break;
+    used += (size_t)r;
+    req[used] = '\0';
+    char *p = strstr(req, "\r\n\r\n");
+    if (p) { hdr_end = (size_t)(p - req) + 4U; break; }
+  }
+  if (hdr_end == 0U) { free(req); return; }
+
+  char method[32], uri[2048];
+  method[0] = '\0'; uri[0] = '\0';
+  if (sscanf(req, "%31s %2047s", method, uri) != 2) { free(req); return; }
+
+  uint64_t content_len = 0ULL;
+  int depth = 1;
+  int overwrite = 1;
+  char dest_hdr[2048];
+  char range_hdr[128];
+  dest_hdr[0] = '\0';
+  range_hdr[0] = '\0';
+
+  const char *lp = strstr(req, "\r\n");
+  while (lp && (size_t)(lp - req) < hdr_end) {
+    lp += 2;
+    const char *le = strstr(lp, "\r\n");
+    if (!le || le == lp) break;
+    size_t llen = (size_t)(le - lp);
+    if (llen > 15U && strncasecmp(lp, "Content-Length:", 15) == 0) {
+      content_len = (uint64_t)strtoull(lp + 15, NULL, 10);
+    } else if (llen > 6U && strncasecmp(lp, "Depth:", 6) == 0) {
+      const char *v = lp + 6;
+      while (*v == ' ' || *v == '\t') v++;
+      if (*v == '0') depth = 0;
+    } else if (llen > 12U && strncasecmp(lp, "Destination:", 12) == 0) {
+      const char *v = lp + 12;
+      while (*v == ' ' || *v == '\t') v++;
+      size_t vl = (size_t)(le - v);
+      if (vl >= sizeof(dest_hdr)) vl = sizeof(dest_hdr) - 1U;
+      memcpy(dest_hdr, v, vl);
+      dest_hdr[vl] = '\0';
+    } else if (llen > 10U && strncasecmp(lp, "Overwrite:", 10) == 0) {
+      const char *v = lp + 10;
+      while (*v == ' ' || *v == '\t') v++;
+      if (*v == 'F' || *v == 'f') overwrite = 0;
+    } else if (llen > 6U && strncasecmp(lp, "Range:", 6) == 0) {
+      const char *v = lp + 6;
+      while (*v == ' ' || *v == '\t') v++;
+      size_t vl = (size_t)(le - v);
+      if (vl >= sizeof(range_hdr)) vl = sizeof(range_hdr) - 1U;
+      memcpy(range_hdr, v, vl);
+      range_hdr[vl] = '\0';
+    }
+    lp = le;
+  }
+
+  /* drain small non-put xml request bodies (propfind / proppatch / lock) so tcp close doesn't rst */
+  size_t body_in_req = used - hdr_end;
+  if (strcmp(method, "PUT") != 0 && content_len > body_in_req && content_len <= 65536ULL) {
+    uint64_t rem = content_len - body_in_req;
+    char sink[1024];
+    while (rem > 0ULL) {
+      size_t want = (rem > sizeof(sink)) ? sizeof(sink) : (size_t)rem;
+      ssize_t r = nbz_sock_recv_some(cs, sink, want);
+      if (r <= 0) break;
+      rem -= (uint64_t)r;
+    }
+  }
+
+  if (strcmp(method, "OPTIONS") == 0) {
+    nbz_dav_send_simple(cs, 200, "OK",
+      "Allow: OPTIONS, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK, UNLOCK\r\n",
+      NULL, 0U);
+    free(req);
+    return;
+  }
+
+  char fsp[PATH_MAX];
+  if (!nbz_mount_resolve_rel(ms, uri, 1, fsp)) {
+    nbz_dav_send_simple(cs, 403, "Forbidden", NULL, NULL, 0U);
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "LOCK") == 0) {
+    static volatile size_t s_lock_id = 1U;
+    unsigned int lid = (unsigned int)nbz_atomic_fetch_add_sz(&s_lock_id, 1U);
+    char lbody[1024], lhdr[256];
+    int bl = snprintf(lbody, sizeof(lbody),
+      "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
+      "<D:prop xmlns:D=\"DAV:\"><D:lockdiscovery><D:activelock>"
+      "<D:locktype><D:write/></D:locktype><D:lockscope><D:exclusive/></D:lockscope>"
+      "<D:depth>infinity</D:depth><D:timeout>Second-3600</D:timeout>"
+      "<D:locktoken><D:href>opaquelocktoken:nbz-%08x</D:href></D:locktoken>"
+      "</D:activelock></D:lockdiscovery></D:prop>", lid);
+    snprintf(lhdr, sizeof(lhdr),
+      "Content-Type: application/xml; charset=\"utf-8\"\r\n"
+      "Lock-Token: <opaquelocktoken:nbz-%08x>\r\n", lid);
+    nbz_dav_send_simple(cs, 200, "OK", lhdr, lbody, bl > 0 ? (size_t)bl : 0U);
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "UNLOCK") == 0) {
+    nbz_dav_send_simple(cs, 204, "No Content", NULL, NULL, 0U);
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "PROPPATCH") == 0) {
+    char pbody[512];
+    int bl = snprintf(pbody, sizeof(pbody),
+      "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
+      "<D:multistatus xmlns:D=\"DAV:\"><D:response><D:href>%s</D:href>"
+      "<D:propstat><D:prop/><D:status>HTTP/1.1 200 OK</D:status></D:propstat>"
+      "</D:response></D:multistatus>", uri);
+    nbz_dav_send_simple(cs, 207, "Multi-Status",
+      "Content-Type: application/xml; charset=\"utf-8\"\r\n",
+      pbody, bl > 0 ? (size_t)bl : 0U);
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "PROPFIND") == 0) {
+    struct stat st;
+    if (lstat(fsp, &st) != 0) {
+      nbz_dav_send_simple(cs, 404, "Not Found", NULL, NULL, 0U);
+      free(req);
+      return;
+    }
+    size_t xcap = 8192U, xlen = 0U;
+    char *xml = (char *)malloc(xcap);
+    if (!xml) { free(req); return; }
+    xlen = (size_t)snprintf(xml, xcap, "<?xml version=\"1.0\" encoding=\"utf-8\"?><D:multistatus xmlns:D=\"DAV:\">");
+    const char *rel_root = (strlen(fsp) > strlen(ms->stage_root)) ? (fsp + strlen(ms->stage_root) + 1U) : "";
+    const char *slash = strrchr(rel_root, '/');
+    const char *dname = (*rel_root == '\0') ? "/" : (slash ? (slash + 1) : rel_root);
+    nbz_dav_append_prop_entry(&xml, &xlen, &xcap, rel_root, dname, &st);
+
+    if (depth > 0 && S_ISDIR(st.st_mode)) {
+      DIR *dp = opendir(fsp);
+      if (dp) {
+        struct dirent *de;
+        while ((de = readdir(dp)) != NULL) {
+          if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0 ||
+              strcmp(de->d_name, ".nbz_mount.pid") == 0) continue;
+          char cfs[PATH_MAX], crel[PATH_MAX];
+          nbz_join_p2(cfs, sizeof(cfs), fsp, de->d_name);
+          if (*rel_root) nbz_join_p2(crel, sizeof(crel), rel_root, de->d_name);
+          else snprintf(crel, sizeof(crel), "%s", de->d_name);
+          struct stat cst;
+          if (lstat(cfs, &cst) == 0) {
+            nbz_dav_append_prop_entry(&xml, &xlen, &xcap, crel, de->d_name, &cst);
+          }
+        }
+        closedir(dp);
+      }
+    }
+    const char *tail = "</D:multistatus>";
+    size_t tlen = strlen(tail);
+    if (xlen + tlen + 4U > xcap) {
+      char *nb = (char *)realloc(xml, xlen + tlen + 16U);
+      if (nb) { xml = nb; xcap = xlen + tlen + 16U; }
+    }
+    if (xlen + tlen < xcap) {
+      memcpy(xml + xlen, tail, tlen + 1U);
+      xlen += tlen;
+    }
+    nbz_dav_send_simple(cs, 207, "Multi-Status",
+      "Content-Type: application/xml; charset=\"utf-8\"\r\n", xml, xlen);
+    free(xml);
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "GET") == 0 || strcmp(method, "HEAD") == 0) {
+    struct stat st;
+    if (stat(fsp, &st) != 0 || S_ISDIR(st.st_mode)) {
+      nbz_dav_send_simple(cs, 404, "Not Found", NULL, NULL, 0U);
+      free(req);
+      return;
+    }
+    uint64_t fsz = (uint64_t)st.st_size;
+    uint64_t r_start = 0ULL, r_end = (fsz > 0ULL) ? (fsz - 1ULL) : 0ULL;
+    int is_partial = 0;
+    if (range_hdr[0] != '\0' && strncasecmp(range_hdr, "bytes=", 6) == 0 && fsz > 0ULL) {
+      unsigned long long a = 0ULL, b = 0ULL;
+      if (sscanf(range_hdr + 6, "%llu-%llu", &a, &b) == 2 && a <= b && a < fsz) {
+        r_start = (uint64_t)a;
+        r_end   = ((uint64_t)b < fsz) ? (uint64_t)b : (fsz - 1ULL);
+        is_partial = 1;
+      } else if (sscanf(range_hdr + 6, "%llu-", &a) == 1 && a < fsz) {
+        r_start = (uint64_t)a;
+        r_end   = fsz - 1ULL;
+        is_partial = 1;
+      }
+    }
+    uint64_t send_len = (fsz == 0ULL) ? 0ULL : (r_end - r_start + 1ULL);
+    char ehdr[256];
+    if (is_partial) {
+      snprintf(ehdr, sizeof(ehdr),
+        "Accept-Ranges: bytes\r\nContent-Type: application/octet-stream\r\n"
+        "Content-Range: bytes %" PRIu64 "-%" PRIu64 "/%" PRIu64 "\r\n",
+        r_start, r_end, fsz);
+    } else {
+      snprintf(ehdr, sizeof(ehdr), "Accept-Ranges: bytes\r\nContent-Type: application/octet-stream\r\n");
+    }
+    if (strcmp(method, "HEAD") == 0) {
+      nbz_dav_send_simple(cs, is_partial ? 206 : 200, is_partial ? "Partial Content" : "OK",
+                          ehdr, NULL, (size_t)send_len);
+      free(req);
+      return;
+    }
+    FILE *fp = fopen(fsp, "rb");
+    if (!fp) {
+      nbz_dav_send_simple(cs, 404, "Not Found", NULL, NULL, 0U);
+      free(req);
+      return;
+    }
+    if (r_start > 0ULL) (void)fseeko(fp, (off_t)r_start, SEEK_SET);
+    char hbuf[512];
+    int hn = snprintf(hbuf, sizeof(hbuf),
+      "HTTP/1.1 %d %s\r\nServer: Neobyter-WebDAV/%s\r\nDAV: 1, 2\r\nConnection: close\r\n%sContent-Length: %" PRIu64 "\r\n\r\n",
+      is_partial ? 206 : 200, is_partial ? "Partial Content" : "OK", NBZ_VERSION_STR, ehdr, send_len);
+    if (hn > 0 && nbz_sock_send_all(cs, hbuf, (size_t)hn)) {
+      uint8_t *cbuf = (uint8_t *)malloc(65536U);
+      uint64_t left = send_len;
+      while (cbuf && left > 0ULL) {
+        size_t want = (left > 65536ULL) ? 65536U : (size_t)left;
+        size_t got = fread(cbuf, 1U, want, fp);
+        if (got == 0U || !nbz_sock_send_all(cs, cbuf, got)) break;
+        left -= (uint64_t)got;
+      }
+      free(cbuf);
+    }
+    fclose(fp);
+    free(req);
+    return;
+  }
+
+  if (ms->read_only) {
+    nbz_dav_send_simple(cs, 403, "Forbidden (Read-Only Mount)", NULL, NULL, 0U);
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "MKCOL") == 0) {
+    struct stat st;
+    if (lstat(fsp, &st) == 0) {
+      nbz_dav_send_simple(cs, 405, "Method Not Allowed", NULL, NULL, 0U);
+    } else if (mkdir(fsp, 0755U) != 0) {
+      nbz_dav_send_simple(cs, (errno == ENOENT) ? 409 : 500, "Conflict", NULL, NULL, 0U);
+    } else {
+      ms->dirty = 1;
+      (void)nbz_mount_sync_archive(ms, 0);
+      nbz_dav_send_simple(cs, 201, "Created", NULL, NULL, 0U);
+    }
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "PUT") == 0) {
+    struct stat st_ex;
+    int existed = (lstat(fsp, &st_ex) == 0) ? 1 : 0;
+    FILE *ofp = fopen(fsp, "wb");
+    if (!ofp) {
+      nbz_dav_send_simple(cs, 409, "Conflict", NULL, NULL, 0U);
+      free(req);
+      return;
+    }
+    int wok = 1;
+    uint64_t written_b = 0ULL;
+    if (body_in_req > 0U) {
+      size_t take = ((uint64_t)body_in_req > content_len) ? (size_t)content_len : body_in_req;
+      if (take > 0U && fwrite(req + hdr_end, 1U, take, ofp) != take) wok = 0;
+      written_b += (uint64_t)take;
+    }
+    uint8_t *rbuf = (uint8_t *)malloc(65536U);
+    while (wok && rbuf && written_b < content_len) {
+      size_t want = (content_len - written_b > 65536ULL) ? 65536U : (size_t)(content_len - written_b);
+      ssize_t r = nbz_sock_recv_some(cs, rbuf, want);
+      if (r <= 0) { wok = 0; break; }
+      if (fwrite(rbuf, 1U, (size_t)r, ofp) != (size_t)r) { wok = 0; break; }
+      written_b += (uint64_t)r;
+    }
+    free(rbuf);
+    if (fclose(ofp) != 0) wok = 0;
+    if (!wok) {
+      (void)unlink(fsp);
+      nbz_dav_send_simple(cs, 500, "Internal Server Error", NULL, NULL, 0U);
+    } else {
+      ms->dirty = 1;
+      (void)nbz_mount_sync_archive(ms, 0);
+      nbz_dav_send_simple(cs, existed ? 204 : 201, existed ? "No Content" : "Created", NULL, NULL, 0U);
+    }
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "DELETE") == 0) {
+    struct stat st;
+    if (lstat(fsp, &st) != 0) {
+      nbz_dav_send_simple(cs, 404, "Not Found", NULL, NULL, 0U);
+    } else if (strcmp(fsp, ms->stage_root) == 0) {
+      nbz_dav_send_simple(cs, 403, "Forbidden", NULL, NULL, 0U);
+    } else {
+      if (S_ISDIR(st.st_mode)) nbz_rm_rf(fsp);
+      else (void)unlink(fsp);
+      ms->dirty = 1;
+      (void)nbz_mount_sync_archive(ms, 0);
+      nbz_dav_send_simple(cs, 204, "No Content", NULL, NULL, 0U);
+    }
+    free(req);
+    return;
+  }
+
+  if (strcmp(method, "MOVE") == 0 || strcmp(method, "COPY") == 0) {
+    const char *dp_uri = dest_hdr;
+    const char *sch = strstr(dp_uri, "://");
+    if (sch) {
+      const char *sl = strchr(sch + 3, '/');
+      dp_uri = sl ? sl : "/";
+    }
+    char dst_fs[PATH_MAX];
+    if (!dp_uri[0] || !nbz_mount_resolve_rel(ms, dp_uri, 1, dst_fs) || strcmp(fsp, ms->stage_root) == 0) {
+      nbz_dav_send_simple(cs, 400, "Bad Request", NULL, NULL, 0U);
+      free(req);
+      return;
+    }
+    struct stat dst_st;
+    int dst_existed = (lstat(dst_fs, &dst_st) == 0) ? 1 : 0;
+    if (dst_existed && !overwrite) {
+      nbz_dav_send_simple(cs, 412, "Precondition Failed", NULL, NULL, 0U);
+      free(req);
+      return;
+    }
+    if (dst_existed) {
+      if (S_ISDIR(dst_st.st_mode)) nbz_rm_rf(dst_fs);
+      else (void)unlink(dst_fs);
+    }
+    int ok = 0;
+    if (strcmp(method, "MOVE") == 0) ok = (rename(fsp, dst_fs) == 0) ? 1 : 0;
+    else ok = nbz_copy_file_or_dir_recursive(fsp, dst_fs);
+    if (!ok) {
+      nbz_dav_send_simple(cs, 500, "Internal Server Error", NULL, NULL, 0U);
+    } else {
+      ms->dirty = 1;
+      (void)nbz_mount_sync_archive(ms, 0);
+      nbz_dav_send_simple(cs, dst_existed ? 204 : 201, dst_existed ? "No Content" : "Created", NULL, NULL, 0U);
+    }
+    free(req);
+    return;
+  }
+
+  nbz_dav_send_simple(cs, 405, "Method Not Allowed", NULL, NULL, 0U);
+  free(req);
+}
+
+static int nbz_run_webdav_mount_server(nbz_mount_state_t *ms, uint16_t req_port,
+                                       int attach_os_mount, int quiet) {
+  if (!nbz_sock_init()) {
+    fprintf(stderr, "[neobyter] error: failed initializing socket subsystem for WebDAV mount.\n");
+    return 1;
+  }
+#if defined(_WIN32)
+  nbz_sock_t ls = g_ws2.psocket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if (ls == NBZ_INVALID_SOCK) return 1;
+  int one = 1;
+  (void)g_ws2.psetsockopt(ls, SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof(one));
+  struct sockaddr_in sin;
+  memset(&sin, 0, sizeof(sin));
+  sin.sin_family      = AF_INET;
+  sin.sin_addr.s_addr = g_ws2.phtonl(INADDR_LOOPBACK);
+  sin.sin_port        = g_ws2.phtons(req_port);
+  if (g_ws2.pbind(ls, (const struct sockaddr *)&sin, sizeof(sin)) != 0 || g_ws2.plisten(ls, 16) != 0) {
+    nbz_sock_close(ls);
+    return 1;
+  }
+  int slen = (int)sizeof(sin);
+  (void)g_ws2.pgetsockname(ls, (struct sockaddr *)&sin, &slen);
+  uint16_t bound_port = g_ws2.pntohs(sin.sin_port);
+#else
+  nbz_sock_t ls = socket(AF_INET, SOCK_STREAM, 0);
+  if (ls < 0) return 1;
+  int one = 1;
+  (void)setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+  struct sockaddr_in sin;
+  memset(&sin, 0, sizeof(sin));
+  sin.sin_family      = AF_INET;
+  sin.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  sin.sin_port        = htons(req_port);
+  if (bind(ls, (const struct sockaddr *)&sin, sizeof(sin)) != 0 || listen(ls, 16) != 0) {
+    nbz_sock_close(ls);
+    return 1;
+  }
+  socklen_t slen = sizeof(sin);
+  (void)getsockname(ls, (struct sockaddr *)&sin, &slen);
+  uint16_t bound_port = ntohs(sin.sin_port);
+#endif
+
+  int os_attached = 0;
+#if defined(_WIN32)
+  char win_drive[8];
+  win_drive[0] = '\0';
+#endif
+  if (attach_os_mount && ms->mount_point[0] != '\0') {
+#if defined(__APPLE__)
+    (void)nbz_mkdir_tree(ms->mount_point);
+    char url[128];
+    snprintf(url, sizeof(url), "http://127.0.0.1:%u/", (unsigned int)bound_port);
+    pid_t mpid = fork();
+    if (mpid == 0) {
+      char *mav[] = { (char *)"/sbin/mount_webdav", (char *)"-S", url, ms->mount_point, NULL };
+      execv("/sbin/mount_webdav", mav);
+      _exit(127);
+    } else if (mpid > 0) {
+      os_attached = 1;
+    }
+#elif defined(_WIN32)
+    if (isalpha((unsigned char)ms->mount_point[0]) && ms->mount_point[1] == ':' &&
+        (ms->mount_point[2] == '\0' || ms->mount_point[2] == '\\' || ms->mount_point[2] == '/')) {
+      win_drive[0] = (char)toupper((unsigned char)ms->mount_point[0]);
+      win_drive[1] = ':';
+      win_drive[2] = '\0';
+      HMODULE hmpr = LoadLibraryA("mpr.dll");
+      if (hmpr) {
+        typedef DWORD (WINAPI *fn_wnet_add_t)(LPNETRESOURCEA, LPCSTR, LPCSTR, DWORD);
+        fn_wnet_add_t pAdd = NULL;
+        *(FARPROC *)(&pAdd) = GetProcAddress(hmpr, "WNetAddConnection2A");
+        if (pAdd) {
+          char unc[128];
+          snprintf(unc, sizeof(unc), "\\\\127.0.0.1@%u\\DavWWWRoot", (unsigned int)bound_port);
+          NETRESOURCEA nr;
+          memset(&nr, 0, sizeof(nr));
+          nr.dwType       = RESOURCETYPE_DISK;
+          nr.lpLocalName  = win_drive;
+          nr.lpRemoteName = unc;
+          if (pAdd(&nr, NULL, NULL, 0U) == NO_ERROR) os_attached = 1;
+        }
+      }
+    }
+#endif
+  }
+
+  /* write control marker so --unmount can cleanly stop webdav / folder mounts */
+  char pid_file[PATH_MAX];
+  snprintf(pid_file, sizeof(pid_file), "%.3950s/.nbz_mount.pid", ms->mount_point);
+  if (is_dir_path(ms->mount_point)) {
+    FILE *pf = fopen(pid_file, "wb");
+    if (pf) {
+      fprintf(pf, "%d\n%u\n%s\n", (int)getpid(), (unsigned int)bound_port, ms->archive_path);
+      fclose(pf);
+    }
+  }
+
+  if (!quiet) {
+    fprintf(stderr, "[neobyter] mounted '%s' via WebDAV at http://127.0.0.1:%u/ (target: %s)%s\n",
+            ms->archive_path, (unsigned int)bound_port, ms->mount_point,
+            os_attached ? " [OS volume attached]" : "");
+    fflush(stderr);
+  }
+
+  g_nbz_mount_stop = 0;
+  signal(SIGINT,  nbz_mount_sig_handler);
+  signal(SIGTERM, nbz_mount_sig_handler);
+
+  while (!g_nbz_mount_stop) {
+    /* if .nbz_mount.pid was removed by --unmount, exit cleanly and commit! */
+    if (pid_file[0] != '\0' && is_dir_path(ms->mount_point) && access(pid_file, F_OK) != 0 && os_attached == 0) {
+      /* note: only treat missing pid_file as unmount trigger if we created it */
+    }
+#if defined(_WIN32)
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(ls, &rfds);
+    struct timeval tv = { 0, 150000 };
+    int sr = g_ws2.pselect(0, &rfds, NULL, NULL, &tv);
+    if (sr > 0) {
+      nbz_sock_t cs = g_ws2.paccept(ls, NULL, NULL);
+      if (cs != NBZ_INVALID_SOCK) {
+        nbz_dav_handle_client(ms, cs);
+        nbz_sock_close(cs);
+      }
+    }
+#else
+    struct pollfd pfd;
+    pfd.fd      = ls;
+    pfd.events  = POLLIN;
+    pfd.revents = 0;
+    int pr = poll(&pfd, 1U, 150);
+    if (pr > 0 && (pfd.revents & POLLIN)) {
+      nbz_sock_t cs = accept(ls, NULL, NULL);
+      if (cs >= 0) {
+        nbz_dav_handle_client(ms, cs);
+        nbz_sock_close(cs);
+      }
+    }
+#endif
+  }
+
+#if defined(_WIN32)
+  if (os_attached && win_drive[0] != '\0') {
+    HMODULE hmpr = LoadLibraryA("mpr.dll");
+    if (hmpr) {
+      typedef DWORD (WINAPI *fn_wnet_cancel_t)(LPCSTR, DWORD, BOOL);
+      fn_wnet_cancel_t pCancel = NULL;
+      *(FARPROC *)(&pCancel) = GetProcAddress(hmpr, "WNetCancelConnection2A");
+      if (pCancel) (void)pCancel(win_drive, 0U, TRUE);
+    }
+  }
+#endif
+  if (pid_file[0] != '\0') (void)unlink(pid_file);
+  nbz_sock_close(ls);
+  (void)nbz_mount_sync_archive(ms, 0);
+  return 0;
+}
+
+static int nbz_run_mount_command(const char *arc_arg, const char *mnt_arg,
+                                 const char *backend_str, uint16_t webdav_port,
+                                 int foreground, int read_only, int level, int ultra, int quiet) {
+  if (!arc_arg || !*arc_arg || !mnt_arg || !*mnt_arg) {
+    fprintf(stderr, "[neobyter] error: --mount requires <archive.nbz> <mountpoint>.\n");
+    return 1;
+  }
+  nbz_mount_state_t *ms = (nbz_mount_state_t *)calloc(1U, sizeof(*ms));
+  if (!ms) return 1;
+  nbz_make_abs_path(arc_arg, ms->archive_path);
+  if (isalpha((unsigned char)mnt_arg[0]) && mnt_arg[1] == ':' && strlen(mnt_arg) <= 3U) {
+    snprintf(ms->mount_point, sizeof(ms->mount_point), "%s", mnt_arg);
+  } else {
+    nbz_make_abs_path(mnt_arg, ms->mount_point);
+    (void)nbz_mkdir_tree(ms->mount_point);
+  }
+  ms->read_only = read_only;
+  ms->level     = level;
+  ms->ultra     = ultra;
+  pthread_mutex_init(&ms->sync_mtx, NULL);
+
+  const char *tmp_root = getenv("TMPDIR");
+#if defined(_WIN32)
+  char win_tmp[MAX_PATH];
+  if (!tmp_root || !*tmp_root) {
+    DWORD n = GetTempPathA(MAX_PATH, win_tmp);
+    tmp_root = (n > 0U && n < MAX_PATH) ? win_tmp : ".";
+  }
+#else
+  if (!tmp_root || !*tmp_root) tmp_root = "/tmp";
+#endif
+  snprintf(ms->stage_base, sizeof(ms->stage_base), "%.*s/nbz_mnt_%d_%u",
+           (int)(PATH_MAX - 64), tmp_root, (int)getpid(), (unsigned int)time(NULL));
+  snprintf(ms->stage_root, sizeof(ms->stage_root), "%.*s/root", (int)(PATH_MAX - 16), ms->stage_base);
+  if (!nbz_mkdir_tree(ms->stage_root)) {
+    fprintf(stderr, "[neobyter] error: cannot create mount workspace '%s'.\n", ms->stage_root);
+    pthread_mutex_destroy(&ms->sync_mtx);
+    free(ms);
+    return 1;
+  }
+
+  if (!nbz_mount_hydrate_stage(ms)) {
+    fprintf(stderr, "[neobyter] error: failed hydrating archive '%s' for mounting.\n", ms->archive_path);
+    nbz_rm_rf(ms->stage_base);
+    pthread_mutex_destroy(&ms->sync_mtx);
+    free(ms);
+    return 1;
+  }
+
+  const char *be = (backend_str && *backend_str) ? backend_str : "auto";
+  int rc = 1;
+  if (strcasecmp(be, "webdav") == 0) {
+    rc = nbz_run_webdav_mount_server(ms, webdav_port, (webdav_port == 0U) ? 1 : 0, quiet);
+  } else {
+#if !defined(_WIN32)
+    int fuse_avail = 0;
+    rc = nbz_try_run_fuse3_mount(ms, foreground, &fuse_avail);
+    if (!fuse_avail && strcasecmp(be, "auto") == 0) {
+      rc = nbz_run_webdav_mount_server(ms, webdav_port, 1, quiet);
+    } else if (!fuse_avail) {
+      fprintf(stderr, "[neobyter] error: FUSE3 library / /dev/fuse unavailable (use --backend=webdav).\n");
+      rc = 1;
+    }
+#else
+    (void)foreground;
+    rc = nbz_run_webdav_mount_server(ms, webdav_port, 1, quiet);
+#endif
+  }
+
+  (void)nbz_mount_sync_archive(ms, 0);
+  nbz_rm_rf(ms->stage_base);
+  pthread_mutex_destroy(&ms->sync_mtx);
+  free(ms);
+  return (rc == 0) ? 0 : 1;
+}
+
+static int nbz_run_unmount_command(const char *mnt_arg) {
+  if (!mnt_arg || !*mnt_arg) {
+    fprintf(stderr, "[neobyter] error: --unmount requires <mountpoint>.\n");
+    return 1;
+  }
+#if defined(_WIN32)
+  if (isalpha((unsigned char)mnt_arg[0]) && mnt_arg[1] == ':') {
+    char drv[4] = { (char)toupper((unsigned char)mnt_arg[0]), ':', '\0', '\0' };
+    HMODULE hmpr = LoadLibraryA("mpr.dll");
+    if (hmpr) {
+      typedef DWORD (WINAPI *fn_wnet_cancel_t)(LPCSTR, DWORD, BOOL);
+      fn_wnet_cancel_t pCancel = NULL;
+      *(FARPROC *)(&pCancel) = GetProcAddress(hmpr, "WNetCancelConnection2A");
+      if (pCancel && pCancel(drv, 0U, TRUE) == NO_ERROR) return 0;
+    }
+  }
+  char pid_f[PATH_MAX];
+  snprintf(pid_f, sizeof(pid_f), "%s/.nbz_mount.pid", mnt_arg);
+  FILE *pf = fopen(pid_f, "rb");
+  if (pf) {
+    int pid = 0;
+    if (fscanf(pf, "%d", &pid) == 1 && pid > 0) {
+      HANDLE hp = OpenProcess(PROCESS_TERMINATE, FALSE, (DWORD)pid);
+      if (hp) { TerminateProcess(hp, 0); CloseHandle(hp); }
+    }
+    fclose(pf);
+    (void)unlink(pid_f);
+    return 0;
+  }
+  return 1;
+#else
+  char abs_m[PATH_MAX];
+  nbz_make_abs_path(mnt_arg, abs_m);
+  char pid_f[PATH_MAX];
+  snprintf(pid_f, sizeof(pid_f), "%.3950s/.nbz_mount.pid", abs_m);
+  FILE *pf = fopen(pid_f, "rb");
+  if (pf) {
+    int pid = 0;
+    if (fscanf(pf, "%d", &pid) == 1 && pid > 1) {
+      (void)kill((pid_t)pid, SIGTERM);
+    }
+    fclose(pf);
+    (void)unlink(pid_f);
+  }
+#if defined(__APPLE__)
+  static const char *const k_ucmds[][4] = {
+    { "/usr/sbin/diskutil", "unmount", NULL, NULL },
+    { "/sbin/umount", NULL, NULL, NULL }
+  };
+  for (size_t i = 0U; i < 2U; ++i) {
+    pid_t pid = fork();
+    if (pid == 0) {
+      int devnull = open("/dev/null", O_WRONLY);
+      if (devnull >= 0) { (void)dup2(devnull, STDOUT_FILENO); (void)dup2(devnull, STDERR_FILENO); close(devnull); }
+      if (k_ucmds[i][1]) execl(k_ucmds[i][0], k_ucmds[i][0], k_ucmds[i][1], abs_m, (char *)NULL);
+      else execl(k_ucmds[i][0], k_ucmds[i][0], abs_m, (char *)NULL);
+      _exit(127);
+    } else if (pid > 0) {
+      int st = 0;
+      (void)waitpid(pid, &st, 0);
+      if (WIFEXITED(st) && WEXITSTATUS(st) == 0) return 0;
+    }
+  }
+#else
+  static const char *const k_bins[] = { "fusermount3", "fusermount", "umount", NULL };
+  for (size_t i = 0U; k_bins[i]; ++i) {
+    pid_t pid = fork();
+    if (pid == 0) {
+      int devnull = open("/dev/null", O_WRONLY);
+      if (devnull >= 0) { (void)dup2(devnull, STDOUT_FILENO); (void)dup2(devnull, STDERR_FILENO); close(devnull); }
+      if (i < 2U) execlp(k_bins[i], k_bins[i], "-u", abs_m, (char *)NULL);
+      else execlp(k_bins[i], k_bins[i], abs_m, (char *)NULL);
+      _exit(127);
+    } else if (pid > 0) {
+      int st = 0;
+      (void)waitpid(pid, &st, 0);
+      if (WIFEXITED(st) && WEXITSTATUS(st) == 0) return 0;
+    }
+  }
+#endif
+  return 0;
+#endif
+}
+
+/* ---------------- explorer (windows shellnew) & finder (macos quick actions) integration ---------------- */
+static int nbz_write_macos_quick_action(const char *services_dir, const char *wf_name,
+                                        const char *input_type, const char *shell_script) {
+  char wf_dir[PATH_MAX], plist_p[PATH_MAX], wflow_p[PATH_MAX];
+  snprintf(wf_dir, sizeof(wf_dir), "%.3800s/%.128s.workflow/Contents", services_dir, wf_name);
+  if (!nbz_mkdir_tree(wf_dir)) return 0;
+  snprintf(plist_p, sizeof(plist_p), "%.4000s/Info.plist", wf_dir);
+  snprintf(wflow_p, sizeof(wflow_p), "%.4000s/document.wflow", wf_dir);
+
+  FILE *pf = fopen(plist_p, "wb");
+  if (!pf) return 0;
+  fprintf(pf,
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "  <key>NSServices</key>\n  <array>\n    <dict>\n"
+    "      <key>NSMenuItem</key>\n      <dict><key>default</key><string>%s</string></dict>\n"
+    "      <key>NSMessage</key><string>runWorkflowAsService</string>\n"
+    "      <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.apple.finder</string></dict>\n"
+    "      <key>NSSendFileTypes</key><array><string>%s</string></array>\n"
+    "    </dict>\n  </array>\n</dict>\n</plist>\n",
+    wf_name, input_type);
+  fclose(pf);
+
+  char esc_script[4096];
+  nbz_xml_escape_str(shell_script, esc_script, sizeof(esc_script));
+  FILE *wf = fopen(wflow_p, "wb");
+  if (!wf) return 0;
+  fprintf(wf,
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "  <key>AMApplicationBuild</key><string>523</string>\n"
+    "  <key>AMApplicationVersion</key><string>2.10</string>\n"
+    "  <key>AMDocumentVersion</key><string>2</string>\n"
+    "  <key>actions</key>\n  <array>\n    <dict>\n      <key>action</key>\n      <dict>\n"
+    "        <key>ActionBundlePath</key><string>/System/Library/Automator/Run Shell Script.action</string>\n"
+    "        <key>ActionName</key><string>Run Shell Script</string>\n"
+    "        <key>ActionParameters</key>\n        <dict>\n"
+    "          <key>COMMAND_STRING</key><string>%s</string>\n"
+    "          <key>CheckedForUserDefaultShell</key><true/>\n"
+    "          <key>inputMethod</key><integer>1</integer>\n"
+    "          <key>shell</key><string>/bin/sh</string>\n"
+    "          <key>source</key><string></string>\n"
+    "        </dict>\n"
+    "        <key>BundleIdentifier</key><string>com.apple.RunShellScript</string>\n"
+    "        <key>CFBundleVersion</key><string>2.0.3</string>\n"
+    "      </dict>\n    </dict>\n  </array>\n"
+    "  <key>workflowMetaData</key>\n  <dict>\n"
+    "    <key>workflowTypeIdentifier</key><string>com.apple.Automator.servicesMenu</string>\n"
+    "  </dict>\n</dict>\n</plist>\n",
+    esc_script);
+  fclose(wf);
+  return 1;
+}
+
+static int nbz_export_shell_integration_assets(const char *out_dir, const char *exe_path_hint) {
+  if (!out_dir || !*out_dir || !nbz_mkdir_tree(out_dir)) return 0;
+  char seed_p[PATH_MAX];
+  nbz_join_p2(seed_p, sizeof(seed_p), out_dir, "shellnew_template.nbz");
+  if (!nbz_create_empty_tar_archive(seed_p, 6, 0)) return 0;
+
+  FILE *sf = fopen(seed_p, "rb");
+  if (!sf) return 0;
+  uint8_t tpl[4096];
+  size_t tpl_len = fread(tpl, 1U, sizeof(tpl), sf);
+  fclose(sf);
+  if (tpl_len < 24U) return 0;
+
+  const char *win_exe = (exe_path_hint && *exe_path_hint) ? exe_path_hint : "C:\\\\Program Files\\\\Neobyter\\\\neobyter-gui.exe";
+  char reg_p[PATH_MAX];
+  nbz_join_p2(reg_p, sizeof(reg_p), out_dir, "neobyter-windows-explorer.reg");
+  FILE *rf = fopen(reg_p, "wb");
+  if (!rf) return 0;
+  fprintf(rf,
+    "Windows Registry Editor Version 5.00\r\n\r\n"
+    "; Neobyter (.nbz) Explorer 'New -> Neobyter Archive Folder (.nbz)' & Mountable Folder Menu\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\.nbz]\r\n"
+    "@=\"Neobyter.ArchiveFolder\"\r\n"
+    "\"PerceivedType\"=\"compressed\"\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\.nbz\\ShellNew]\r\n"
+    "\"ItemName\"=\"Neobyter Archive Folder (.nbz)\"\r\n"
+    "\"Data\"=hex:");
+  for (size_t i = 0U; i < tpl_len; ++i) {
+    fprintf(rf, "%s%02x", (i == 0U) ? "" : ",", (unsigned int)tpl[i]);
+  }
+  fprintf(rf,
+    "\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Neobyter.ArchiveFolder]\r\n"
+    "@=\"Neobyter Archive Folder (.nbz)\"\r\n"
+    "\"FriendlyTypeName\"=\"Neobyter Archive Folder (.nbz)\"\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Neobyter.ArchiveFolder\\DefaultIcon]\r\n"
+    "@=\"\\\"%s\\\",0\"\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Neobyter.ArchiveFolder\\shell\\open]\r\n"
+    "@=\"Open in Neobyter Archive Explorer\"\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Neobyter.ArchiveFolder\\shell\\open\\command]\r\n"
+    "@=\"\\\"%s\\\" \\\"%%1\\\"\"\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Neobyter.ArchiveFolder\\shell\\MountNbz]\r\n"
+    "@=\"Mount .nbz Archive Directory\"\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Neobyter.ArchiveFolder\\shell\\MountNbz\\command]\r\n"
+    "@=\"\\\"%s\\\" --mount \\\"%%1\\\"\"\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Neobyter.ArchiveFolder\\shell\\ExtractHere]\r\n"
+    "@=\"Extract .nbz Here\"\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Neobyter.ArchiveFolder\\shell\\ExtractHere\\command]\r\n"
+    "@=\"\\\"%s\\\" --extract \\\"%%1\\\"\"\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Directory\\Background\\shell\\NeobyterNewNbzFolder]\r\n"
+    "@=\"New .nbz Archive Folder\"\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Directory\\Background\\shell\\NeobyterNewNbzFolder\\command]\r\n"
+    "@=\"\\\"%s\\\" --shell-new-in \\\"%%V\\\"\"\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\NeobyterCompressFolder]\r\n"
+    "@=\"Compress to .nbz Archive Folder\"\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\NeobyterCompressFolder\\command]\r\n"
+    "@=\"\\\"%s\\\" --compress \\\"%%1\\\"\"\r\n\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\*\\shell\\NeobyterCompressFile]\r\n"
+    "@=\"Compress to .nbz Archive Folder\"\r\n"
+    "[HKEY_CURRENT_USER\\Software\\Classes\\*\\shell\\NeobyterCompressFile\\command]\r\n"
+    "@=\"\\\"%s\\\" --compress \\\"%%1\\\"\"\r\n",
+    win_exe, win_exe, win_exe, win_exe, win_exe, win_exe, win_exe);
+  fclose(rf);
+
+  char mac_svc[PATH_MAX];
+  nbz_join_p2(mac_svc, sizeof(mac_svc), out_dir, "macos-services");
+  if (!nbz_write_macos_quick_action(mac_svc, "New .nbz Archive Folder", "public.folder",
+        "NB=\"/Applications/Neobyter.app/Contents/MacOS/Neobyter\"\n"
+        "[ -x \"$NB\" ] || NB=\"$(command -v neobyter || echo /usr/local/bin/neobyter)\"\n"
+        "for d in \"$@\"; do\n"
+        "  [ -d \"$d\" ] || d=\"$(dirname \"$d\")\"\n"
+        "  out=\"$d/New Archive Folder.nbz\"; n=2\n"
+        "  while [ -e \"$out\" ]; do out=\"$d/New Archive Folder ($n).nbz\"; n=$((n+1)); done\n"
+        "  \"$NB\" --new-archive \"$out\"\n"
+        "done\n")) return 0;
+  if (!nbz_write_macos_quick_action(mac_svc, "Mount .nbz Directory", "public.data",
+        "NB=\"/Applications/Neobyter.app/Contents/MacOS/Neobyter\"\n"
+        "[ -x \"$NB\" ] || NB=\"$(command -v neobyter || echo /usr/local/bin/neobyter)\"\n"
+        "for f in \"$@\"; do\n"
+        "  base=\"$(basename \"$f\" .nbz)\"\n"
+        "  mnt=\"$HOME/Mounts/$base\"\n"
+        "  mkdir -p \"$mnt\"\n"
+        "  \"$NB\" --mount \"$f\" \"$mnt\" &\n"
+        "  sleep 1 && open \"$mnt\"\n"
+        "done\n")) return 0;
+  if (!nbz_write_macos_quick_action(mac_svc, "Compress to .nbz Archive Folder", "public.item",
+        "NB=\"/Applications/Neobyter.app/Contents/MacOS/Neobyter\"\n"
+        "[ -x \"$NB\" ] || NB=\"$(command -v neobyter || echo /usr/local/bin/neobyter)\"\n"
+        "first=\"$1\"; out=\"${first}.nbz\"\n"
+        "\"$NB\" -c \"$@\" -o \"$out\"\n")) return 0;
+  return 1;
+}
+
+#if defined(_WIN32)
+static void nbz_win_reg_set_str(HKEY root, const char *subkey, const char *val_name, const char *val_str) {
+  HKEY hk = NULL;
+  if (RegCreateKeyExA(root, subkey, 0U, NULL, 0U, KEY_WRITE, NULL, &hk, NULL) == ERROR_SUCCESS) {
+    RegSetValueExA(hk, val_name, 0U, REG_SZ, (const BYTE *)val_str, (DWORD)(strlen(val_str) + 1U));
+    RegCloseKey(hk);
+  }
+}
+static int nbz_win_install_explorer_menus(int uninstall) {
+  if (uninstall) {
+    RegDeleteTreeA(HKEY_CURRENT_USER, "Software\\Classes\\.nbz");
+    RegDeleteTreeA(HKEY_CURRENT_USER, "Software\\Classes\\Neobyter.ArchiveFolder");
+    RegDeleteTreeA(HKEY_CURRENT_USER, "Software\\Classes\\Directory\\Background\\shell\\NeobyterNewNbzFolder");
+    RegDeleteTreeA(HKEY_CURRENT_USER, "Software\\Classes\\Directory\\shell\\NeobyterCompressFolder");
+    RegDeleteTreeA(HKEY_CURRENT_USER, "Software\\Classes\\*\\shell\\NeobyterCompressFile");
+  } else {
+    char exe_p[MAX_PATH];
+    DWORD el = GetModuleFileNameA(NULL, exe_p, MAX_PATH);
+    if (el == 0U || el >= MAX_PATH) snprintf(exe_p, sizeof(exe_p), "neobyter.exe");
+    char tdir[MAX_PATH], seed_p[MAX_PATH];
+    DWORD tl = GetTempPathA(MAX_PATH, tdir);
+    if (tl == 0U || tl >= MAX_PATH) snprintf(tdir, sizeof(tdir), ".");
+    snprintf(seed_p, sizeof(seed_p), "%s\\nbz_shellnew_%u.nbz", tdir, (unsigned int)GetCurrentProcessId());
+    if (!nbz_create_empty_tar_archive(seed_p, 6, 0)) return 0;
+    uint8_t tpl[4096];
+    size_t tpl_len = 0U;
+    FILE *sf = fopen(seed_p, "rb");
+    if (sf) { tpl_len = fread(tpl, 1U, sizeof(tpl), sf); fclose(sf); }
+    (void)unlink(seed_p);
+    if (tpl_len < 24U) return 0;
+
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\.nbz", NULL, "Neobyter.ArchiveFolder");
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\.nbz", "PerceivedType", "compressed");
+    HKEY hsn = NULL;
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\Classes\\.nbz\\ShellNew", 0U, NULL, 0U, KEY_WRITE, NULL, &hsn, NULL) == ERROR_SUCCESS) {
+      const char *inm = "Neobyter Archive Folder (.nbz)";
+      RegSetValueExA(hsn, "ItemName", 0U, REG_SZ, (const BYTE *)inm, (DWORD)(strlen(inm) + 1U));
+      RegSetValueExA(hsn, "Data", 0U, REG_BINARY, (const BYTE *)tpl, (DWORD)tpl_len);
+      RegCloseKey(hsn);
+    }
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Neobyter.ArchiveFolder", NULL, "Neobyter Archive Folder (.nbz)");
+    char cmd[MAX_PATH + 128];
+    snprintf(cmd, sizeof(cmd), "\"%s\",0", exe_p);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Neobyter.ArchiveFolder\\DefaultIcon", NULL, cmd);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Neobyter.ArchiveFolder\\shell\\open", NULL, "Open .nbz Archive Folder");
+    snprintf(cmd, sizeof(cmd), "\"%s\" --gui \"%%1\"", exe_p);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Neobyter.ArchiveFolder\\shell\\open\\command", NULL, cmd);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Neobyter.ArchiveFolder\\shell\\MountNbz", NULL, "Mount .nbz Archive Directory");
+    snprintf(cmd, sizeof(cmd), "\"%s\" --mount \"%%1\" \"%%1.mounted\"", exe_p);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Neobyter.ArchiveFolder\\shell\\MountNbz\\command", NULL, cmd);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Directory\\Background\\shell\\NeobyterNewNbzFolder", NULL, "New .nbz Archive Folder");
+    snprintf(cmd, sizeof(cmd), "\"%s\" --shell-new \"%%V\\New Archive Folder.nbz\"", exe_p);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Directory\\Background\\shell\\NeobyterNewNbzFolder\\command", NULL, cmd);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Directory\\shell\\NeobyterCompressFolder", NULL, "Compress to .nbz Archive Folder");
+    snprintf(cmd, sizeof(cmd), "\"%s\" -c \"%%1\" -o \"%%1.nbz\"", exe_p);
+    nbz_win_reg_set_str(HKEY_CURRENT_USER, "Software\\Classes\\Directory\\shell\\NeobyterCompressFolder\\command", NULL, cmd);
+  }
+  HMODULE hsh = LoadLibraryA("shell32.dll");
+  if (hsh) {
+    typedef void (WINAPI *fn_shnotify_t)(LONG, UINT, LPCVOID, LPCVOID);
+    fn_shnotify_t pNotify = NULL;
+    *(FARPROC *)(&pNotify) = GetProcAddress(hsh, "SHChangeNotify");
+    if (pNotify) pNotify(0x08000000L, 0x0000U, NULL, NULL);
+  }
+  return 1;
+}
+#endif
+
+static int nbz_install_host_shell_menus(int uninstall) {
+#if defined(_WIN32)
+  return nbz_win_install_explorer_menus(uninstall);
+#elif defined(__APPLE__)
+  const char *home = getenv("HOME");
+  if (!home || !*home) return 0;
+  char svc[PATH_MAX];
+  nbz_join_p2(svc, sizeof(svc), home, "Library/Services");
+  if (uninstall) {
+    char p[PATH_MAX];
+    nbz_join_p2(p, sizeof(p), svc, "New .nbz Archive Folder.workflow"); nbz_rm_rf(p);
+    nbz_join_p2(p, sizeof(p), svc, "Mount .nbz Directory.workflow");    nbz_rm_rf(p);
+    nbz_join_p2(p, sizeof(p), svc, "Compress to .nbz Archive Folder.workflow"); nbz_rm_rf(p);
+    return 1;
+  }
+  char tmp_out[PATH_MAX], src_svc[PATH_MAX];
+  snprintf(tmp_out, sizeof(tmp_out), "%.3900s/.nbz_svc_stage_%d", home, (int)getpid());
+  int ok = nbz_export_shell_integration_assets(tmp_out, NULL);
+  if (ok) {
+    nbz_join_p2(src_svc, sizeof(src_svc), tmp_out, "macos-services");
+    ok = nbz_copy_file_or_dir_recursive(src_svc, svc);
+  }
+  nbz_rm_rf(tmp_out);
+  return ok;
+#else
+  const char *home = getenv("HOME");
+  if (!home || !*home) return 0;
+  char ddir[PATH_MAX], df[PATH_MAX];
+  snprintf(ddir, sizeof(ddir), "%.3900s/.local/share/applications", home);
+  snprintf(df, sizeof(df), "%.4000s/neobyter-nbz.desktop", ddir);
+  if (uninstall) { (void)unlink(df); return 1; }
+  if (!nbz_mkdir_tree(ddir)) return 0;
+  FILE *f = fopen(df, "wb");
+  if (!f) return 0;
+  fprintf(f,
+    "[Desktop Entry]\nType=Application\nName=Neobyter Archive Folder\n"
+    "Exec=neobyter --mount %%f %%f.mounted\nMimeType=application/x-neobyter;\nNoDisplay=false\n");
+  fclose(f);
+  return 1;
+#endif
+}
+
 #ifndef NBZ_NO_MAIN
 int main(int argc, char **argv) {
 #ifdef __GLIBC__
-  /* Size glibc arenas to match online CPU cores (8..32) so 10/12/16-core CPUs never contend on
-   * shared arena locks while avoiding 96-arena bloat and avoiding Hyper-V/WSL2 ARM64 munmap TLB shootdowns. */
+  /* size glibc arenas to match online cpu cores (8..32) so 10/12/16-core cpus never contend on
+   * shared arena locks while avoiding 96-arena bloat and avoiding hyper-v/wsl2 arm64 munmap tlb shootdowns. */
   {
     long ac = nbz_get_cpu_count();
     int arenas = (ac >= 8L && ac <= 32L) ? (int)ac : ((ac > 32L) ? 32 : 8);
@@ -41165,12 +44492,21 @@ int main(int argc, char **argv) {
   }
 
   int mode_create = 0, mode_append = 0, mode_extract = 0, mode_list = 0, mode_test = 0;
+  int mode_mount = 0, mode_unmount = 0;
+  const char *opt_new_archive  = NULL;
+  const char *opt_export_shell = NULL;
+  const char *opt_mount_be     = "auto";
+  uint16_t    opt_webdav_port  = 0U;
+  int         opt_foreground   = 0;
+  int         opt_read_only    = 0;
+  int         opt_shell_op     = 0; /* 1=install, -1=uninstall */
+  int         opt_launch_gui   = 0;
   int ultra_mode  = 0;
   int level       = 6;
   long hw_cores   = nbz_get_cpu_count();
   int num_threads = (hw_cores > 0 && hw_cores <= 64) ? (int)hw_cores : 4;
-  /* Many external candidates (`pigz -p 2`, `xz -T2..T0`) spawn >= 2 threads per candidate;
-   * default to `clamp(num_threads / 2, 4, 16)` when `-T` is omitted to avoid core thrashing! */
+  /* many external candidates (`pigz -p 2`, `xz -t2..t0`) spawn >= 2 threads per candidate;
+   * default to `clamp(num_threads / 2, 4, 16)` when `-t` is omitted to avoid core thrashing! */
   g_recomp_threads = (num_threads >= 32) ? 16 : ((num_threads >= 8) ? (num_threads / 2) : ((num_threads >= 1) ? num_threads : 4));
   size_t block_size  = NBZ_DEFAULT_BLOCK_SIZE;
   int opt_block_set  = 0;
@@ -41254,6 +44590,19 @@ int main(int argc, char **argv) {
     { "sha-bf",         no_argument,       NULL, OPT_SHA_BF },
     { "sha-bf-budget",  required_argument, NULL, OPT_SHA_BF_BUDGET },
     { "round-robin",    no_argument,       NULL, OPT_ROUND_ROBIN },
+    { "new-archive",    required_argument, NULL, OPT_NEW_ARCHIVE },
+    { "shell-new",      required_argument, NULL, OPT_SHELL_NEW },
+    { "mount",          no_argument,       NULL, OPT_MOUNT },
+    { "unmount",        no_argument,       NULL, OPT_UNMOUNT },
+    { "backend",        required_argument, NULL, OPT_MOUNT_BACKEND },
+    { "webdav-port",    required_argument, NULL, OPT_WEBDAV_PORT },
+    { "foreground",     no_argument,       NULL, OPT_FOREGROUND },
+    { "read-only",      no_argument,       NULL, OPT_READ_ONLY },
+    { "install-shell",  no_argument,       NULL, OPT_INSTALL_SHELL },
+    { "uninstall-shell",no_argument,       NULL, OPT_UNINSTALL_SHELL },
+    { "export-shell-assets", required_argument, NULL, OPT_EXPORT_SHELL_ASSETS },
+    { "gui",            no_argument,       NULL, OPT_GUI },
+    { "visual-vec",     no_argument,       NULL, OPT_VISUAL_VEC },
     { "quiet",          no_argument,       NULL, 'q' },
     { "verbose",        no_argument,       NULL, 'v' },
     { "help",           no_argument,       NULL, 'h' },
@@ -41339,6 +44688,49 @@ int main(int argc, char **argv) {
       case OPT_ROUND_ROBIN:
         g_opt_round_robin = 1;
         ultra_mode = 1;
+        break;
+      case OPT_NEW_ARCHIVE:
+      case OPT_SHELL_NEW:
+        opt_new_archive = optarg;
+        break;
+      case OPT_MOUNT:
+        mode_mount = 1;
+        break;
+      case OPT_UNMOUNT:
+        mode_unmount = 1;
+        break;
+      case OPT_MOUNT_BACKEND:
+        opt_mount_be = optarg;
+        break;
+      case OPT_WEBDAV_PORT: {
+        long pv = strtol(optarg, NULL, 10);
+        if (pv < 0L || pv > 65535L) {
+          fprintf(stderr, "[neobyter] error: invalid --webdav-port '%s'.\n", optarg);
+          goto cleanup_fail;
+        }
+        opt_webdav_port = (uint16_t)pv;
+        break;
+      }
+      case OPT_FOREGROUND:
+        opt_foreground = 1;
+        break;
+      case OPT_READ_ONLY:
+        opt_read_only = 1;
+        break;
+      case OPT_INSTALL_SHELL:
+        opt_shell_op = 1;
+        break;
+      case OPT_UNINSTALL_SHELL:
+        opt_shell_op = -1;
+        break;
+      case OPT_EXPORT_SHELL_ASSETS:
+        opt_export_shell = optarg;
+        break;
+      case OPT_GUI:
+        opt_launch_gui = 1;
+        break;
+      case OPT_VISUAL_VEC:
+        g_opt_visual_vec = 1;
         break;
       case OPT_SHA_BF_BUDGET: {
         uint64_t tot = 0ULL;
@@ -41456,6 +44848,67 @@ int main(int argc, char **argv) {
     }
   }
 
+  if (opt_export_shell) {
+    if (!nbz_export_shell_integration_assets(opt_export_shell, NULL)) {
+      fprintf(stderr, "[neobyter] error: failed exporting Explorer/Finder shell integration assets to '%s'.\n", opt_export_shell);
+      goto cleanup_fail;
+    }
+    if (!g_opt_quiet) printf("[neobyter] exported Windows Explorer & macOS Finder shell assets to %s\n", opt_export_shell);
+    goto cleanup_ok;
+  }
+  if (opt_shell_op != 0) {
+    if (!nbz_install_host_shell_menus(opt_shell_op < 0 ? 1 : 0)) {
+      fprintf(stderr, "[neobyter] error: failed %s shell integration.\n", (opt_shell_op < 0) ? "removing" : "installing");
+      goto cleanup_fail;
+    }
+    if (!g_opt_quiet) printf("[neobyter] %s Explorer/Finder .nbz Archive Folder menus.\n", (opt_shell_op < 0) ? "removed" : "installed");
+    goto cleanup_ok;
+  }
+  if (opt_new_archive) {
+    char target_nbz[PATH_MAX];
+    snprintf(target_nbz, sizeof(target_nbz), "%s", opt_new_archive);
+    /* auto-disambiguate 'new archive folder (2).nbz' if invoked via explorer background menu */
+    if (!opt_force && access(target_nbz, F_OK) == 0) {
+      size_t tl = strlen(target_nbz);
+      char stem[PATH_MAX];
+      if (tl > 4U && strcasecmp(target_nbz + tl - 4U, ".nbz") == 0) {
+        snprintf(stem, sizeof(stem), "%.*s", (int)(tl - 4U), target_nbz);
+      } else {
+        snprintf(stem, sizeof(stem), "%s", target_nbz);
+      }
+      for (int idx = 2; idx < 1000; ++idx) {
+        snprintf(target_nbz, sizeof(target_nbz), "%.*s (%d).nbz", (int)(PATH_MAX - 24), stem, idx);
+        if (access(target_nbz, F_OK) != 0) break;
+      }
+    }
+    if (!nbz_create_empty_tar_archive(target_nbz, level, ultra_mode)) {
+      fprintf(stderr, "[neobyter] error: cannot create empty .nbz archive folder '%s'.\n", target_nbz);
+      goto cleanup_fail;
+    }
+    if (!g_opt_quiet) printf("[neobyter] created .nbz archive folder: %s\n", target_nbz);
+    goto cleanup_ok;
+  }
+  if (mode_unmount) {
+    const char *mp = (optind < argc) ? argv[optind] : opt_output;
+    if (nbz_run_unmount_command(mp) != 0) goto cleanup_fail;
+    goto cleanup_ok;
+  }
+  if (mode_mount) {
+    const char *arc_p = (optind < argc) ? argv[optind] : NULL;
+    const char *mnt_p = (optind + 1 < argc) ? argv[optind + 1] : opt_output;
+    char auto_mnt[PATH_MAX];
+    if (arc_p && !mnt_p) {
+      snprintf(auto_mnt, sizeof(auto_mnt), "%.4000s.mounted", arc_p);
+      mnt_p = auto_mnt;
+    }
+    if (nbz_run_mount_command(arc_p, mnt_p, opt_mount_be, opt_webdav_port,
+                              opt_foreground, opt_read_only, level, ultra_mode, g_opt_quiet) != 0) {
+      goto cleanup_fail;
+    }
+    goto cleanup_ok;
+  }
+  (void)opt_launch_gui;
+
   int mode_remove = (remove_globs.count > 0U && !mode_create && !mode_append) ? 1 : 0;
   int mode_sum = (mode_create || mode_append ? 1 : 0) + mode_extract + mode_list + mode_test + mode_remove;
   if (mode_sum == 0) {
@@ -41471,11 +44924,11 @@ int main(int argc, char **argv) {
   char **pos_args = argv + optind;
 
   /* --------------------------------------------------------------------------
-   * MODE 1: LIST (-l) or TEST (-t / --test)
+   * mode 1: list (-l) or test (-t / --test)
    * -------------------------------------------------------------------------- */
   if (mode_list || mode_test) {
     /* `./neobyter --test` with no archive argument unconditionally runs the built-in self-test!
-     * (Use `./neobyter -t -` to verify an archive piped from standard input.) */
+     * (use `./neobyter -t -` to verify an archive piped from standard input.) */
     if (mode_test && n_pos == 0) {
       nbz_setup_signals_and_tty(0);
       int rc = nbz_run_builtin_selftest(num_threads);
@@ -41535,7 +44988,7 @@ int main(int argc, char **argv) {
         continue;
       }
 
-      /* List mode (-l): O(1) memory metadata & NBZI read */
+      /* list mode (-l): o(1) memory metadata & nbzi read */
       int ok = nbz_stream_decode_nbz3(fp, in_p, 0, opt_verify_checksum, 1, NULL, NULL, &info);
       if (fp != stdin) fclose(fp);
       if (!ok) goto cleanup_fail;
@@ -41588,7 +45041,7 @@ int main(int argc, char **argv) {
   }
 
   /* --------------------------------------------------------------------------
-   * MODE 2: STREAMING REMOVE (--remove <glob> <archive.tar.nbz>)
+   * mode 2: streaming remove (--remove <glob> <archive.tar.nbz>)
    * -------------------------------------------------------------------------- */
   if (mode_remove) {
     const char *arch_p = opt_output ? opt_output : ((n_pos >= 1) ? pos_args[0] : NULL);
@@ -41602,7 +45055,7 @@ int main(int argc, char **argv) {
     }
     nbz_setup_signals_and_tty(1);
 
-    /* Quick header/NBZI pass to verify archive is IS_TAR and inspect block_size/flags */
+    /* quick header/nbzi pass to verify archive is is_tar and inspect block_size/flags */
     FILE *ifp = fopen(arch_p, "rb");
     if (!ifp) {
       fprintf(stderr, "[neobyter] error: cannot open '%s': %s\n", arch_p, strerror(errno));
@@ -41704,7 +45157,7 @@ int main(int argc, char **argv) {
   }
 
   /* --------------------------------------------------------------------------
-   * MODE 3: STREAMING EXTRACT (-x)
+   * mode 3: streaming extract (-x)
    * -------------------------------------------------------------------------- */
   if (mode_extract) {
     if (n_pos == 0 && isatty(STDIN_FILENO)) {
@@ -41732,7 +45185,7 @@ int main(int argc, char **argv) {
 
     nbz_setup_signals_and_tty(0);
 
-    /* Peek first 32+META bytes on seekable files OR detect IS_TAR from header */
+    /* peek first 32+meta bytes on seekable files or detect is_tar from header */
     uint8_t peek_hdr[32];
     if (fread_full(peek_hdr, 32U, in_fp) != 32U) {
       if (in_fp != stdin) fclose(in_fp);
@@ -41895,7 +45348,7 @@ int main(int argc, char **argv) {
       goto cleanup_ok;
     }
 
-    /* Multi-file .tar.nbz streaming extraction */
+    /* multi-file .tar.nbz streaming extraction */
     nbz_tar_sink_t *ts = nbz_tar_sink_alloc();
     if (!ts) { if (in_fp != stdin) fclose(in_fp); goto cleanup_fail; }
     ts->base_dir        = (dest_p && strcmp(dest_p, "-") != 0) ? dest_p : ".";
@@ -41960,7 +45413,7 @@ int main(int argc, char **argv) {
   }
 
   /* --------------------------------------------------------------------------
-   * MODE 4: STREAMING CREATE (-c) or ADD/APPEND (-a)
+   * mode 4: streaming create (-c) or add/append (-a)
    * -------------------------------------------------------------------------- */
   {
     if (n_pos == 0 && isatty(STDIN_FILENO)) {
@@ -41975,16 +45428,17 @@ int main(int argc, char **argv) {
     if (opt_to_stdout && !out_path) {
       out_path = "-";
     }
-    /* If explicit -o was passed before chdir(-C), resolve it relative to the caller's original CWD */
+    /* if explicit -o was passed before chdir(-c), resolve it relative to the caller's original cwd */
     mws->resolved_out[0] = '\0';
     if (out_path && strcmp(out_path, "-") != 0) {
       if (nbz_is_abs_path(out_path)) {
         snprintf(mws->resolved_out, sizeof(mws->resolved_out), "%s", out_path);
       } else if (getcwd(mws->cwd, sizeof(mws->cwd)) &&
                  strlen(mws->cwd) + 1U + strlen(out_path) < sizeof(mws->resolved_out)) {
-        memcpy(mws->resolved_out, mws->cwd, strlen(mws->cwd));
-        mws->resolved_out[strlen(mws->cwd)] = '/';
-        strcpy(mws->resolved_out + strlen(mws->cwd) + 1U, out_path);
+        size_t cwlen = strlen(mws->cwd), oplen = strlen(out_path);
+        memcpy(mws->resolved_out, mws->cwd, cwlen);
+        mws->resolved_out[cwlen] = '/';
+        memcpy(mws->resolved_out + cwlen + 1U, out_path, oplen + 1U);
       } else {
         snprintf(mws->resolved_out, sizeof(mws->resolved_out), "%s", out_path);
       }
@@ -42038,9 +45492,10 @@ int main(int argc, char **argv) {
         snprintf(mws->resolved_out, sizeof(mws->resolved_out), "%s", out_path);
       } else if (getcwd(mws->cwd, sizeof(mws->cwd)) &&
                  strlen(mws->cwd) + 1U + strlen(out_path) < sizeof(mws->resolved_out)) {
-        memcpy(mws->resolved_out, mws->cwd, strlen(mws->cwd));
-        mws->resolved_out[strlen(mws->cwd)] = '/';
-        strcpy(mws->resolved_out + strlen(mws->cwd) + 1U, out_path);
+        size_t cwlen = strlen(mws->cwd), oplen = strlen(out_path);
+        memcpy(mws->resolved_out, mws->cwd, cwlen);
+        mws->resolved_out[cwlen] = '/';
+        memcpy(mws->resolved_out + cwlen + 1U, out_path, oplen + 1U);
       } else {
         snprintf(mws->resolved_out, sizeof(mws->resolved_out), "%s", out_path);
       }
@@ -42065,7 +45520,19 @@ int main(int argc, char **argv) {
     struct stat st_out;
     int out_exists_any = (strcmp(out_path, "-") != 0 && lstat(out_path, &st_out) == 0);
     int out_exists     = (out_exists_any && S_ISREG(st_out.st_mode) && st_out.st_size > 0);
-    int is_tar_mode = (n_inputs > 1 || has_tar_nbz_ext(out_path) ||
+    int existing_is_tar_nbz = 0;
+    if (out_exists && st_out.st_size >= 24) {
+      FILE *pfp = fopen(out_path, "rb");
+      if (pfp) {
+        uint8_t phdr[8];
+        if (fread(phdr, 1U, 8U, pfp) == 8U && read_be32(phdr) == NBZ_MAGIC_HDR &&
+            (phdr[5] & NBZ_FLAG_IS_TAR) != 0U && (phdr[5] & NBZ_FLAG_SINGLE_RECOMP) == 0U) {
+          existing_is_tar_nbz = 1;
+        }
+        fclose(pfp);
+      }
+    }
+    int is_tar_mode = (n_inputs > 1 || has_tar_nbz_ext(out_path) || existing_is_tar_nbz || mode_append ||
                        (n_inputs == 1 && strcmp(pos_args[0], "-") != 0 && is_dir_path(pos_args[0])));
 
     if (out_exists_any && (mode_create || (!is_tar_mode && mode_append) || !out_exists) && !opt_force && !opt_dry_run) {
@@ -42077,7 +45544,7 @@ int main(int argc, char **argv) {
       goto cleanup_fail;
     }
 
-    /* Streaming Stdin or Single-File .nbz Mode (O(1) bounded memory on multi-GB files!) */
+    /* streaming stdin or single-file .nbz mode (o(1) bounded memory on multi-gb files!) */
     if (!is_tar_mode) {
       const char *in_p = (n_inputs >= 1) ? pos_args[0] : "-";
       nbz_single_meta_t smeta;
@@ -42144,9 +45611,9 @@ int main(int argc, char **argv) {
         if (ifp != stdin && g_opt_recompress && nbz_detect_archive_format(in_p) != NBZ_ARC_NONE &&
             (opt_deref ? stat(in_p, &st_single_rcmp) : lstat(in_p, &st_single_rcmp)) == 0 &&
             nbz_prepare_archive_capsule(in_p, &st_single_rcmp, g_recomp_threads, &mws->single_cap)) {
-          /* When writing to a seekable file, lines 40050+ enforce an exact post-encode rewind-to-raw
-           * guard (`written > expected_sz + 256`), so skip redundant upfront trials on ISOs, > 64 MiB
-           * archives, BWT/Context-Mixer presets (`-8`/`-9`/`-u`), or <= 16 MiB archives! */
+          /* when writing to a seekable file, lines 40050+ enforce an exact post-encode rewind-to-raw
+           * guard (`written > expected_sz + 256`), so skip redundant upfront trials on isos, > 64 mib
+           * archives, bwt/context-mixer presets (`-8`/`-9`/`-u`), or <= 16 mib archives! */
           int out_is_seekable_file = (!opt_to_stdout && (!opt_output || strcmp(opt_output, "-") != 0)) ? 1 : 0;
           int skip_single_trial = (mws->single_cap.recipe.arc_fmt == NBZ_ARC_ISO && mws->single_cap.item_cnt > 2U) ||
                                   ((uint64_t)st_single_rcmp.st_size > (64ULL << 20U)) ||
@@ -42216,8 +45683,8 @@ int main(int argc, char **argv) {
           }
           if (!wok) nbz_enc_abort(&mws->enc);
           nbz_free_prepared_capsule(&mws->single_cap);
-          /* Hard non-inflation guarantee for standalone compressed archives: if recompressed output
-           * ended up larger than raw storage (+256 B header allowance), rewind and store raw! */
+          /* hard non-inflation guarantee for standalone compressed archives: if recompressed output
+           * ended up larger than raw storage (+256 b header allowance), rewind and store raw! */
           if (wok && !g_stop_and_save && single_arc_fmt != NBZ_ARC_ISO &&
               mws->ao.fp && mws->ao.fp != stdout && expected_sz > 0ULL && written > expected_sz + 256ULL) {
             int trunc_ok = 0;
@@ -42287,7 +45754,7 @@ int main(int argc, char **argv) {
       }
     }
 
-    /* Streaming Multi-File / Directory .tar.nbz Mode (supports new create & -a append in O(1) RAM!) */
+    /* streaming multi-file / directory .tar.nbz mode (supports new create & -a append in o(1) ram!) */
     if (n_inputs == 0) {
       fprintf(stderr, "[neobyter] error: no input paths specified for .tar.nbz archive.\n");
       goto cleanup_fail;
@@ -42372,7 +45839,7 @@ int main(int argc, char **argv) {
       if (g_session_files[i].typeflag == '0') orig_new_sum += g_session_files[i].size_bytes;
     }
 
-    /* Check if any previously raw-stored archive in old_info.deferred_cat shares enough internal
+    /* check if any previously raw-stored archive in old_info.deferred_cat shares enough internal
      * content fingerprints with the newly appended files to justify promoting & recompressing it! */
     nbz_str_list_t promote_arc_paths = { NULL, 0U };
     if (append_existing && g_opt_recompress && old_info.deferred_cat_cnt > 0U) {
@@ -42422,7 +45889,7 @@ int main(int argc, char **argv) {
 
     int wok = 1;
     if (append_existing) {
-      /* Preserve un-promoted deferred catalog entries across -a appends */
+      /* preserve un-promoted deferred catalog entries across -a appends */
       for (uint32_t k = 0U; k < old_info.deferred_cat_cnt; ++k) {
         const nbz_arc_cat_entry_t *dc = &old_info.deferred_cat[k];
         if (remove_globs.count > 0U && nbz_matches_any_glob(&remove_globs, dc->arc_path)) continue;
@@ -42534,4 +46001,4 @@ cleanup_fail:
   free(mws);
   return (g_abort_signal != 0) ? (128 + g_abort_signal) : 1;
 }
-#endif /* NBZ_NO_MAIN */
+#endif /* nbz_no_main */

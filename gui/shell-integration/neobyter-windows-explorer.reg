@@ -1,0 +1,47 @@
+Windows Registry Editor Version 5.00
+
+; Neobyter (.nbz) Explorer 'New -> Neobyter Archive Folder (.nbz)' & Mountable Folder Menu
+[HKEY_CURRENT_USER\Software\Classes\.nbz]
+@="Neobyter.ArchiveFolder"
+"PerceivedType"="compressed"
+
+[HKEY_CURRENT_USER\Software\Classes\.nbz\ShellNew]
+"ItemName"="Neobyter Archive Folder (.nbz)"
+"Data"=hex:4e,42,5a,33,03,07,06,00,00,00,00,00,00,00,04,00,00,40,00,00,00,00,00,01,71,19,f0,7c,b8,90,bb,0a,42,4c,4b,33,00,00,00,00,00,00,04,00,00,00,00,13,00,01,0b,00,5f,70,bf,18,a0,86,00,70,16,e9,48,b0,4a,ed,3b,82,0b,01,00,0c,09,03,08,03,00,06,7f,f7,00,00,78,01,02,01,00,45,4e,44,33,00,00,00,01,00,00,00,00,00,00,04,00,5f,70,bf,18,a0,86,00,70
+
+[HKEY_CURRENT_USER\Software\Classes\Neobyter.ArchiveFolder]
+@="Neobyter Archive Folder (.nbz)"
+"FriendlyTypeName"="Neobyter Archive Folder (.nbz)"
+
+[HKEY_CURRENT_USER\Software\Classes\Neobyter.ArchiveFolder\DefaultIcon]
+@="\"C:\\Program Files\\Neobyter\\neobyter-gui.exe\",0"
+
+[HKEY_CURRENT_USER\Software\Classes\Neobyter.ArchiveFolder\shell\open]
+@="Open in Neobyter Archive Explorer"
+[HKEY_CURRENT_USER\Software\Classes\Neobyter.ArchiveFolder\shell\open\command]
+@="\"C:\\Program Files\\Neobyter\\neobyter-gui.exe\" \"%1\""
+
+[HKEY_CURRENT_USER\Software\Classes\Neobyter.ArchiveFolder\shell\MountNbz]
+@="Mount .nbz Archive Directory"
+[HKEY_CURRENT_USER\Software\Classes\Neobyter.ArchiveFolder\shell\MountNbz\command]
+@="\"C:\\Program Files\\Neobyter\\neobyter-gui.exe\" --mount \"%1\""
+
+[HKEY_CURRENT_USER\Software\Classes\Neobyter.ArchiveFolder\shell\ExtractHere]
+@="Extract .nbz Here"
+[HKEY_CURRENT_USER\Software\Classes\Neobyter.ArchiveFolder\shell\ExtractHere\command]
+@="\"C:\\Program Files\\Neobyter\\neobyter-gui.exe\" --extract \"%1\""
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\NeobyterNewNbzFolder]
+@="New .nbz Archive Folder"
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\NeobyterNewNbzFolder\command]
+@="\"C:\\Program Files\\Neobyter\\neobyter-gui.exe\" --shell-new-in \"%V\""
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\shell\NeobyterCompressFolder]
+@="Compress to .nbz Archive Folder"
+[HKEY_CURRENT_USER\Software\Classes\Directory\shell\NeobyterCompressFolder\command]
+@="\"C:\\Program Files\\Neobyter\\neobyter-gui.exe\" --compress \"%1\""
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\NeobyterCompressFile]
+@="Compress to .nbz Archive Folder"
+[HKEY_CURRENT_USER\Software\Classes\*\shell\NeobyterCompressFile\command]
+@="\"C:\\Program Files\\Neobyter\\neobyter-gui.exe\" --compress \"%1\""

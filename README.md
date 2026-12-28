@@ -1,17 +1,14 @@
 # neobyter
 
-`neobyter` (version `5.2.0`) is a single-file pure-c cross-platform archiver and
-16-codec compressor, content-addressed clone deduplicator, multi-g.p.u. compute,
-and bit-exact 30-format nested archive recompressor using the n.b.z.3 container.
-compiled from `neobyter.c` with standard c, math, thread, and `dlopen` libraries
-(zero external c headers), `5.2.0` adds memoized 4-lane s.i.m.d. `finish60` hash
-tables (`> 25x` faster `-u -9 --sha-bf` runs), double-buffered batch pipelining,
-longest-processing-time (`l.p.t.`) scheduling, spare-core intra-block `b.w.t.` +
-context-mixer and sub-block teaming, plus multi-core `-T0` archive unpacking. it
-pairs `'C'`/`'c'` s.h.a.-256 clone deduplication (`+19..86` bytes) with 1024-bit
-1-byte f.i.p.s. 202 s.h.a.k.e.-256 c.d.c., 16/20/24-bit rainbow tables, a 64-bit
-big-hash l.z., 4-m.i.b. b.w.t., 11-model context mixing, and an un-gated 32-pass
-`--round-robin` convergence inside stream-length-independent bounded r.a.m. use.
+`neobyter` (version `5.3.0`) is a single-file pure-c cross-platform archiver and
+17-codec compressor, visual 2.d. vector-image engine (`--visual-vec`), live o.s.
+mountable `.nbz` folder system, and 30-format nested archive recompressor in the
+n.b.z.3 container. compiled from `neobyter.c` with standard c, math, thread, and
+`dlopen` libraries (zero external c headers), `5.3.0` adds `visual-vec2d-536m` a
+536,870,912-equation x 16-window (`8.59b`-representation) 2.d. vector-field mode
+(`codec 16`), live f.u.s.e.3 plus r.f.c. 4918 webdav `.nbz` folder mounts, win32
+plus macos `Neobyter.app` g.u.i.s with explorer/finder new-`.nbz` menus, and the
+`47`-k.i.b. `neobyterx` extractor powering small self-extracting `./bin/` tools.
 
 ## table of contents.
 
@@ -28,9 +25,12 @@ big-hash l.z., 4-m.i.b. b.w.t., 11-model context mixing, and an un-gated 32-pass
 11. [nested archive recompression.](#nested-archive-recompression) -- 30 formats
 12. [multi-g.p.u. compute acceleration.](#multi-gpu-compute-acceleration) - card
 13. [interactive hotkeys and consoles.](#interactive-hotkeys-and-consoles) - key
-14. [environment and exit status.](#environment-and-exit-status) -- vars & codes
-15. [copyright and license of neobyter.](#copyright-and-license-of-neobyter) --!
-16. [third-party archive utility notices.](#third-party-archive-utility-notices)
+14. [visual 2.d. vector-image codec.](#visual-2d-vector-image-codec) -- 536.87m!
+15. [mountable .nbz folders and g.u.i.s.](#mountable-nbz-folders-and-guis) - dir
+16. [neobyterx and compact binaries.](#neobyterx-and-compact-binaries) -- unpack
+17. [environment and exit status.](#environment-and-exit-status) -- vars & codes
+18. [copyright and license of neobyter.](#copyright-and-license-of-neobyter) --!
+19. [third-party archive utility notices.](#third-party-archive-utility-notices)
 
 ## guarantees, memory, and risks.
 
@@ -706,6 +706,73 @@ controls optionally prefixed by a sequence number `<n>` (e.g., `12f` for `#12`):
   `[h]` hotkey banner without aborting (`s` to save, or `ctrl+c` twice); the 2nd
   press aborts immediately, removes temporary scratch dirs, and exits via `130`.
 
+## visual 2.d. vector-image codec.
+
+`NBZ_CODEC_VEC2D` (`codec 16`, `"visual-vec2d-536m"`, enabled via `--visual-vec`
+or automatically inside `-7..ultra` and `--round-robin` block tournaments) folds
+1.d. binary blocks (`256` b..`512` k.i.b.) into 2.d. multi-channel `(c, w, h)` a
+canvas (`c` in `1..4`) whenever 2.d. spatial gradients beat 1.d. byte-delta sum:
+
+- 536,870,912-equation x 16-window (`8,589,934,592`-representation) 2.d. vectors
+  manifold: evaluates 16 deterministic integer coordinate warps (cartesian, log,
+  polar, radial polar, rotated grids, perspective, conformal `z^2`, parabolic, +
+  vortex) crossed with `4,096 x 4,096` separable bases (`2,048` boxcars, `1,024`
+  tent/ramp splines, `512` walsh-hadamard dyadics, `512` harmonics/chebyshev and
+  gabor chirps) plus `268.4m` radon ridgelets and conic contours in fixed point.
+- exact cauchy-schwarz branch-and-bound + 1-pass gauss-seidel o.m.p. polish: all
+  `16,777,216` equations per warp are pruned against parseval energy floors with
+  dedicated per-warp candidate pools, back-polished across up to 12 overlapping,
+  feathered windows, refined by `16x16` affine vector tiles, and closed modulo a
+  `z_256` ring (`30,739` b 2-channel scene -> `2,742` b vs `10,784` b 1.d. l.z.)
+
+```sh
+# force or prioritize visual 2.d. vector-image synthesis on structured data
+./neobyter -c --visual-vec -7 sensor_dump.bin -o sensor_dump.bin.nbz
+./neobyterx -x sensor_dump.bin.nbz -o restored_sensor_dump.bin
+```
+
+## mountable .nbz folders and g.u.i.s.
+
+every `.nbz` archive can be created empty (`--new-archive` or `--shell-new`) and
+mounted directly as a read/write or read-only o.s. directory across linux, macos
+finder, and windows explorer, backed by transactional s.h.a.-256 commit on sync:
+
+- linux f.u.s.e.3 (`dlopen("libfuse3.so.3")`) + universal r.f.c. 4918 level-2 os
+  loopback webdav daemon (`--mount <a.nbz> <dir>`, `--webdav-port <p>`): mounts,
+  via native f.u.s.e.3 on linux, `mount_webdav` on macos, and `net use` / webdav
+  `\\127.0.0.1` shares on windows without kernel drivers or third-party s.d.k.s!
+- windows win32 explorer g.u.i. (`bin/neobyter-gui-windows-*.exe`) plus a macos,
+  universal2 cocoa `gui/macos/Neobyter.app` (`neobyter_gui.c`): provides 1-click
+  create/open/add/extract/verify/mount plus o.s. context-menu installers (`--in`
+  `--install-shell` and `--export-shell-assets`) for right-click new `.nbz` dir.
+
+```sh
+# create a new mountable .nbz folder and mount it as a live directory
+./neobyter --new-archive project.nbz
+./neobyter --mount project.nbz ./mnt_project
+```
+
+## neobyterx and compact binaries.
+
+`neobyterx` (`neobyterx.c`, `~47` k.i.b. native binary -- `~20x` smaller than an
+unpacked `neobyter` executable) is a dedicated pure-c11 `.nbz` extractor (`-x`),
+content lister (`-l`), s.h.a.-256 archive verifier (`-t`), and self-extracting c
+binary packer plus verified runtime unpacker (`--pack-exe` plus `--unpack-sfx`):
+
+- standalone `.nbz` extraction: decodes `NBZ3` single-file plus ustar512 folders
+  archives (including `visual-vec2d-536m`, `bighash-lz`, `bighash-ctx`, `rans0`,
+  `subblock-split`, and p.a.x. long paths) with strict `..` traversal rejection.
+- self-extracting `n.b.x.p.` executables (`neobyter_sfx_stub.c`, `10.2` k.i.b.):
+  shipped binaries in `./bin/` prepend a tiny native o.s. stub to a.r.m.64/x86 +
+  l.z.77 + 16-cluster context-r.a.n.s. streams (`neobyter` `921` -> `504` k.i.b.
+  and `neobyterv` `658` k.i.b. -> `287..363` k.i.b.), running `neobyterx` once a
+  version into a 256-bit s.h.a.-256-verified `0700` cache directory before exec.
+
+```sh
+# extract or verify any .nbz archive directly with ultra-small neobyterx
+./neobyterx -t backup.nbz && ./neobyterx -x backup.nbz -C ./restored_dir
+```
+
 ## environment and exit status.
 
 - `NBZ_TOOLS_DIR`: optional directory searched first for external archiver tools
@@ -997,5 +1064,6 @@ GNU Binutils is Copyright (C) 1990-2025 Free Software Foundation, Inc.
 
 Copyright (C) 1994 Ian Murdock <imurdock@debian.org>
 Copyright (C) 1994-1999, 2007-2008 Ian Jackson <ijackson@chiark.greenend.org.uk>
+
 24-hour libraries are totally and unequivocally underrated in my honest opinion.
 ```

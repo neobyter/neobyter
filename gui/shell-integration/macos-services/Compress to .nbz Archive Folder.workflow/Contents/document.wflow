@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>AMApplicationBuild</key><string>523</string>
+  <key>AMApplicationVersion</key><string>2.10</string>
+  <key>AMDocumentVersion</key><string>2</string>
+  <key>actions</key>
+  <array>
+    <dict>
+      <key>action</key>
+      <dict>
+        <key>ActionBundlePath</key><string>/System/Library/Automator/Run Shell Script.action</string>
+        <key>ActionName</key><string>Run Shell Script</string>
+        <key>ActionParameters</key>
+        <dict>
+          <key>COMMAND_STRING</key><string>NB=&quot;/Applications/Neobyter.app/Contents/MacOS/Neobyter&quot;
+[ -x &quot;$NB&quot; ] || NB=&quot;$(command -v neobyter || echo /usr/local/bin/neobyter)&quot;
+first=&quot;$1&quot;; out=&quot;${first}.nbz&quot;
+&quot;$NB&quot; -c &quot;$@&quot; -o &quot;$out&quot;
+</string>
+          <key>CheckedForUserDefaultShell</key><true/>
+          <key>inputMethod</key><integer>1</integer>
+          <key>shell</key><string>/bin/sh</string>
+          <key>source</key><string></string>
+        </dict>
+        <key>BundleIdentifier</key><string>com.apple.RunShellScript</string>
+        <key>CFBundleVersion</key><string>2.0.3</string>
+      </dict>
+    </dict>
+  </array>
+  <key>workflowMetaData</key>
+  <dict>
+    <key>workflowTypeIdentifier</key><string>com.apple.Automator.servicesMenu</string>
+  </dict>
+</dict>
+</plist>
